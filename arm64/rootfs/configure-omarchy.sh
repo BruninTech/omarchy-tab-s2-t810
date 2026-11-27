@@ -7,10 +7,11 @@
 #
 # Adapted from omarchy-tab-s2/image/rootfs/configure-system.sh
 # (read-only): its second half, after "display". Left out of it, and why:
-#   t715-power-profile, t715-power-guard, 60-t715-big-cores.rules   they scale
-#     CPU and GPU frequencies or take cores offline: the kernel's business
-#     under the owner's rules (CPUFREQ.md), and the arm64 kernel has none of
-#     it yet; power-profiles-daemon is not installed either;
+#   t715-power-profile, t715-power-guard   they scale CPU and GPU frequencies:
+#     the kernel's business under the owner's rules (CPUFREQ.md), and the
+#     arm64 kernel has none of it yet; power-profiles-daemon is not installed
+#     either.  60-t715-big-cores.rules is in overlay-omarchy since 2026-11-27:
+#     the arm64 kernel has the A57 hot-unplug (smp_exynos5433.hotplug=1);
 #   60-t715-wifi-aspm.rules, modprobe.d/t715-brcmfmac.conf   written for the
 #     arm32 kernel's brcmfmac and regulators;
 #   omatel-agent.service stays (omamobile-shell depends on the agent).

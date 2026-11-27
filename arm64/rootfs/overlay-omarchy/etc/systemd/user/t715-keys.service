@@ -13,15 +13,15 @@ ExecStart=/usr/local/bin/t715-keys
 # omarchy-shell (behind omarchy-menu) refuses to run without it, and the
 # user manager may not have imported Hyprland's environment yet.
 Environment=OMARCHY_PATH=/usr/share/omarchy
-# arm64 port: the A57 cores are never taken offline from the session.  The
-# script writes "0" to each big core's online file when the screen goes dark
-# (armv7h image: 60-t715-big-cores.rules makes those files writable for
-# wheel).  Here the path is one that does not exist: the script reads that as
-# "a kernel without the hot-unplug" and writes nothing.  Which cores run is
-# the kernel's business (arm64 SMP is still being brought up).  "%%d": systemd
-# expands a lone %d to the credentials directory, which left the script a path
-# with no %d and crashed it at every screen-off (2026-11-25).
-Environment=T715_KEYS_BIG_CORES=/nonexistent/t715-arm64-no-cpu-hotplug/cpu%%d/online
+# The script takes the A57 cores offline when the screen goes dark and back
+# online with it, as on 32 bits.  On arm64 since 2026-11-27: the kernel's
+# smp_exynos5433.hotplug=1 allows it, and 60-t715-big-cores.rules makes the
+# online files writable for wheel.  The cluster then powers down: 105 mW less
+# with the screen dark.  Until then this unit pointed T715_KEYS_BIG_CORES at a
+# path that does not exist.  A kernel without the hot-unplug refuses the writes,
+# and the script logs that once.  If the variable is ever set here again, write
+# its "%d" as "%%d": systemd expands a lone %d to the credentials directory
+# (2026-11-25).
 Restart=on-failure
 RestartSec=2
 

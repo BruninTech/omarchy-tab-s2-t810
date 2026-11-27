@@ -4,6 +4,26 @@
 
 For the next image and kernel. 2.1.4's image is 2.1.2's, so it has none of these changes yet.
 
+- **Deeper CPU idle and energy-aware scheduling (the kernel, in the fork's series).** Measured on
+  2026-11-27 on the reference tablet:
+  - **C2 per core from boot:** about 100 mW less with the screen on and idle (patch 0011,
+    `cpuidle_exynos5433.enable=1`).
+  - **Energy-aware scheduling:** each cluster's energy model, measured on the tablet (patch 0012,
+    `CONFIG_ENERGY_MODEL`). About 76 mW less under a UI-like load, and heavy work runs as before.
+  - **`workqueue.power_efficient=1`.**
+
+  All of it together, on the same kernel with the old behaviour switched back at run time: about
+  108 mW less with the screen dark and idle (counting the A57 change below), and about 112 mW less
+  under the UI-like load. The fork's `t715/docs/CPUIDLE.md` and `ENERGY-MODEL.md` have the numbers.
+- **The A57 cores go offline while the screen is dark, as on 32 bits.** `t715-keys` already knew
+  how, but on arm64 three things stopped it:
+  - its unit pointed `T715_KEYS_BIG_CORES` at a path that does not exist; the line is gone;
+  - the files were not writable: the image now has `60-t715-big-cores.rules`;
+  - the kernel refused: the daily arguments now carry `smp_exynos5433.hotplug=1`.
+
+  The cluster then powers down: about 105 mW less with the screen dark, on top of C2. On the
+  tablet, a glance lit the screen on eight cores and left it dark on four.
+
 - **A critical battery powers off, never suspends.** UPower is now set to
   `CriticalPowerAction=PowerOff` and `PercentageAction=3`. Its defaults were `Auto`, a suspend
   here, at 2 %.

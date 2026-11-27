@@ -508,6 +508,18 @@ for u in t715-android t715-android-launchd; do
         fail "$u.service not enabled for every user ($t)"
     fi
 done
+r=/etc/udev/rules.d/60-t715-big-cores.rules
+if grep -q 'KERNEL=="cpu\[4-7\]".*chgrp wheel /sys%p/online.*chmod 0664 /sys%p/online' "$r" 2>/dev/null; then
+    pass "the A57 online files are made writable for wheel, for t715-keys ($r)"
+else
+    fail "no rule makes the A57 online files writable for wheel ($r)"
+fi
+u=/etc/systemd/user/t715-keys.service
+if grep -q '^[^#]*T715_KEYS_BIG_CORES' "$u" 2>/dev/null; then
+    fail "t715-keys.service still sets T715_KEYS_BIG_CORES: the A57 stay online with the screen dark ($u)"
+else
+    pass "t715-keys.service leaves T715_KEYS_BIG_CORES unset: the A57 go offline with the screen dark"
+fi
 u=/etc/systemd/user/t715-android.service
 if grep -qx 'ExecCondition=/usr/local/bin/t715-android autostart-ok' "$u" 2>/dev/null; then
     pass "t715-android.service skips its login start on a low battery (ExecCondition= autostart-ok in $u)"

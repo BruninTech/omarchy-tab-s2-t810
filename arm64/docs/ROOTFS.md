@@ -278,10 +278,12 @@ What differs:
   unit, the first-run `wifi.sh`, `t715-sudo-asks-password` (the PIN flow of
   the touch shell calls it), the WM1814 audio profiles.
 * **Changed**: `sudoers.d/10-wheel` (its comment named `alarm`);
-  `t715-keys.service` (one `Environment=` line: `T715_KEYS_BIG_CORES` points
-  at a path that does not exist, so the script, which takes the A57 cores
-  offline when the screen goes dark, writes nothing: which cores run is the
-  kernel's business on arm64).
+  `t715-keys.service`. Until 2026-11-27 it had one `Environment=` line,
+  `T715_KEYS_BIG_CORES` pointing at a path that does not exist, so the
+  script wrote nothing: it takes the A57 cores offline when the screen goes
+  dark. Since then the line is gone and `60-t715-big-cores.rules` is in
+  `overlay-omarchy`. The kernel's `smp_exynos5433.hotplug=1` allows the
+  writes. With the screen dark, the A57 cluster powers down: 105 mW less.
 * **New** (the loader's design and the vendor files):
   `t715-kboot-mark.service`, `t715-kboot-mark`,
   `t715-watchdog-keeper.service`, `t715-vendor-firmware.service`,
