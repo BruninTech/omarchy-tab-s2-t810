@@ -194,6 +194,23 @@ sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 systemctl enable ufw.service
 record "firewall" ok "ufw: SSH (22) and DHCP (67) on usb0 only"
 
+# --- UPower: power off at a critical battery, never suspend ------------------
+# A charger that gives less than the system draws (a computer's USB port
+# gives 450 mA) leaves the battery discharging, so UPower acts while "on
+# battery" even with the charger online. At 2 % it suspended the tablet and
+# the suspend died in memory errors (2026-11-27). Power off instead: the
+# installer in BOOT charges an empty tablet in S-Boot's charger mode, then
+# restarts into Omarchy at 10 % (2.1.4).
+up=/etc/UPower/UPower.conf
+[ -f "$up" ] || die "no $up (upower is not installed)"
+sed -i -e 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' \
+       -e 's/^PercentageAction=.*/PercentageAction=3/' "$up"
+grep -qx 'CriticalPowerAction=PowerOff' "$up" \
+    || die "$up has no CriticalPowerAction=PowerOff after the edit"
+grep -qx 'PercentageAction=3' "$up" \
+    || die "$up has no PercentageAction=3 after the edit"
+record "UPower" ok "critical battery powers off at 3 % (CriticalPowerAction=PowerOff, PercentageAction=3), never suspends"
+
 # Omarchy's first-boot provisioning (user creation on tty1) must never run:
 # the user exists already and it would hold tty1 before SDDM.
 rm -f /var/lib/omarchy/provisioning/pending

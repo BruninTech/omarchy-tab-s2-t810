@@ -19,11 +19,14 @@
 #       the QML modules its plugins import, the user's profile or plugin links);
 #       PipeWire's BlueZ plugin is missing; the Wi-Fi guard or the sleep is not
 #       in place (t715-wifi-guard, t715-sleep, their units enabled, suspend and
-#       sleep not masked, logind's lid drop-in); the user's Hyprland config
+#       sleep not masked, logind's lid drop-in); UPower not set to power off at
+#       a critical battery (CriticalPowerAction=PowerOff, PercentageAction=3);
+#       the user's Hyprland config
 #       does not verify;
 #       the Android (Waydroid) integration is not in place: waydroid or
 #       python-pyclip not installed, a tool of overlay-omarchy missing or not
 #       parsing, the two user units not enabled for every user,
+#       t715-android.service without its low-battery ExecCondition=,
 #       waydroid-container.service enabled, an Android image or config in
 #       /var/lib/waydroid, or the Android tile missing from the touch shell.
 # WARN: other session binaries, QML modules the Omarchy shell may miss, the
@@ -505,6 +508,12 @@ for u in t715-android t715-android-launchd; do
         fail "$u.service not enabled for every user ($t)"
     fi
 done
+u=/etc/systemd/user/t715-android.service
+if grep -qx 'ExecCondition=/usr/local/bin/t715-android autostart-ok' "$u" 2>/dev/null; then
+    pass "t715-android.service skips its login start on a low battery (ExecCondition= autostart-ok in $u)"
+else
+    fail "t715-android.service has no ExecCondition=/usr/local/bin/t715-android autostart-ok ($u)"
+fi
 if [ "$(systemctl is-enabled waydroid-container.service 2>/dev/null)" = enabled ]; then
     fail "waydroid-container.service is enabled (it must stay disabled until t715-android-setup all)"
 else
@@ -677,6 +686,19 @@ if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | head -n1 | grep -qE '^sleep: (on|sw
 else
     fail "t715-sleep status (exit $rc): $(printf '%s\n' "$out" | head -n1)"
 fi
+
+echo "== UPower: power off at a critical battery =="
+# configure-omarchy.sh sets these in place: a charger weaker than the system's
+# draw (a computer's USB port) still counts as on battery, and a suspend at
+# 2 % died in memory errors on 2026-11-27.
+up=/etc/UPower/UPower.conf
+if grep -qx 'CriticalPowerAction=PowerOff' "$up" 2>/dev/null \
+   && grep -qx 'PercentageAction=3' "$up" 2>/dev/null; then
+    pass "UPower powers off at 3 % on battery (CriticalPowerAction=PowerOff, PercentageAction=3 in $up)"
+else
+    fail "$up is not CriticalPowerAction=PowerOff with PercentageAction=3"
+fi
+
 echo "== Hyprland config (the user's) =="
 # Required: a config error makes Hyprland draw its error bar, and Hyprland's
 # text rendering can deadlock on this device (docs/journal/ONDEVICE-2026-10-28.md).

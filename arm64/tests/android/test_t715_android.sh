@@ -5,7 +5,9 @@
 # the owner's repository for the 64-bit image.
 #
 # The script runs on this machine against fake Waydroid config/binder
-# paths, a fake cgroup directory ($T715_ANDROID_CGROUP), and a temporary
+# paths, a fake cgroup directory ($T715_ANDROID_CGROUP), a fake power-supply
+# tree ($T715_ANDROID_POWER_SUPPLY, for `autostart-ok`), a fake runtime dir
+# (XDG_RUNTIME_DIR, for the manual-start flag), and a temporary
 # state directory with stand-ins first in PATH: busctl (exit code read
 # from a file the test fills, or flipping to 0 after N calls), waydroid
 # (fails the test if ever called with status; other calls logged),
@@ -166,7 +168,7 @@ busctl_calls() { cat "$t/busctl-count" | tr -d ' \n'; }
 
 setup_installed() {
     rm -rf "${t:?}/dev" "${t:?}/state" "${t:?}/cgroup" "${t:?}/waydroid.cfg" \
-           "${t:?}/xdg-data" "${t:?}/etc"
+           "${t:?}/xdg-data" "${t:?}/etc" "${t:?}/rt" "${t:?}/power"
     mkdir -p "$t/dev" "$t/state"
     : > "$t/waydroid.cfg"
     : > "$t/dev/binder"
@@ -198,7 +200,9 @@ run_and() {
         T715_ANDROID_CGROUP="$t/cgroup" \
         T715_ANDROID_STATE_DIR="$t/state" \
         T715_ANDROID_ETC="$t/etc" \
+        T715_ANDROID_POWER_SUPPLY="$t/power" \
         XDG_DATA_HOME="$t/xdg-data" \
+        XDG_RUNTIME_DIR="$t/rt" \
         T715_ANDROID_WAIT="${T715_ANDROID_WAIT:-3}" \
         PATH="$t/bin:$t/bus-bin:$t/wd-bin:$t/hostbin:/usr/bin:/bin" \
         "$AND" "$@"
@@ -211,7 +215,9 @@ run_and_no_wd() {
         T715_ANDROID_CGROUP="$t/cgroup" \
         T715_ANDROID_STATE_DIR="$t/state" \
         T715_ANDROID_ETC="$t/etc" \
+        T715_ANDROID_POWER_SUPPLY="$t/power" \
         XDG_DATA_HOME="$t/xdg-data" \
+        XDG_RUNTIME_DIR="$t/rt" \
         T715_ANDROID_WAIT="${T715_ANDROID_WAIT:-3}" \
         PATH="$t/bin:$t/bus-bin:$t/hostbin:/usr/bin:/bin" \
         "$AND" "$@"
@@ -224,7 +230,9 @@ run_and_no_busctl() {
         T715_ANDROID_CGROUP="$t/cgroup" \
         T715_ANDROID_STATE_DIR="$t/state" \
         T715_ANDROID_ETC="$t/etc" \
+        T715_ANDROID_POWER_SUPPLY="$t/power" \
         XDG_DATA_HOME="$t/xdg-data" \
+        XDG_RUNTIME_DIR="$t/rt" \
         T715_ANDROID_WAIT="${T715_ANDROID_WAIT:-3}" \
         PATH="$t/bin:$t/wd-bin:$t/hostbin" \
         "$AND" "$@"
@@ -779,6 +787,76 @@ grep -qx 'NoDisplay=true' "$APPS/waydroid.com.android.documentsui.desktop" \
 nlines "$t/wd-log" 0 || fail "(j4b) state called no waydroid"
 echo "ok - apps: apply, two-group/missing/unchanged/unlisted fixtures, overrides, list, silent start hook"
 
+# --- (m) autostart-ok: the unit's ExecCondition on the battery level -----------
+mk_power() { # mk_power CAPACITY|none: fake /sys/class/power_supply
+    rm -rf "${t:?}/power"
+    mkdir -p "$t/power/sm5703-charger"
+    printf 'Mains\n' >"$t/power/sm5703-charger/type"
+    printf '1\n' >"$t/power/sm5703-charger/online"
+    case $1 in
+    none) ;;
+    *)
+        mkdir -p "$t/power/sm5703-fuelgauge"
+        printf 'Battery\n' >"$t/power/sm5703-fuelgauge/type"
+        printf '%s\n' "$1" >"$t/power/sm5703-fuelgauge/capacity"
+        ;;
+    esac
+}
+
+setup_installed
+mk_power 50
+rc=0; run_and autostart-ok || rc=$?
+[ "$rc" = 0 ] || fail "(m1) capacity 50: exit 0 (got $rc)"
+nlines "$t/log" 0 || fail "(m1) no log line at 50 %"
+
+setup_installed
+mk_power 12
+rc=0; run_and autostart-ok || rc=$?
+[ "$rc" = 1 ] || fail "(m2) capacity 12: exit 1 (got $rc)"
+grep -q -- '-t t715-android' "$t/log" || fail "(m2) logger called with -t t715-android"
+grep -q 'battery at 12 %' "$t/log" || fail "(m2) the log line reports the level (got: $(cat "$t/log"))"
+nlines "$t/log" 1 || fail "(m2) exactly one log line (got: $(cat "$t/log"))"
+[ ! -e "$t/state/off" ] || fail "(m2) autostart-ok does not create the off marker"
+
+setup_installed
+mk_power 20
+rc=0; run_and autostart-ok || rc=$?
+[ "$rc" = 0 ] || fail "(m3) capacity 20 (the default minimum): exit 0 (got $rc)"
+
+setup_installed
+mk_power none
+rc=0; run_and autostart-ok || rc=$?
+[ "$rc" = 0 ] || fail "(m4) no Battery supply: exit 0 (got $rc)"
+
+setup_installed
+mk_power 12
+mkdir -p "$t/rt/t715-android"
+: >"$t/rt/t715-android/manual"
+rc=0; run_and autostart-ok || rc=$?
+[ "$rc" = 0 ] || fail "(m5) capacity 12 with the manual flag: exit 0 (got $rc)"
+
+setup_installed
+mk_power 12
+rc=0; T715_ANDROID_MIN_BATTERY=5 run_and autostart-ok || rc=$?
+[ "$rc" = 0 ] || fail "(m6) MIN_BATTERY=5 with capacity 12: exit 0 (got $rc)"
+echo "ok - autostart-ok: 50 -> 0, 12 -> 1 with one log line, 20 -> 0, no battery -> 0, manual flag -> 0, MIN_BATTERY=5 -> 0"
+
+# --- (n) start/toggle write the manual flag before systemctl --user start ------
+setup_installed
+set_status_stopped
+T715_TEST_SYSTEMCTL_CHECK_FILE="$t/rt/t715-android/manual"
+T715_TEST_BUSCTL_AFTER=2
+T715_ANDROID_WAIT=3 run_and start >/dev/null 2>&1 || fail "(n1) start exits 0"
+[ -f "$t/rt/t715-android/manual" ] || fail "(n1) start created the manual flag"
+[ -f "$t/systemctl-snapshot" ] || fail "(n1) the manual flag existed when systemctl --user start ran"
+
+setup_installed
+set_status_stopped
+T715_TEST_BUSCTL_AFTER=2
+T715_ANDROID_WAIT=3 run_and toggle >/dev/null 2>&1 || fail "(n2) toggle from stopped exits 0"
+[ -f "$t/rt/t715-android/manual" ] || fail "(n2) toggle created the manual flag"
+echo "ok - start/toggle: the manual flag exists before systemctl --user start"
+
 # --- (k) usage and exit codes --------------------------------------------------
 run_and frobnicate >/dev/null 2>&1 && fail "(k1) unknown verb exits nonzero"
 [ "$(run_and frobnicate >/dev/null 2>&1; echo $?)" = 2 ] || fail "(k1) unknown verb exits 2"
@@ -815,6 +893,8 @@ grep -qx 'ConditionPathExists=/dev/binder' "$UNIT" \
     || fail "(k) ConditionPathExists=/dev/binder missing"
 grep -qx 'ConditionPathExists=!%h/.local/state/t715-android/off' "$UNIT" \
     || fail "(k) ConditionPathExists=!off missing"
+grep -qx 'ExecCondition=/usr/local/bin/t715-android autostart-ok' "$UNIT" \
+    || fail "(k) ExecCondition= autostart-ok missing"
 grep -qx 'ExecStart=/usr/bin/waydroid session start' "$UNIT" || fail "(k) ExecStart= missing"
 grep -qx 'ExecStop=/usr/bin/waydroid session stop' "$UNIT" || fail "(k) ExecStop= missing"
 grep -qx 'Restart=no' "$UNIT" || fail "(k) Restart=no missing"

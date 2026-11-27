@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+For the next image and kernel. 2.1.4's image is 2.1.2's, so it has none of these changes yet.
+
+- **A critical battery powers off, never suspends.** UPower is now set to
+  `CriticalPowerAction=PowerOff` and `PercentageAction=3`. Its defaults were `Auto`, a suspend
+  here, at 2 %.
+  - Why it acted while plugged in: a charger that gives less than the system draws (a computer's
+    USB port, 450 mA) leaves the battery discharging, so UPower counts the tablet as on battery.
+  - What happened on 2026-11-27: at 2 %, the suspend died in memory errors.
+  - What happens now: a power-off lets the next start on a charger go through 2.1.4's charger
+    mode, which charges to 10 % before Omarchy starts.
+- **Android does not start by itself at login below 20 %.** On an empty battery, Waydroid starting
+  with the session made the boot draw too much.
+  - `t715-android.service` has an `ExecCondition=` (`t715-android autostart-ok`). It skips the
+    login start below 20 %, and logs a line.
+  - A start from the quick settings tile marks the session, so Android still starts at any level.
+  - The threshold is `T715_ANDROID_MIN_BATTERY`.
+- **On an installed tablet, by hand:**
+  1. `sudo sed -i -e 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' -e 's/^PercentageAction=.*/PercentageAction=3/' /etc/UPower/UPower.conf`
+  2. `sudo systemctl restart upower`
+
+  The Android change comes with the next image.
+
+Tested: `arm64/tests/android/test_t715_android.sh` passes, with new groups for `autostart-ok`
+(50, 12, 20 %, no battery, the manual mark, another threshold) and for the mark written before
+the unit starts. shellcheck reports nothing new. The image was not rebuilt.
+
 ## 2.1.4, pre-release
 
 A tablet whose battery ran out looped for good, even on a wall charger.

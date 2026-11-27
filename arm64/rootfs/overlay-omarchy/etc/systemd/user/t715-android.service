@@ -5,8 +5,9 @@
 # the container freezes on its own when no Android window is shown.
 # Started with the graphical session for every user (systemctl --global
 # enable), guarded by conditions so it does nothing on a system without
-# Waydroid or binder, or when the user switched Android off
-# (~/.local/state/t715-android/off).
+# Waydroid or binder, when the user switched Android off
+# (~/.local/state/t715-android/off), or on a low battery (the ExecCondition=
+# below, unless the user started Android by hand this session).
 # Its log: journalctl --user -u t715-android
 [Unit]
 Description=SM-T715 Android (Waydroid) session
@@ -17,6 +18,10 @@ ConditionPathExists=/dev/binder
 ConditionPathExists=!%h/.local/state/t715-android/off
 
 [Service]
+# Not started by itself at login on a low battery: autostart-ok exits 1
+# below T715_ANDROID_MIN_BATTERY (20 %) unless `t715-android start` ran this
+# login session; the quick-settings tile starts it at any level.
+ExecCondition=/usr/local/bin/t715-android autostart-ok
 ExecStart=/usr/bin/waydroid session start
 ExecStop=/usr/bin/waydroid session stop
 Restart=no

@@ -26,6 +26,10 @@
 # keeps t715-android.service from starting automatically at the next
 # login (ConditionPathExists=!%h/.local/state/t715-android/off): `stop`
 # creates the marker and `start` removes it.
+# A low battery also keeps the unit from starting by itself at login
+# (ExecCondition=... autostart-ok): below T715_ANDROID_MIN_BATTERY (20 %)
+# the start is skipped, unless `start` ran this login session (it writes
+# $XDG_RUNTIME_DIR/t715-android/manual).
 #
 #   state     the session as key=value lines, in this order: installed,
 #             session, container, apps.  The quick settings tile parses
@@ -51,11 +55,18 @@
 #             Android's `.desktop` files (default: `apply`), or list
 #             installed Android desktop files (`shown|hidden<TAB>pkg<TAB>Name`,
 #             sorted by Name).
+#   autostart-ok  the ExecCondition= of t715-android.service: exit 0 when a
+#             manual start was asked this login session
+#             ($XDG_RUNTIME_DIR/t715-android/manual, written by `start`),
+#             when no battery can be read, or when the battery's capacity is
+#             at least T715_ANDROID_MIN_BATTERY (default 20); exit 1
+#             otherwise, after one log line.  Never writes the off marker,
+#             so the next login with enough battery starts Android as usual.
 #
 # One log line per start/stop transition (logger -t t715-android).
 # Everything is quoted; nothing is ever eval'd.
 #
-# Usage: t715-android state|start|stop|toggle|settings|apps [apply|list]|--help
+# Usage: t715-android state|start|stop|toggle|settings|apps [apply|list]|autostart-ok|--help
 # No argument or an unknown one: the usage on stderr, exit 2.
 #
 # Test hooks (image/tests/test_t715_android.sh): T715_ANDROID_CFG
@@ -69,7 +80,10 @@
 # XDG_DATA_HOME (${HOME}/.local/share) for `applications/`,
 # T715_ANDROID_WAIT (30) for the start wait window,
 # T715_ANDROID_WAYDROID_WRAPPER (/usr/local/bin/waydroid) for the fast-path
-# launcher wrapper used by `settings`, and every external command through PATH.
+# launcher wrapper used by `settings`, T715_ANDROID_POWER_SUPPLY
+# (/sys/class/power_supply) for the power supplies `autostart-ok` reads
+# (a `type` and a `capacity` file per supply), T715_ANDROID_MIN_BATTERY (20)
+# for its battery threshold, and every external command through PATH.
 set -u
 
 CFG=${T715_ANDROID_CFG:-/var/lib/waydroid/waydroid.cfg}
@@ -82,6 +96,10 @@ OFF_MARKER=$STATE_DIR/off
 WAIT=${T715_ANDROID_WAIT:-30}
 case $WAIT in '' | *[!0-9]*) WAIT=30 ;; esac
 WAYDROID_WRAPPER=${T715_ANDROID_WAYDROID_WRAPPER:-/usr/local/bin/waydroid}
+POWER_SUPPLY=${T715_ANDROID_POWER_SUPPLY:-/sys/class/power_supply}
+MIN_BATTERY=${T715_ANDROID_MIN_BATTERY:-20}
+case $MIN_BATTERY in '' | *[!0-9]*) MIN_BATTERY=20 ;; esac
+RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 UNIT=t715-android.service
 GLYPH_ANDROID=󰀲
 
@@ -117,6 +135,7 @@ usage() {
     printf '       t715-android toggle\n' >&2
     printf '       t715-android settings\n' >&2
     printf '       t715-android apps [apply|list]\n' >&2
+    printf '       t715-android autostart-ok\n' >&2
 }
 
 # log TEXT: to the journal, or to stderr where there is no logger (the
@@ -516,6 +535,47 @@ cmd_apps_list() {
     done | LC_ALL=C sort -t "$_tab" -k3,3 -k2,2
 }
 
+# mark_manual: record that the user asked for Android this login session, so
+# the unit's ExecCondition (autostart-ok) lets the start through at any
+# battery level.
+mark_manual() {
+    mkdir -p "$RUNTIME_DIR/t715-android" 2>/dev/null || return 0
+    : >"$RUNTIME_DIR/t715-android/manual" 2>/dev/null || true
+    return 0
+}
+
+# battery_capacity: print the capacity (0-100) of the first power supply of
+# type Battery with a numeric capacity; return 1 when there is none.
+battery_capacity() {
+    local _d _cap
+    [ -d "$POWER_SUPPLY" ] || return 1
+    for _d in "$POWER_SUPPLY"/*/; do
+        [ -r "${_d}type" ] || continue
+        [ "$(cat "${_d}type" 2>/dev/null)" = Battery ] || continue
+        _cap=$(cat "${_d}capacity" 2>/dev/null) || continue
+        case $_cap in
+        '' | *[!0-9]*) continue ;;
+        esac
+        printf '%s\n' "$_cap"
+        return 0
+    done
+    return 1
+}
+
+# cmd_autostart_ok: `autostart-ok`, the ExecCondition= of t715-android.service.
+cmd_autostart_ok() {
+    local _cap
+    [ -f "$RUNTIME_DIR/t715-android/manual" ] && return 0
+    if ! _cap=$(battery_capacity); then
+        return 0
+    fi
+    if [ "$_cap" -ge "$MIN_BATTERY" ]; then
+        return 0
+    fi
+    log "Android not started at login: battery at ${_cap} % (below ${MIN_BATTERY} %); start it from the quick settings tile"
+    return 1
+}
+
 # start_unit: clear the off marker, silently apply launcher visibility,
 # start the user unit, poll until the session is running (up to WAIT
 # seconds), and silently apply launcher visibility once more.
@@ -562,6 +622,7 @@ do_start() {
         apply_apps_quiet
         return 0
     fi
+    mark_manual
     start_unit
 }
 
@@ -590,6 +651,7 @@ do_toggle() {
     if [ "$S_SESSION" = running ]; then
         do_stop
     else
+        mark_manual
         start_unit
     fi
 }
@@ -644,6 +706,10 @@ apps)
         ;;
     *) usage >&2; exit 2 ;;
     esac
+    ;;
+autostart-ok)
+    [ $# -eq 1 ] || { usage >&2; exit 2; }
+    cmd_autostart_ok
     ;;
 --help | -h)
     [ $# -eq 1 ] || { usage >&2; exit 2; }
