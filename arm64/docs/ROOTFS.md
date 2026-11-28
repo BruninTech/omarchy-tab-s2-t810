@@ -295,6 +295,16 @@ What differs:
   are the kernel's). `configure-omarchy.sh` enables them and unmasks
   `suspend.target` and `sleep.target` in the Omarchy image; the base image
   keeps them masked. Off-device tests: `arm64/tests/sleep/`.
+* **Changed later** (2026-11-28, the USB link; the counts above are the
+  first port's): in `overlay/`, `usb-rndis-setup`,
+  `/etc/usb-rndis/function` and
+  `etc/NetworkManager/conf.d/10-usb-rndis-unmanaged.conf` differ from the
+  owner's. The link is one gadget with two functions, RNDIS and CDC-ECM,
+  whose interfaces are the ports of a bridge named `usb0`, so that Windows,
+  macOS and Linux each find one they have a driver for and the tablet is
+  `172.16.42.1` on the same interface for all three (section 4, "The base
+  image", "Network"); `ecm` and `rndis` in the function file still give the
+  owner's one-function gadget. Off-device tests: `arm64/tests/usb-link/`.
 * **Not ported** (26, at the first port):
   `t715-power-profile` (service, path, script), `t715-power-guard` (service,
   timer), `60-t715-big-cores.rules`: they scale CPU and GPU frequencies and
@@ -345,9 +355,22 @@ two vendor files as warnings rather than failures.
   2026-11-24 the user was a placeholder name, `t715user`). ssh: keys only,
   for root and `alarm`.
 * Network: nothing is configured. The USB gadget gives the tablet
-  `172.16.42.1` and the Mac an address by DHCP (CDC-ECM; macOS has no RNDIS),
-  unmanaged by NetworkManager; `/etc/resolv.conf` points at NetworkManager's.
+  `172.16.42.1` and the host an address by DHCP. Since 2026-11-28 the gadget
+  is one configuration with two functions, RNDIS and CDC-ECM (`auto` in
+  `/etc/usb-rndis/function`, the default): Windows binds RNDIS (the gadget
+  carries Microsoft's OS descriptors), macOS CDC-ECM (it has no RNDIS
+  driver), Linux either. The functions' interfaces are `rndis0` and `ecm0`,
+  both ports of a bridge named `usb0` (STP off), which carries `172.16.42.1`
+  and the fixed address `a6:bf:b3:3c:ae:98` from boot, with or without a
+  host: the kernel enables the port whose carrier is up, and nothing in
+  user space follows a carrier (the kernel sends no udev event for one).
+  A frame to the bridge's address reaches iptables' INPUT chain with the
+  bridge as its input device, so ufw's rules on `usb0` hold for both
+  functions. `usb0`, `rndis0` and `ecm0` are unmanaged by NetworkManager;
+  `/etc/resolv.conf` points at NetworkManager's.
   **No firewall in the base image**: sshd listens wherever it can, keys only.
+  In the Omarchy image ufw lets ssh (22) and DHCP (67) in on `usb0`, and
+  that is the bridge: no rule names a port.
 * `/etc/fstab` is empty on purpose: nothing can hold `sysinit.target`
   waiting for a device (section 5 explains why that matters).
 * `/etc/machine-id` is empty: systemd makes a transient one.
@@ -614,8 +637,21 @@ configuration (`out/mainline-v105/.config`) has them, it is the reference.
 **For the USB debug link (`usb-rndis.service`: ssh before Wi-Fi works):**
 `USB_SUPPORT`, `USB_DWC3`, `USB_DWC3_EXYNOS`, `USB_DWC3_GADGET` (or the dual
 role), `USB_EXYNOS5_USBDRD_PHY`, `PHY_EXYNOS5_USBDRD`, `USB_GADGET`,
-`USB_LIBCOMPOSITE`, `USB_CONFIGFS` (`USB_CONFIGFS_ECM`),
-`USB_U_ETHER`, `USB_F_ECM`, `EXTCON` (`EXTCON_SM5502`). arm64's `defconfig`
+`USB_LIBCOMPOSITE`, `USB_CONFIGFS` (`USB_CONFIGFS_ECM` and
+`USB_CONFIGFS_RNDIS`: the default gadget, `auto`, has both functions),
+`USB_U_ETHER`, `USB_F_ECM`, `USB_F_RNDIS`, `EXTCON` (`EXTCON_SM5502`), and
+`BRIDGE`: the two functions' interfaces are the ports of a bridge named
+`usb0` (the kernel has `CONFIG_BRIDGE=y`; without it the bridge cannot be
+made and the unit fails, saying so). `CONFIG_BRIDGE_NETFILTER` changes
+nothing for it: a frame to the bridge's own address reaches INPUT with the
+bridge as its input device either way. The
+Microsoft OS descriptors need no option: they are in `USB_LIBCOMPOSITE`
+(no Kconfig symbol of their own; `composite.o` and `configfs.o` are built
+into it). With one of the two functions missing the `auto` gadget cannot be
+built: the script then falls back to the legacy Android gadget of the
+downstream kernels (RNDIS) if there is one, and without one the unit fails,
+saying so. `ecm` or `rndis` in `/etc/usb-rndis/function` needs its function
+only. arm64's `defconfig`
 has `USB_CONFIGFS` as a module and neither `USB_DWC3_EXYNOS` nor its PHY.
 With none of it the unit fails at boot (30 s, `TimeoutStartSec`) and the boot
 goes on: the tablet is then reachable only once Wi-Fi works.

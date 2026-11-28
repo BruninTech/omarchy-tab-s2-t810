@@ -1,5 +1,5 @@
 #!/bin/bash
-# usb-rndis-setup: bring up a USB RNDIS gadget early in boot so the tablet
+# usb-rndis-setup: bring up a USB network gadget early in boot so the tablet
 # can be reached headless at 172.16.42.1 over the USB cable.
 #
 # Preferred path: configfs gadget (/sys/kernel/config/usb_gadget), with a
@@ -15,11 +15,28 @@ LEGACY_DIR="/sys/class/android_usb/android0"
 IP="172.16.42.1/24"
 UDC_WAIT_SECS=30
 DNSMASQ_CONF="/etc/usb-rndis/dnsmasq.conf"
-# USB function: "ecm" (CDC-ECM, native on macOS and Linux; default) or
-# "rndis" (Windows), from /etc/usb-rndis/function.  macOS has no RNDIS
-# driver: with rndis the Mac sees the device but no network interface.
-FUNCTION="$(cat /etc/usb-rndis/function 2>/dev/null || echo ecm)"
-case "$FUNCTION" in ecm|rndis) ;; *) FUNCTION=ecm ;; esac
+# "auto": the two functions' interfaces, and the bridge over them.
+BRIDGE="usb0"                  # the name dnsmasq.conf, ufw and NetworkManager know
+BRIDGE_PORTS="ecm0 rndis0"
+# The CDC-ECM function's address on the wire, and so the bridge's: fixed, so
+# that a host finds the same Ethernet address at every boot (the kernel picks
+# a random one for each function otherwise: u_ether.c, gether_setup_name).
+# Locally administered (second-least bit of the first octet), unicast.
+ECM_DEV_ADDR="a6:bf:b3:3c:ae:98"
+# USB function, from /etc/usb-rndis/function:
+#   "auto" (the default): one configuration with RNDIS and CDC-ECM, so that
+#       Windows, macOS and Linux each find a function they have a driver
+#       for, with no setting.  Windows binds RNDIS by the Microsoft OS
+#       descriptor; macOS and Linux bind CDC-ECM.  The functions' two
+#       interfaces (ecm0 and rndis0) are ports of a bridge named usb0, which
+#       carries 172.16.42.1: whichever function the host brings up, its port
+#       carries the frames, and the name the rest of the system uses is the
+#       bridge's.
+#   "ecm": CDC-ECM alone (native on macOS and Linux; Windows has no driver).
+#   "rndis": RNDIS alone (Windows and Linux; macOS has no RNDIS driver: the
+#       Mac sees the device but no network interface).
+FUNCTION="$(cat /etc/usb-rndis/function 2>/dev/null || echo auto)"
+case "$FUNCTION" in auto|ecm|rndis) ;; *) FUNCTION=auto ;; esac
 
 log() {
     if command -v systemd-cat >/dev/null 2>&1; then
@@ -47,8 +64,10 @@ wait_for_udc() {
     return 1
 }
 
-setup_configfs() {
-    local g="$GADGET_DIR/g1" udc
+# Create the gadget's directory and identity.  The IDs and strings never
+# change: a host caches what it read the first time by them.
+gadget_create() {
+    local g="$GADGET_DIR/g1"
     modprobe libcomposite 2>/dev/null || true
 
     mkdir -p "$g" || return 1
@@ -58,19 +77,196 @@ setup_configfs() {
         echo 0x0100  > "$g/bcdDevice"
         echo 0x0200  > "$g/bcdUSB"
     fi
-    mkdir -p "$g/strings/0x409"
+    mkdir -p "$g/strings/0x409" || return 1
     echo "0123456789ABCDEF" > "$g/strings/0x409/serialnumber"
     echo "Samsung"          > "$g/strings/0x409/manufacturer"
     echo "SM-T715 RNDIS"    > "$g/strings/0x409/product"
+    return 0
+}
 
-    mkdir -p "$g/functions/$FUNCTION.0"
-    mkdir -p "$g/configs/b.1/strings/0x409"
-    echo "RNDIS" > "$g/configs/b.1/strings/0x409/configuration"
-    ln -sfn "$g/functions/$FUNCTION.0" "$g/configs/b.1/$FUNCTION.0"
+# Link a function into the configuration, once.  In configfs replacing a
+# link means removing it, and removing one unbinds the whole gadget (the
+# kernel's config_usb_cfg_unlink), so an existing link is checked and kept.
+link_function() {
+    local fn="$1" g="$GADGET_DIR/g1" link="$GADGET_DIR/g1/configs/b.1/$1"
+    if [ -L "$link" ]; then
+        [ "$(readlink -f "$link")" = "$(readlink -f "$g/functions/$fn")" ]
+        return $?
+    fi
+    ln -s "$g/functions/$fn" "$link"
+}
 
+# Bind the gadget to the controller, once.  UDC reads back the name of the
+# controller it is bound to, or nothing; a write while it is bound fails
+# with EBUSY (the kernel's gadget_dev_desc_UDC_store), so it is not written
+# again.
+bind_udc() {
+    local g="$GADGET_DIR/g1" udc
     udc="$(first_udc)"
     [ -n "$udc" ] || return 1
-    echo "$udc" > "$g/UDC"
+    [ -n "$(cat "$g/UDC" 2>/dev/null)" ] && return 0
+    echo "$udc" > "$g/UDC" || return 1
+}
+
+# The functions linked into the configuration, sorted: what the gadget in
+# place is.
+linked_functions() {
+    local g="$GADGET_DIR/g1" link
+    [ -d "$g/configs/b.1" ] || return 0
+    for link in "$g"/configs/b.1/*; do
+        [ -L "$link" ] && printf '%s\n' "${link##*/}"
+    done | sort | tr '\n' ' '
+}
+
+# The bridge of the "auto" gadget, if it is there: /sys/class/net/usb0 whose
+# device is a bridge (the single-function gadgets' usb0 is not).
+bridge_is_ours() {
+    [ -e "/sys/class/net/$BRIDGE/bridge" ]
+}
+
+# Take the bridge down and delete it: its ports are freed of it (the kernel
+# does that with the bridge, net/bridge/br_if.c, br_del_if) and the name usb0
+# is free again, for a one-function gadget's interface.  Called before the
+# gadget is taken down; nothing to do when the usb0 there is not a bridge.
+bridge_teardown() {
+    bridge_is_ours || return 0
+    ip link set dev "$BRIDGE" down 2>/dev/null || true
+    if ! ip link del dev "$BRIDGE" 2>/dev/null; then
+        log "ERROR: cannot remove the bridge $BRIDGE"
+        return 1
+    fi
+    log "bridge $BRIDGE removed"
+    return 0
+}
+
+# Take the gadget g1 down, as the installer does before it hands over, in
+# the kernel's own order (Documentation/usb/gadget_configfs.rst): unbind,
+# remove the links (the os_desc link first: it points at the configuration),
+# then the directories, the deepest first.  configfs's rmdir takes a group
+# with its attribute files and its default sub-groups (os_desc), and refuses
+# one that still holds something made with mkdir, or that a link points
+# into.  It stops at the first thing it cannot remove and says which: a
+# gadget half taken down is not built upon.
+gadget_teardown() {
+    local g="$GADGET_DIR/g1" link d
+    [ -d "$g" ] || return 0
+    # The bridge first: its ports are the gadget's interfaces, and they go
+    # with the gadget.
+    bridge_teardown || return 1
+    if [ -n "$(cat "$g/UDC" 2>/dev/null)" ]; then
+        echo "" > "$g/UDC" || { log "ERROR: cannot unbind the gadget"; return 1; }
+    fi
+    for link in "$g"/os_desc/* "$g"/configs/b.1/*; do
+        if [ -L "$link" ]; then
+            rm -f "$link" || { log "ERROR: cannot remove the link ${link##*/}"; return 1; }
+        fi
+    done
+    for d in "$g/configs/b.1/strings/0x409" "$g/configs/b.1" "$g"/functions/*.0 \
+             "$g/strings/0x409" "$g"; do
+        if [ -d "$d" ]; then
+            rmdir "$d" 2>/dev/null || { log "ERROR: cannot remove ${d#"$GADGET_DIR"/} of the gadget in place"; return 1; }
+        fi
+    done
+    return 0
+}
+
+# "ecm" and "rndis": the one function of /etc/usb-rndis/function, in the one
+# configuration, as before "auto" existed.
+setup_configfs() {
+    local g="$GADGET_DIR/g1"
+    gadget_create || return 1
+
+    mkdir -p "$g/functions/$FUNCTION.0" || return 1
+    mkdir -p "$g/configs/b.1/strings/0x409" || return 1
+    echo "RNDIS" > "$g/configs/b.1/strings/0x409/configuration"
+    link_function "$FUNCTION.0" || return 1
+
+    bind_udc || return 1
+    return 0
+}
+
+# "auto": RNDIS and CDC-ECM in one configuration.
+#
+# Why one configuration with both.  With two configurations, RNDIS first
+# and ECM second as g_multi has them, Windows takes the first (Microsoft,
+# "Configuring Usbccgp.sys to Select a Non-Default USB Configuration": the
+# default configuration is the first one) and the kernel's documentation
+# says Linux takes the second (Documentation/usb/gadget_multi.rst); for
+# macOS no source says which it takes, and it has no RNDIS driver, so that
+# design could leave a Mac without a link.  NCM alone: macOS 27 binds it
+# (AppleUSBNCM.kext matches class 02, subclass 0d) but no source says from
+# which version, and Microsoft lists its NCM driver (UsbNcm.sys) for
+# Windows 11 only; it would also take ECM away from macOS.  One
+# configuration with both functions needs no host to choose: each binds the
+# interfaces it has a driver for.
+#
+#   - RNDIS first: Windows binds the RNDIS driver to the first interface
+#     collection (Linux, Documentation/usb/gadget_multi.rst: "we encountered
+#     some issues when RNDIS was not the first interface").
+#   - The Microsoft OS descriptors make Windows load its RNDIS driver with
+#     no .inf: the string "MSFT100" at index 0xEE, then the vendor request
+#     answered with the compatible ID "RNDIS" for the RNDIS collection
+#     (Microsoft, "Microsoft OS 1.0 Descriptors Specification"; the kernel
+#     answers it from the configuration the os_desc link names).
+#   - macOS reads neither the OS descriptors nor RNDIS, and binds CDC-ECM
+#     by its class codes; Linux binds both by class codes.
+#   - The interface names are written with ifname as each function is
+#     created, before it is linked and bound (the kernel refuses a write to
+#     ifname once the function is linked: f_ecm.c raises the options' refcnt
+#     in ecm_alloc, and u_ether_configfs.h's store returns -EBUSY for a
+#     refcnt that is not zero): ecm0 and rndis0, the two ports of the bridge
+#     usb0 (setup_bridge).  The ECM function's dev_addr is written in the
+#     same window, for the same reason, and the bridge takes it.
+setup_configfs_auto() {
+    local g="$GADGET_DIR/g1" fn
+    gadget_create || return 1
+
+    # Each function is made with its name, and never renamed: once linked,
+    # the kernel refuses a write to ifname, and once bound the attribute
+    # reads the name it gave (ecm0, rndis0), not the pattern.
+    if [ ! -d "$g/functions/rndis.0" ]; then
+        mkdir "$g/functions/rndis.0" || return 1
+        echo "rndis%d" > "$g/functions/rndis.0/ifname" || return 1
+    fi
+    if [ ! -d "$g/functions/ecm.0" ]; then
+        mkdir "$g/functions/ecm.0" || return 1
+        echo "ecm%d" > "$g/functions/ecm.0/ifname" || return 1
+        echo "$ECM_DEV_ADDR" > "$g/functions/ecm.0/dev_addr" || return 1
+    fi
+    # The RNDIS function's Microsoft compatible ID: the attribute exists as
+    # soon as the function does, empty (8 zero bytes), and reads back
+    # exactly 8 bytes, so it is written until it says RNDIS.
+    # (tr: the attribute is 8 bytes, padded with NULs, which $(...) would warn about)
+    if [ "$(tr -d '\0' < "$g/functions/rndis.0/os_desc/interface.rndis/compatible_id" 2>/dev/null)" != "RNDIS" ]; then
+        echo "RNDIS" > "$g/functions/rndis.0/os_desc/interface.rndis/compatible_id" || return 1
+    fi
+    mkdir -p "$g/configs/b.1/strings/0x409" || return 1
+    echo "RNDIS" > "$g/configs/b.1/strings/0x409/configuration"
+
+    # Microsoft OS descriptors: the gadget's string and vendor code, and the
+    # compatible ID of the RNDIS collection (the kernel's directory is
+    # functions/<fn>/os_desc/interface.<function name>).  use reads 0 until
+    # it is turned on, and qw_sign reads back as 7 UTF-16 units whatever was
+    # written, so both are written the once, when use is still 0.
+    mkdir -p "$g/os_desc" || return 1
+    if [ "$(cat "$g/os_desc/use" 2>/dev/null)" != "1" ]; then
+        echo "MSFT100"  > "$g/os_desc/qw_sign"       || return 1
+        echo "0xbc"     > "$g/os_desc/b_vendor_code" || return 1
+        echo "1"        > "$g/os_desc/use"           || return 1
+    fi
+
+    # RNDIS first, then ECM: the order of the links is the order of the
+    # interfaces on the wire.
+    link_function rndis.0 || return 1
+    link_function ecm.0   || return 1
+
+    # The configuration whose interfaces the OS descriptors describe.  One
+    # link per gadget: a second one fails with EBUSY.
+    if [ ! -L "$g/os_desc/b.1" ]; then
+        ln -s "$g/configs/b.1" "$g/os_desc/b.1" || return 1
+    fi
+
+    bind_udc || return 1
     return 0
 }
 
@@ -85,10 +281,12 @@ setup_legacy() {
 }
 
 # Echo the name of the network interface the gadget created (usb0 or rndis0).
+# The bridge of the "auto" gadget is usb0 too, and is not an interface of
+# the one-function gadgets: it is not taken here.
 detect_iface() {
     local ifname
     for ifname in usb0 rndis0; do
-        if [ -e "/sys/class/net/$ifname" ]; then
+        if [ -e "/sys/class/net/$ifname" ] && ! { [ "$ifname" = "$BRIDGE" ] && bridge_is_ours; }; then
             echo "$ifname"
             return 0
         fi
@@ -111,6 +309,74 @@ detect_iface() {
     return 1
 }
 
+# "auto": the interfaces of the two functions, the kernel's name for each
+# (the ifname attribute says which of ecm0 and rndis0 a function got).  Both
+# exist as soon as the gadget is bound, whichever the host brings up.
+detect_ifaces_auto() {
+    local fn ifname
+    for fn in ecm.0 rndis.0; do
+        ifname="$(cat "$GADGET_DIR/g1/functions/$fn/ifname" 2>/dev/null)" || continue
+        if [ -n "$ifname" ] && [ -e "/sys/class/net/$ifname" ]; then
+            echo "$ifname"
+        fi
+    done
+}
+
+# "auto": the two interfaces are ports of a bridge named usb0, and the
+# bridge carries 172.16.42.1.
+#
+# Why a bridge.  The kernel sends no udev event when a function's carrier
+# comes up: netif_carrier_on() goes through linkwatch to netdev_state_change
+# (net/core/link_watch.c, linkwatch_do_dev; net/core/dev.c), which notifies
+# the kernel's own netdevice chain and rtnetlink, and nothing else.  The
+# bridge is on that chain: on NETDEV_CHANGE it enables the port whose
+# carrier is up and disables the other (net/bridge/br.c, br_device_event;
+# net/bridge/br_if.c, br_port_carrier_check).  So the kernel itself does the
+# switching, and nothing in user space has to notice the host.
+#
+# What the host sees: a frame it sends to the bridge's address is delivered
+# locally with the bridge as the receiving device (net/bridge/br_input.c:
+# br_handle_frame_finish records the bridge as the frame's brdev and sends a
+# frame to the bridge's own address up; br_pass_frame_up sets skb->dev to
+# it), so iptables' INPUT chain sees -i usb0 (net/ipv4/netfilter/ip_tables.c,
+# ipt_do_table: the in device is state->in->name) and the firewall's rules
+# hold for both functions.  A frame from the tablet to the host leaves
+# through the port that is up.
+#
+# The bridge is built once the gadget is bound: the ports exist then, with
+# or without a host on the cable, and the bridge has its address from then
+# on.  Nothing here looks at a carrier.
+setup_bridge() {
+    local port
+    if ! bridge_is_ours; then
+        # STP off and no forward delay: a port is used as soon as it is up.
+        ip link add name "$BRIDGE" type bridge stp_state 0 forward_delay 0 || return 1
+    fi
+    # The bridge's address is the CDC-ECM function's: the one the host sees
+    # on the wire for that function, so that its frames are the bridge's
+    # own.  Set before any port joins: once set, the bridge keeps its
+    # address (net/bridge/br_stp_if.c, br_stp_recalculate_bridge_id leaves
+    # a set one alone; an unset one takes the lowest port's).
+    # (tr: the kernel pads the attribute with NULs, which $(...) would warn about)
+    ip link set dev "$BRIDGE" address "$(tr -d '\0\n' < "$GADGET_DIR/g1/functions/ecm.0/dev_addr")" || return 1
+    for port in $BRIDGE_PORTS; do
+        if [ ! -e "/sys/class/net/$port" ]; then
+            log "ERROR: no interface $port for the gadget"
+            return 1
+        fi
+        # A port of this bridge already: left alone.  Anything else: made
+        # one, and that must work.
+        # master is a link to the bridge's directory in sysfs.
+        if [ "$(basename "$(readlink "/sys/class/net/$port/master" 2>/dev/null)" 2>/dev/null)" != "$BRIDGE" ]; then
+            ip link set dev "$port" master "$BRIDGE" || { log "ERROR: cannot make $port a port of $BRIDGE"; return 1; }
+        fi
+        ip link set dev "$port" up || { log "ERROR: cannot bring $port up"; return 1; }
+    done
+    ip link set dev "$BRIDGE" up || { log "ERROR: cannot bring $BRIDGE up"; return 1; }
+    ip addr add "$IP" dev "$BRIDGE" 2>/dev/null || true   # already there
+    return 0
+}
+
 start_dnsmasq() {
     if pgrep -f "dnsmasq.*$DNSMASQ_CONF" >/dev/null 2>&1; then
         return 0
@@ -122,6 +388,10 @@ start_dnsmasq() {
     return 0
 }
 
+# Set once the gadget configured is the "auto" one (the two ports and the
+# bridge over them).
+AUTO_GADGET=0
+
 # --- main -----------------------------------------------------------------
 log "starting (configfs preferred, legacy Android gadget as fallback)"
 
@@ -131,13 +401,62 @@ if ! wait_for_udc; then
 fi
 log "UDC found: $(first_udc)"
 
-if setup_configfs; then
+# The gadget in place must be the one /etc/usb-rndis/function asks for.  It
+# is built once at boot, but the service can be started again with the file
+# changed: the other gadget is then taken down first, and this one built in
+# its place (the host sees the tablet disconnect and connect again).  At
+# boot nothing is in place and there is nothing to take down.
+case $FUNCTION in
+    auto)    want="ecm.0 rndis.0 " ;;
+    *)       want="$FUNCTION.0 " ;;
+esac
+have="$(linked_functions)"
+if [ -n "$have" ] && [ "$have" != "$want" ]; then
+    log "the gadget in place holds '$have' and the function is $FUNCTION: taking it down"
+    gadget_teardown || exit 1
+fi
+
+# "auto" needs RNDIS and CDC-ECM in the kernel; if it cannot be built (a
+# kernel without one of them), that is said, and the legacy gadget is the
+# only fallback: the one-function path would ask the kernel for a function
+# named "auto", which it has not.
+if [ "$FUNCTION" = auto ]; then
+    if setup_configfs_auto; then
+        AUTO_GADGET=1
+        log "configfs gadget configured (RNDIS and CDC-ECM, Microsoft OS descriptors)"
+    elif setup_legacy; then
+        log "auto could not be configured: the kernel has neither RNDIS nor CDC-ECM built in? legacy android_usb gadget configured"
+    else
+        log "ERROR: neither the auto configfs gadget nor the legacy gadget could be configured"
+        exit 1
+    fi
+elif setup_configfs; then
     log "configfs gadget configured"
 elif setup_legacy; then
     log "legacy android_usb gadget configured"
 else
     log "ERROR: neither configfs nor legacy gadget could be configured"
     exit 1
+fi
+
+if [ "$AUTO_GADGET" = 1 ]; then
+    # Both ports exist once the gadget is bound, with or without a host on
+    # the cable: the bridge is built over them and carries the address from
+    # now on.  Nothing here waits for a host.
+    ports=""
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        ports="$(detect_ifaces_auto | tr '\n' ' ')"
+        [ "$(detect_ifaces_auto | wc -l)" -ge 2 ] && break
+        sleep 1
+    done
+    if [ "$(detect_ifaces_auto | wc -l)" -lt 2 ]; then
+        log "ERROR: the gadget's two interfaces did not appear (found: ${ports:-none})"
+        exit 1
+    fi
+    setup_bridge || { log "ERROR: the bridge $BRIDGE over $ports could not be built"; exit 1; }
+    start_dnsmasq "$BRIDGE"
+    log "USB link up: bridge $BRIDGE over $ports with $IP (DHCP 172.16.42.2-172.16.42.10); the host brings one port up"
+    exit 0
 fi
 
 # The interface can take a moment to appear after binding.

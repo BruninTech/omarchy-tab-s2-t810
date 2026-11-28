@@ -63,11 +63,37 @@ To stop the watchdog on a running system, for a test:
 
 ## Getting in over USB
 
-`usb-rndis.service` brings up a CDC-ECM gadget: the tablet is
-`172.16.42.1`, the Mac gets `172.16.42.2`-`10` by DHCP. It needs the kernel's
-USB gadget support (configfs, the Exynos USB 3.0 DRD controller):
-`journalctl -u usb-rndis` if it fails. In the Omarchy image the firewall lets
-nothing in but ssh (22) and DHCP (67), on that cable only.
+`usb-rndis.service` brings up one USB network gadget with two functions, RNDIS
+and CDC-ECM (`auto` in `/etc/usb-rndis/function`, the default), so that
+Windows, macOS and Linux each find one they have a driver for, with nothing
+to set. The two functions are two interfaces on the tablet, `ecm0` and
+`rndis0`, and both are ports of a bridge named `usb0`: the tablet is
+`172.16.42.1` on the bridge, whichever function the host brings up, and the
+host gets `172.16.42.2`-`10` by DHCP. The address is there from boot, with or
+without a computer on the cable.
+
+| Host | What it brings up | The port on the tablet |
+|---|---|---|
+| Windows 10, 11 | RNDIS (the gadget carries Microsoft's OS descriptors); not yet tried on a Windows PC | `rndis0` |
+| macOS | CDC-ECM | `ecm0` |
+| Linux | both; `cdc_ether` and `rndis_host` | `ecm0`, `rndis0` |
+
+`ip link` shows `usb0` (the bridge, with `172.16.42.1`), and below it `ecm0`
+and `rndis0`, the one the host uses with a carrier. The bridge's address is
+`a6:bf:b3:3c:ae:98` at every boot. dnsmasq, the firewall's rules and
+NetworkManager's unmanaged list all name `usb0`, so the firewall lets ssh
+(22) and DHCP (67) in from a Mac and from a Windows PC alike.
+
+It needs the kernel's USB gadget support (configfs, the Exynos USB 3.0 DRD
+controller, the RNDIS and ECM functions) and its bridge (`CONFIG_BRIDGE`).
+Without either the unit fails and says which in `journalctl -u usb-rndis`;
+the tablet is then reachable over Wi-Fi only.
+
+To go back to one function: `ecm` or `rndis` in `/etc/usb-rndis/function`,
+then `systemctl restart usb-rndis.service`. The script removes the bridge,
+takes the gadget in place down and builds the one the file asks for, whose
+single interface is `usb0` again (the host sees the tablet disconnect and
+connect again); at boot nothing is taken down.
 
 ## Not here yet (their kernel side is not on arm64)
 

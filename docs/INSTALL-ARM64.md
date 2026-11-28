@@ -74,6 +74,10 @@ Copy **both** `omarchy-arm64.img` and `omarchy-arm64.img.sha256` into a folder n
 
 Optional: to log in over SSH, add your public key as `linux/authorized_keys` on the internal
 storage (for example your `~/.ssh/id_ed25519.pub`). Without it, SSH stays closed.
+On Windows the key is `C:\Users\<you>\.ssh\id_ed25519.pub`, made by `ssh-keygen -t ed25519` in
+PowerShell (it is part of Windows 10 since build 1809 and of Windows 11; otherwise *Settings →
+System → Optional features → OpenSSH Client*). Copy that file under the name `authorized_keys`,
+unchanged: the installer copies it as it is, and a key saved in another encoding is not a key.
 
 ## 4. Flash the installer
 
@@ -113,6 +117,32 @@ Once Omarchy runs, copy the two backups to a computer and keep them:
 (your IMEI), with their `.sha256`. In Omarchy they are under `/run/t715/userdata/media/0/linux/`,
 readable by root (`sudo cp`). The image file can be deleted after the first start, from the card
 or the internal storage; the log of the install stays next to it: `omarchy-arm64-install.log`.
+
+### Over the USB cable, from Windows
+
+With the USB cable connected, the tablet shows up as one USB device that offers two network
+functions, RNDIS and CDC-ECM: nothing to choose. Windows is meant to take the RNDIS one, with
+the RNDIS driver it ships (`Rndismp.sys`, in Windows 10 and 11): the device carries the
+Microsoft descriptor that tells Windows to, so no driver is downloaded. macOS takes CDC-ECM;
+Linux either. The tablet is `172.16.42.1`, and it gives the computer an address by DHCP,
+`172.16.42.2` to `172.16.42.10`. In PowerShell:
+
+```powershell
+ssh root@172.16.42.1
+```
+
+with the key you put in `authorized_keys` (section 3). It answers `yes` to the question about
+the host's fingerprint the first time.
+
+This has not been tried on a Windows computer yet: report what *Device Manager* shows under
+*Network adapters* if the tablet is not there, or has no address, with the output of
+`ipconfig` and of `pnputil /enum-devices /class Net /connected` (an administrator PowerShell).
+On the tablet both functions end in one interface, a bridge named `usb0` that has
+`172.16.42.1`, so the Omarchy image's firewall (which admits SSH on `usb0`) treats a Windows
+computer and a Mac alike ([ROOTFS.md](../arm64/docs/ROOTFS.md), "Network"). One thing is
+known: the installer itself brings up RNDIS alone (no CDC-ECM), so a computer connected
+during the install sees the tablet disconnect and connect again with both functions when
+Omarchy starts.
 
 ## 6. When something goes wrong
 

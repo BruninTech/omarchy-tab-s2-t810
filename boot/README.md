@@ -162,14 +162,22 @@ After the seed, the image file is only a rescue: `t715.persist=0` boots it
 read-only as before. Delete `rootfs.select`'s second line to go back to
 image mode for good (the directory stays until removed).
 
-### Debug shell from macOS
+### Debug shell over the USB cable
 
-The initramfs brings up the same link as `usb-rndis.service`. It is a
-configfs gadget `05ac:0a14` with `172.16.42.1/24` on `usb0`, and DHCP
-hands out `172.16.42.2–10`. It is torn down just before `switch_root`,
-and Arch's service then recreates it. Plug the USB cable in, find the new
-interface (`networksetup -listallhardwareports`, or `ifconfig` shows an
-`enX` with 172.16.42.x), then connect:
+The initramfs brings up the same network as `usb-rndis.service` (the tablet
+`172.16.42.1/24`, DHCP handing out `172.16.42.2–10`), with one function
+only: a configfs gadget `05ac:0a14`, RNDIS by default (for Windows and
+Linux) or CDC-ECM with `t715.usbfn=ecm` (for macOS), on `usb0` either way.
+It is torn down just before `switch_root`, and Arch's service then brings
+up its own: since 2026-11-28 that one has both functions in a single
+configuration, whose interfaces are the ports of a bridge named `usb0`
+(`usb-rndis-setup`), so after the hand-over nothing is left to choose and
+the address is the bridge's from the start. The installer keeps one
+function on purpose: its busybox has what a bridge needs only from a
+certain version, its DHCP server binds to one name, and its host tests
+stand on `usb0` being the gadget's own interface. Plug the USB cable in,
+find the new interface (`networksetup -listallhardwareports`, or `ifconfig`
+shows an `enX` with 172.16.42.x), then connect:
 
 ```bash
 nc 172.16.42.1 23            # macOS has no telnet since 10.13 (or: brew install telnet; telnet 172.16.42.1)
