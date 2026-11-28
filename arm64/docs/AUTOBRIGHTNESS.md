@@ -57,7 +57,7 @@ t715-autobrightness on|off    enable/disable --now the service (root, or the
 | --- | --- | --- |
 | `min_percent` | 10 | darkest the panel goes, % of `max_brightness` |
 | `max_percent` | 100 | brightest the panel goes, % of `max_brightness` |
-| `curve` | `1:0,10:10,50:22,200:40,1000:65,5000:85,20000:100` | `lux:percent` points, interpolated on log10(lux) |
+| `curve` | `1:3,10:13,50:26,200:44,1000:68,5000:88,20000:100` | `lux:percent` points, interpolated on log10(lux) |
 | `interval` | 1.0 | seconds between two sensor reads |
 | `smooth_up` | 0.6 | exponential-average weight when the lux rises |
 | `smooth_down` | 0.2 | same when it falls (dimmer is followed slower) |

@@ -37,6 +37,10 @@ spec = importlib.util.spec_from_loader("t715_autobrightness", _loader)
 ab = importlib.util.module_from_spec(spec)
 _loader.exec_module(ab)
 
+# The default curve's target at 200 lux (a curve point), from the daemon itself, so that a retune of
+# DEFAULT_CURVE does not need the tests rewritten.
+T200 = ab.target_units(dict(ab.DEFAULTS, curve=ab.parse_curve(ab.DEFAULT_CURVE, lambda m: None, "test")), 200.0, 255)
+
 
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -164,10 +168,12 @@ class TestCurve(TempDirTest):
 
     def test_curve_points(self):
         cfg = self.config()
-        # 200 lux is a curve point: 40% of 255
-        self.assertEqual(ab.target_units(cfg, 200.0, 255), 102)
-        # 1000 lux: 65% of 255
-        self.assertEqual(ab.target_units(cfg, 1000.0, 255), 166)
+        # Each point of the default curve gives its own percent of 255 (clamped to min/max)
+        self.assertEqual(ab.target_units(cfg, 200.0, 255), T200)
+        for point in ab.DEFAULT_CURVE.split(","):
+            lux, pct = (float(x) for x in point.split(":"))
+            pct = min(max(pct, cfg["min_percent"]), cfg["max_percent"])
+            self.assertEqual(ab.target_units(cfg, lux, 255), max(1, int(round(pct / 100.0 * 255))), point)
 
     def test_monotonic_in_lux(self):
         cfg = self.config()
@@ -253,7 +259,7 @@ class TestRun(TempDirTest):
         self.assertIn("sensor: ", out)
         self.assertIn("cm36652", out)
         self.assertIn("lux: 200.0", out)
-        self.assertIn("target: 102/255", out)   # 200 lux is a curve point: 40%
+        self.assertIn("target: %d/255" % T200, out)   # 200 lux is a curve point
         self.assertIn("backlight: ", out)
         self.assertIn("brightness 128/255", out)
 
@@ -311,25 +317,25 @@ class TestDaemon(TempDirTest):
         self.assertEqual(fs.brightness(), 255)  # 100% of 255
 
     def test_a_step_change_is_written_in_steps(self):
-        fs = FakeSys(self.tmp, raw=20000, scale=0.01)  # 200 lux -> 102
+        fs = FakeSys(self.tmp, raw=20000, scale=0.01)  # 200 lux -> T200
         ctl = self.controller(fs)
         ctl.poll(1000.0)
         ctl.poll(1001.0)
-        self.assertEqual(fs.brightness(), 102)
+        self.assertEqual(fs.brightness(), T200)
         ctl.writes.clear()
         fs.set_lux(50000.0)
         ctl.poll(1002.0)  # smoothed lux 0.6*50000 + 0.4*200 -> above 20000 -> 255
         self.assertEqual(ctl.writes[-1], 255)
         self.assertEqual(len(ctl.writes), ctl.cfg["steps"])
         self.assertEqual(ctl.writes, sorted(ctl.writes))
-        deltas = [b - a for a, b in zip([102] + ctl.writes, ctl.writes)]
-        self.assertTrue(all(d <= (255 - 102) // ctl.cfg["steps"] + 1 for d in deltas))
+        deltas = [b - a for a, b in zip([T200] + ctl.writes, ctl.writes)]
+        self.assertTrue(all(d <= (255 - T200) // ctl.cfg["steps"] + 1 for d in deltas))
         self.assertTrue(any("in %d step" % ctl.cfg["steps"] in m for m in self.logs))
 
     def test_small_change_below_threshold_is_not_written(self):
-        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=102)
+        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=T200)
         ctl = self.controller(fs)
-        ctl.poll(1000.0)  # target 102 == current: nothing
+        ctl.poll(1000.0)  # target T200 == current: nothing
         self.assertEqual(ctl.writes, [])
         fs.set_lux(220.0)  # target 103: below the 2% threshold (5 units)
         ctl.poll(1001.0)
@@ -365,7 +371,7 @@ class TestDaemon(TempDirTest):
         self.assertEqual(fs.brightness(), 26)  # 2 lux -> the minimum
 
     def test_user_override_then_resume(self):
-        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=102)  # 200 lux
+        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=T200)  # 200 lux
         ctl = self.controller(fs, backoff_minutes=10.0)
         ctl.poll(1000.0)
         self.assertEqual(ctl.writes, [])  # already at the target
@@ -379,11 +385,11 @@ class TestDaemon(TempDirTest):
         self.assertEqual(fs.brightness(), 200)
         ctl.poll(1001.0 + 11 * 60)         # back-off over: resume from 200
         self.assertTrue(any("resuming" in m for m in self.logs))
-        self.assertEqual(ctl.writes[-1], 102)  # toward the 200-lux target
-        self.assertEqual(fs.brightness(), 102)
+        self.assertEqual(ctl.writes[-1], T200)  # toward the 200-lux target
+        self.assertEqual(fs.brightness(), T200)
 
     def test_smoothing_rises_faster_than_it_falls(self):
-        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=102)
+        fs = FakeSys(self.tmp, raw=20000, scale=0.01, brightness=T200)
         ctl = self.controller(fs, smooth_up=0.6, smooth_down=0.2)
         ctl.poll(1000.0)                  # avg = 200
         fs.set_lux(2000.0)
