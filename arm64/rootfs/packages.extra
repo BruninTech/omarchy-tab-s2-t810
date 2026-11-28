@@ -19,8 +19,13 @@ pipewire-audio          # PipeWire's BlueZ SPA plugin (spa-0.2/bluez5): Bluetoot
 pipewire-pulse          # the PulseAudio server on PipeWire
 rtkit                   # realtime priority for PipeWire
 
-# --- Camera (omacam): not yet: it needs the t715-camera kernel driver on arm64 ---
-# gstreamer gst-plugins-base gst-plugins-good gst-plugins-ugly gst-plugin-pipewire
+# --- Camera (omacam, pkg/omacam: video recording and its sound; the 64-bit
+# kernel has the t715-camera driver) ---
+gstreamer               # omacam's video pipeline
+gst-plugins-base        # omacam: app sources, video conversion
+gst-plugins-good        # omacam: mp4mux, videocrop, vp8enc
+gst-plugins-ugly        # omacam: x264enc
+gst-plugin-pipewire     # omacam: the microphone through PipeWire
 
 # --- Console tools: usbutils, htop, vim, iw and wireless-regdb are in packages.base ---
 

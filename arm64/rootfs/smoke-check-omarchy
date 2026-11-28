@@ -62,10 +62,17 @@ expect_version omamobile-remote '0\.1\.3-1\.1'
 expect_version wlrctl '0\.2\.2-1'
 expect_version omatel-agent '0\.2\.4-1\.1'
 expect_version t715-modem '0\.1\.0-10'
+expect_version t715-camera '0\.2\.3-3'
+expect_version libcamera '0\.7\.2-4\.3'
+expect_version omacam '0\.3\.3-3'
 # The modem chain: enabled, started only after this boot's mark, ModemManager masked, the user in radio.
 for u in shannon-nv-provision shannon-modem-prepare; do
     [ "$(systemctl is-enabled "$u.service" 2>/dev/null)" = enabled ] && pass "$u.service enabled" || fail "$u.service not enabled"
 done
+# The cameras: the tables unit enabled (it makes the sensors' mode tables on
+# the tablet, from its own ISP firmware: they are in no package and no image).
+[ "$(systemctl is-enabled t715-camera-tables.service 2>/dev/null)" = enabled ] \
+    && pass "t715-camera-tables.service enabled" || fail "t715-camera-tables.service not enabled"
 d=/etc/systemd/system/shannon-modem-prepare.service.d/10-t715-arm64-after-mark.conf
 grep -qx 'Requisite=t715-kboot-mark.service' "$d" 2>/dev/null && grep -q '^After=.*t715-kboot-mark.service' "$d" \
     && pass "the modem chain waits for KBOOT: up ($d)" || fail "no boot-mark ordering for the modem chain ($d)"

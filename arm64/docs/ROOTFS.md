@@ -541,10 +541,30 @@ uwsm, SDDM, `xdg-desktop-portal-hyprland`, Mesa.
 | `t715-chromium` | not needed: ALARM's `chromium` is installed by Omarchy's own list |
 | `t715-claude-code` | not ported: the installer of the armv7h image, which has no armv7 build to run; the tool has an arm64 build of its own |
 | `pi-coding-agent` | not ported: a pinned npm tree made for 32-bit ARM |
-| `libcamera`, `omacam`, `t715-camera` | not yet: they need the `t715-camera` kernel driver, which has no arm64 port |
+| `libcamera`, `omacam`, `t715-camera` | **built** (the arm64 kernel has the `t715-camera` driver): `pkg/t715-camera` 0.2.3-3, `pkg/libcamera` 0.7.2-4.3, `pkg/omacam` 0.3.3-3, the armv7h recipes with `arch=(aarch64)` (see the paragraph below) |
 | `t715-gps` | not yet: the GPS kernel side |
 | `t715-modem` | **built** (2026-11-25): `pkg/t715-modem`, the loader compiled for aarch64 and tested in `check()`, the sources staged from an omarchy-tab-s2 commit by `tools/stage-t715-modem` |
 | `omaphone`, `omamessages` | **built** (2026-11-25): the armv7h recipes, which already listed aarch64 |
+
+**The cameras** (`pkg/t715-camera`, `pkg/libcamera`, `pkg/omacam`, in
+`packages.mobile`, with omacam's GStreamer dependencies in
+`packages.extra`): `t715-camera` ships `t715-photo`/`t715-camera` (one-shot
+Photo and Selfie), the udev rule for the DMA heaps, libcamera's CPU software
+ISP configuration and omacam's lens table, and enables
+`t715-camera-tables.service`; `libcamera` is 0.7.2 rebuilt with
+omarchy-mobile's 56-patch software-ISP series plus the Tab S2's receiver,
+sensors and tuning (0057-0059); `omacam` is Omarchy Mobile's Camera app with
+the `/etc/omacam/lenses.toml` patch. The sensors' mode tables are Samsung's
+data: they are in no package and no image — the unit makes them once, on the
+tablet, from its own ISP firmware on the SYSTEM partition (sha256-checked),
+into `/usr/lib/firmware/t715/`, then binds the sensors, so `/dev/video0`
+(rear) and `/dev/video1` (front) appear. On the reference tablet (2026-11-28)
+libcamera lists both cameras and the front one gives 30 frames a second through
+the software ISP (1932x1090 RGB, well exposed). The rear one streams only while
+the panel is lit, as on 32 bits: its receiver, CSIS0, shares the D-PHY with the
+display's DSIM0, and with the screen dark it gets no frame
+(`docs/hardware/CAMERA.md`, section 11). The Camera app starts from a lit
+screen, so it is not affected.
 
 **GitHub's archives changed under the pins.** `makepkg` refused the source
 archives of `omamobile-omarchy` and `omamobile-shell`: GitHub now serves

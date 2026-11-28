@@ -113,8 +113,12 @@ Server = file:///repo' '
     ' /etc/pacman.conf > /tmp/pacman.conf.t715
     grep -q '^\[t715-omarchy\]$' /tmp/pacman.conf.t715 || fail "could not declare [t715-omarchy]"
     cat /tmp/pacman.conf.t715 > /etc/pacman.conf
-    # Omarchy's signing key: the repository's own keyring says which, and it
-    # must be the pinned one.
+    # Omarchy's signing key, when the repository also holds Omarchy's packages
+    # (tools/fetch-omarchy ran): the repository's own keyring says which, and it
+    # must be the pinned one. A repository of only our own packages (the first
+    # build-pkg of a fresh tree, before fetch-omarchy) has no keyring package:
+    # our packages are unsigned, and Optional TrustedOnly needs no key for them.
+    if ls /repo/omarchy-keyring-*-any.pkg.tar.zst >/dev/null 2>&1; then
     k=$(ls /repo/omarchy-keyring-*-any.pkg.tar.zst)
     d=$(mktemp -d); bsdtar -xf "$k" -C "$d" usr/share/pacman/keyrings
     kr="$d/usr/share/pacman/keyrings"
@@ -125,6 +129,7 @@ Server = file:///repo' '
     pacman-key --add "$kr/omarchy.gpg"
     for fpr in $fprs; do pacman-key --lsign-key "$fpr" >/dev/null; done
     rm -rf "$d"
+    fi
 fi
 # named ALARM mirrors before the geographic redirector, which can send to a
 # mirror that lags its own database (setup-pacman.sh says more)

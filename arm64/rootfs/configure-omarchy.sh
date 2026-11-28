@@ -164,6 +164,18 @@ if pacman -Q t715-modem >/dev/null 2>&1; then
 else
     record "modem" "not installed" "no t715-modem"
 fi
+# The cameras (t715-camera, libcamera, omacam, since the arm64 kernel has the
+# t715-camera driver): the package's scriptlet enables t715-camera-tables.service
+# already; enabled here as well, the way the modem chain is. That unit makes the
+# sensors' mode tables once, on the tablet, from its own ISP firmware on the
+# SYSTEM partition — they are Samsung's data and are in no package and no image —
+# and binds the sensors, so /dev/video0 and /dev/video1 appear.
+if pacman -Q t715-camera >/dev/null 2>&1; then
+    systemctl enable t715-camera-tables.service
+    record "cameras" ok "t715-camera $(pacman -Q t715-camera | cut -d' ' -f2), libcamera $(pacman -Q libcamera | cut -d' ' -f2), omacam $(pacman -Q omacam | cut -d' ' -f2); t715-camera-tables.service enabled (tables made on the tablet)"
+else
+    record "cameras" "not installed" "no t715-camera"
+fi
 # The Wi-Fi guard and the sleep (docs/image/ROOTFS.md, "Battery saver" and
 # "Sleep", with its paragraph "In 64 bits"; the files are overlay/'s, as on
 # the 32-bit image). t715-wifi-guard watches for the BCM4358's failed Wi-Fi
