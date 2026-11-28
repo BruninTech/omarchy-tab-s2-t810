@@ -159,8 +159,8 @@ In short:
   powered through a sleep.
 - **Next:** a modem that sleeps (item 2: validated without a SIM, calls and SMS still to test
   with one), automatic brightness (3), headphones and headsets (4).
-- **Later:** USB host (5), bus and memory clocks (6), deep CPU idle states (7), telephony
-  features (8), hardware video decoding (9).
+- **Later:** bus and memory clocks (6), telephony features (8), hardware video decoding (9).
+  USB host (5) and deep CPU idle states (7) are done in 64 bits (2.3.0 and 2.2.0).
 - **Studies first:** the grip sensors (10), MHL video out (11), the fingerprint reader (12),
   calls without 2G and 3G (13).
 - **Alongside:** the fixes and the system below.
@@ -177,9 +177,9 @@ place.
 | 2 | A modem that sleeps | about 150 mW less with the screen off and the modem on | small: calls and SMS with a SIM, then the release kernel | validated without a SIM |
 | 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | not started |
 | 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | not started |
-| 5 | USB host (OTG) | USB keys, keyboards, hubs, Ethernet adapters | medium | not started |
+| 5 | USB host (OTG) | USB keys, keyboards, hubs, Ethernet adapters | medium | in 64 bits since 2.3.0 (the fork's patches 0013-0015); not in the 32-bit kernel |
 | 6 | Bus and memory clocks | less power while awake | medium for the buses, large for the memory | a bus test kernel is built |
-| 7 | Deep CPU idle states | less power while awake | large: a new cpuidle driver | studied |
+| 7 | Deep CPU idle states | less power while awake | large: a new cpuidle driver | in 64 bits since 2.2.0 (the fork's patch 0011); not in the 32-bit kernel |
 | 8 | Telephony features | MMS, USSD, call hold, SIM PIN, network choice | small to large, item by item | not started |
 | 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | studied |
 | 10 | Grip sensors | the radios' transmit power back-off, as on Android | study first | not started |
@@ -284,9 +284,13 @@ Bluetooth headsets in calls need the SCO link (AIF3, left out too) or SCO over t
 
 ### 5. USB host (OTG)
 
-The port runs as a USB device only (`dr_mode = "peripheral"`, `docs/hardware/DT_M2.md`): it
-carries the USB cable's network link. Host mode takes the role switch from the SM5703 MUIC's ID
-detection, dwc3 in dual role, and 5 V out to the device (the SM5703 charger's boost, to check).
+Done in 64 bits in 2.3.0 (2026-11-28): with an OTG adapter, the port is a USB host; the 32-bit
+kernel keeps it a device only (`dr_mode = "peripheral"`, `docs/hardware/DT_M2.md`). Three pieces,
+the fork's patches 0013-0015 (its `t715/docs/USB-OTG.md`): the SM5703 MUIC's ID detection gives
+dwc3 its role, the MUIC's VBUS switch is closed for an OTG cable as Samsung's driver does, and the
+SM5703 charger's boost gives 5 V (1200 mA at most). Seen on the reference tablet: a USB flash disk
+powered, mounted by udiskie, and the device role back when the adapter is removed. Not tried yet:
+keyboards, mice, hubs, Ethernet adapters, USB audio, and charging while a device is plugged.
 
 ### 6. Bus and memory clocks
 
@@ -303,6 +307,10 @@ Stock powers idle cores and clusters down through the secure monitor
 (`research/cpuidle/FINDINGS.md`); mainline has no cpuidle driver for this SoC, so idle cores only
 wait for an interrupt. It takes a new 5433 cpuidle driver with stock's monitor calls and PMU
 writes. It counts while the screen is on, and less once sleep works.
+
+Done in 64 bits in 2.2.0 (2026-11-28): the fork's patch 0011 gives each core stock's C2 through
+the monitor, about 100 mW less with the screen on and idle (its `t715/docs/CPUIDLE.md`). The
+clusters' own power-down is not used; the A57 cluster goes offline while the screen is dark.
 
 ### 8. Telephony features
 

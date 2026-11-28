@@ -58,6 +58,15 @@ page says what it holds and what is left, in order. The boot side has its own ro
 - **A critical battery powers off** (UPower), so the next start on a charger goes through the
   installer's charger mode; **Android waits for 20 %** before it starts with the session.
 
+## Done in 2.3.0 (2026-11-28)
+
+- **USB host through an OTG adapter**: the fork's patches 0013-0015 (its `t715/docs/USB-OTG.md`).
+  The SM5703 MUIC's ID detection gives dwc3 its role, the MUIC's VBUS switch is closed for an OTG
+  cable, and the SM5703 charger's boost gives 5 V, 1200 mA at most. The kernel adds xHCI and the
+  class drivers for disks, keyboards and mice, Ethernet adapters and phone tethering, sound cards,
+  serial adapters and webcams. A USB flash disk was seen powered and mounted; the other kinds of
+  device are not tried yet.
+
 ## Left after 2.0.0
 
 | # | Work | Side | Why |

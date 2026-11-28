@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.3.0, pre-release
+
+USB host: with a micro-USB OTG adapter, the tablet takes USB keys and disks, the charger giving
+the plugged device its 5 V.
+
+- **USB host through an OTG adapter (the kernel, in the fork's series).** Three pieces, the fork's
+  patches 0013 to 0015 (its `t715/docs/USB-OTG.md`):
+  - the SM5703 MUIC's ID detection gives the USB controller (dwc3) its role: an OTG adapter makes
+    it a host through xHCI, anything else a device, as before (the USB cable's network link);
+  - the MUIC's VBUS switch is closed for an OTG cable, as Samsung's driver does. Mainline left it
+    open, and the plugged device never got power;
+  - the SM5703 charger's boost gives 5 V, 1200 mA at most, in Samsung's register sequence, and
+    goes off when the adapter is removed or when the chip reports an overload.
+- **The class drivers**, as modules: USB disks (usb-storage, UAS, NTFS3 besides FAT, exFAT and
+  ext4), keyboards and mice (HID, Logitech and Apple receivers, touch screens), Ethernet adapters
+  (AX88179, RTL8152, CDC) and phone tethering (RNDIS, NCM), sound cards, serial adapters (FTDI,
+  CP210x, CH341, PL2303, CDC ACM), webcams (UVC). The image's udiskie mounts a disk under
+  `/run/media/alarm/`.
+- **Kernel and image.** Linux 6.12.114, release `6.12.114-00111-gf7ecf369ac08`: 2.2.0's kernel plus
+  the fork's patches 0013 to 0015. Configuration: `CONFIG_USB_DWC3_DUAL_ROLE` in place of
+  `CONFIG_USB_DWC3_GADGET`, xHCI, `CONFIG_SCSI` and the class drivers. The root image is 2.2.0's,
+  with the new kernel's modules and slot; the installer is 2.2.0's, with its version at 2.3.0.
+- **Build.** The configuration check of the fork's `build-arm64.sh` accepts a symbol the 32-bit
+  release builds and our own lines change on purpose (`CONFIG_USB_DWC3_GADGET`, which the dual role
+  ends).
+- **Getting it.** A fresh install, or the reinstall of [docs/INSTALL-ARM64.md](docs/INSTALL-ARM64.md),
+  section 8. The port is USB 2.0: 480 Mbit/s at most.
+
+Tested on the reference tablet, 2026-11-28, all with this release's kernel or one built from the
+same sources and configuration:
+- at boot the controller starts as a device, and the USB cable's network link works as before;
+- forced to host with the computer's cable in, xHCI comes up with its USB 2.0 and 3.0 root hubs,
+  and the network link comes back by itself on the way back to device;
+- with an OTG adapter and a 2 GB USB flash disk: the boost on (5.0 V, 1200 mA limit, no overload),
+  the disk seen at high speed and mounted; adapter removed, the boost off and the device role back;
+  the computer's cable plugged back, charging and the network link again;
+- the same disk with the release kernel itself, `6.12.114-00111-gf7ecf369ac08`: the boost on, the
+  disk seen at high speed and mounted by udiskie; pulled out without an eject, the boost off and
+  charging from the computer again;
+- the release kernel booted from the loader's slot with its modules: no kernel warning, no failed
+  unit, the health check 21 PASS, 2 WARN (no Wi-Fi network saved yet, a pstore record), 0 FAIL;
+  the `boot.img` and `recovery.img` of this release are the ones on the tablet.
+
+Not tried: keyboards, mice, hubs, Ethernet adapters, USB audio; charging while a device is plugged
+(a Y cable or a powered hub); sleep with a device plugged in; a fresh install or a reinstall of
+2.3.0 (2.2.0's image and installer, which 2.3.0 keeps, were reinstalled on the tablet).
+
 ## 2.2.0, pre-release
 
 A new kernel and a new image: about 110 mW less, with the screen dark as under a light load, and
