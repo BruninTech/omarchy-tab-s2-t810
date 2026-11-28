@@ -24,7 +24,9 @@ An unofficial port: not affiliated with Omarchy, Omarchy Mobile or Samsung.
   it is ever lost. ([The boot brick](https://github.com/elkir0/bnuuyloader), a fork of
   [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader).)
 - **All eight cores**, four Cortex-A53 and four Cortex-A57, with frequency scaling and thermal
-  limits from the board's own tables. A soak of three hours with all eight busy passed.
+  limits from the board's own tables. A soak of three hours with all eight busy passed. Since
+  2.2.0 each core powers down when idle, the scheduler places work by its energy cost, and the
+  A57s go offline while the screen is dark: about 110 mW less.
 - **Omarchy 4.5 and Omarchy Mobile at their latest**, built for this tablet: Hyprland, the
   Omarchy shell, a touch shell with an app drawer, gestures, quick settings and an on-screen
   keyboard, Omarchy's themes and menus. And the arm64 world: current packages from Arch Linux ARM
@@ -38,6 +40,9 @@ An unofficial port: not affiliated with Omarchy, Omarchy Mobile or Samsung.
   - Local models with Ollama: a 0.6B model answers at about 10 tokens per second, offline.
   - A first-run setup that asks your name and a PIN, offers the AI apps and lets you pick your
     coding agent.
+- **A small computer through its USB port** (2.3.0): with a micro-USB OTG adapter the tablet
+  becomes a USB host and powers the device. A USB key or disk mounts by itself; the drivers for
+  keyboards, mice, Ethernet adapters, sound cards, serial adapters and webcams are in.
 - **The tablet's own hardware**: the LTE modem, Wi-Fi, Bluetooth, sound, the motion sensors and
   rotation, the microSD card, the battery, the hardware and touch keys, the cover, the vibrator.
 
@@ -61,7 +66,7 @@ On the reference tablet, in 64 bits, since 2026-11-25.
 |---|---|
 | Install | one flash from a stock tablet: the installer copies the system, writes the kernel, saves PARAM and EFS, and builds the loader from the tablet's own PARAM; seven minutes on the reference tablet ([the guide](docs/INSTALL-ARM64.md)) |
 | Boot | the loader in PARAM starts the 64-bit kernel at every power-on, behind a boot screen drawn by the bootloader; user space in about 13 s; a failed attempt hands the next boots to the rescue, then tries again |
-| CPU | eight cores in AArch64: A53 from 400 MHz to 1.2 GHz, A57 from 800 MHz to 1.2 GHz, schedutil, thermal trips from the board's tables |
+| CPU | eight cores in AArch64: A53 from 400 MHz to 1.2 GHz, A57 from 800 MHz to 1.2 GHz, schedutil, thermal trips from the board's tables; each core's deep idle state, energy-aware scheduling, and the A57s offline while the screen is dark (since 2.2.0: about 110 mW less) |
 | Desktop | Hyprland 0.57 and the Omarchy shell on the 2048x1536 panel, GPU through Panfrost (Mali-T760); the touch shell: drawer, home, recents, quick settings, back gesture, on-screen keyboard; rotation |
 | Android apps | Waydroid (LineageOS 20, Android 13) beside the Linux apps, 64-bit and 32-bit apps, from an Android tile in quick settings; opt-in: `sudo t715-android-setup all` downloads the Android image (about 1.1 GB) |
 | AI | Claude Code, Claude Desktop, ChatGPT Desktop, mise, Ollama, OpenCode and Grok start on the tablet; dictation and the voice bar in your language; Ask Claude Code from the search bar; the first-run setup |
@@ -70,20 +75,46 @@ On the reference tablet, in 64 bits, since 2026-11-25.
 | Modem | the LTE modem's processor online at every boot, with its interface: the Modem tile, the mobile network settings, the call card; a SIM is not tested yet in 64 bits |
 | Sound | the WM1814 codec through PipeWire; the microphone feeds dictation |
 | Sensors, storage | accelerometer, gyroscope and magnetometer; the microSD card |
-| Battery | the fuel gauge, charging over USB |
+| USB | the USB cable's network link to a computer; since 2.3.0, USB host through a micro-USB OTG adapter, the device powered at 5 V (1200 mA at most): a USB flash disk mounts by itself. Keyboards, mice, hubs, Ethernet adapters and USB audio have their drivers but are not tried yet. USB 2.0 |
+| Battery | the fuel gauge, charging over USB; a critical battery powers the tablet off, and the installer charges an empty one before it starts the system |
 | Sleep | suspend to RAM a minute after the screen goes dark on battery, the modem's processor and the Wi-Fi/Bluetooth chip powered down around it; wakes on Power, Home, the cover, a cable or the RTC alarm |
 | Security | ufw on; a PIN or password from the first-run setup, and the screen lock |
 | Way back | the loader hands back to the bootloader when it has nothing sound to start; the installer, which stays in BOOT and RECOVERY as the rescue, says so and lets the loader try again, and puts the loader back into PARAM from the saved stock copy if it was lost |
 
-**Not yet in 64 bits**, where the 32-bit release had them: the cameras' user space, the A57
-cores above 1.2 GHz, and the modem with a SIM (registration, data, SMS, calls) tested end to
-end. [The roadmap](arm64/docs/ROADMAP.md) has the order.
+**Not yet in 64 bits**, where the 32-bit release had them: the cameras, the A57 cores above
+1.2 GHz, and the modem with a SIM (registration, data, SMS, calls) tested end to end. The
+roadmap below has what comes next.
 
 One tablet was tested: SM-T715, bootloader `T715XXU2CRH1`, hardware revision 9. Other Tab S2
 models are not covered.
 
 > **Do not rely on this tablet for an emergency call.** No emergency call was ever tried under
 > Linux. Use a phone.
+
+## Roadmap, in short
+
+**Next, in 64 bits**
+- The cameras, the A57 cores above 1.2 GHz, and calls, SMS and mobile data with a SIM tested end
+  to end: the 32-bit release had them.
+- USB devices beyond keys and disks: keyboards, mice, hubs, Ethernet adapters, USB audio;
+  charging while a device is plugged in; sleep with a device plugged in.
+- The power drawn asleep, measured in 64 bits; the wall charger's currents.
+- An install from a tablet still on Android, by someone other than the reference tablet's owner.
+
+**Later**
+- Automatic brightness, headphones and headsets, hardware video decoding (H.264).
+- Bus and memory clocks, for less power while awake.
+- Telephony features: MMS, USSD, call hold, SIM PIN, network choice.
+- An update that keeps your settings and files, and a kernel anyone can rebuild byte for byte.
+
+**Studies first:** the grip sensors, MHL video out, the fingerprint reader, calls without 2G and
+3G (VoLTE).
+
+**Not planned:** hibernation, WPA3 (the Wi-Fi firmware has none), VP9, AV1 and HEVC in
+hardware, the camera's hardware ISP, emergency calls.
+
+The details: [the 64-bit roadmap](arm64/docs/ROADMAP.md), [the boot's](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/ROADMAP.md)
+and [every function of the tablet](docs/ROADMAP.md).
 
 ## Install
 
@@ -92,8 +123,8 @@ models are not covered.
 | **Download, flash, it installs** | anyone with the tablet | **2.3.0**: copy `omarchy-arm64.img` to a microSD card, flash the installer once with Odin or Heimdall, and the tablet installs itself, then starts Omarchy's first-run setup. [The guide](docs/INSTALL-ARM64.md) |
 | **The long route** | power users | every step by hand from a computer, each with its way back: [GO-ARM64.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/GO-ARM64.md) |
 
-Already on 2.0.0? [Reinstall from it](docs/INSTALL-ARM64.md#8-from-200-the-reinstall): the old
-system is kept aside as `omarchy-arm64.previous`, not deleted.
+Already on 2.0.0 or a later release? [Reinstall](docs/INSTALL-ARM64.md#8-from-200-the-reinstall):
+the old system is kept aside as `omarchy-arm64.previous`, not deleted.
 
 The loader cannot ship as a file: PARAM is Samsung's firmware and holds one tablet's own data. So
 the installer builds it on the tablet, from that tablet's own PARAM, and checks the result against
