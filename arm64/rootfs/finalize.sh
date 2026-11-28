@@ -187,6 +187,9 @@ table() { [ -f "$1" ] && column -t -s $'\t' "$1" | sed 's/^/  /'; }
     echo
     echo "== Wi-Fi firmware and the vendor files' placeholders (install-wifi.sh) =="
     table "$B/wifi.tsv"
+    echo
+    echo "== MFC (hardware video codec) firmware (install-mfc.sh) =="
+    table "$B/mfc.tsv"
     for t in omarchy-base omarchy extras omarchy mobile omarchy-system omarchy-user orphans; do
         [ -f "$B/$t.tsv" ] || continue
         echo

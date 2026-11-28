@@ -78,12 +78,18 @@ COPY --from=compiled --chmod=0755 /out/t715-watchdog-keeper /usr/local/sbin/t715
 # ---------------------------------------------------------------------------
 # 4. The Wi-Fi firmware from ALARM's signed package, and the links for the
 #    two vendor files (placeholders: never taken from the tablet's dumps).
+#    Then the firmware of the MFC (the hardware video codec), s5p-mfc-v8.fw,
+#    from ALARM's signed linux-firmware-other, pinned the same way.
 # ---------------------------------------------------------------------------
 RUN --mount=type=bind,from=t715repo,target=/repo \
     --mount=type=cache,id=t715-arm64-port-rootfs-pkcache,target=/var/cache/pacman/pkg,sharing=locked \
     --mount=type=bind,source=install-wifi.sh,target=/t715/install-wifi.sh \
     --mount=type=bind,source=firmware,target=/t715/firmware \
     bash /t715/install-wifi.sh
+RUN --mount=type=bind,from=t715repo,target=/repo \
+    --mount=type=cache,id=t715-arm64-port-rootfs-pkcache,target=/var/cache/pacman/pkg,sharing=locked \
+    --mount=type=bind,source=install-mfc.sh,target=/t715/install-mfc.sh \
+    bash /t715/install-mfc.sh
 
 # ---------------------------------------------------------------------------
 # 5. Configuration: overlay/, locale and time zone, accounts (the placeholder

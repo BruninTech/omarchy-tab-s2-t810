@@ -17,9 +17,11 @@
 #                documented (alarm, uid 1000, not ALARM's password); the SSH
 #                key is not installed for both root and the user, or sshd
 #                would take a password; a kernel, modules
-#                or host keys shipped; the Wi-Fi firmware is not the pinned
-#                one; the Omarchy session binaries (when omarchy is
-#                installed) cannot run or miss a library.
+#                or host keys shipped; the Wi-Fi firmware or the MFC's
+#                (s5p-mfc-v8.fw) is not the pinned one, or the MFC's licence
+#                is missing; t715-video-check does not run as the user; the
+#                Omarchy session binaries (when omarchy is installed) cannot
+#                run or miss a library.
 # WARN/INFO (never fail): what depends on the tablet (vendor files, the
 #                compositor itself, QML modules the shell may miss).
 set -u
@@ -365,7 +367,8 @@ echo "== scripts and binaries load =="
 bad=""
 for f in /usr/local/sbin/usb-rndis-setup /usr/local/sbin/t715-wifi-addr /usr/local/sbin/t715-vendor-firmware \
          /usr/local/sbin/t715-wifi-guard /usr/local/sbin/t715-sleep \
-         /usr/lib/systemd/system-shutdown/t715-stuck-procs /usr/local/bin/t715-pstore-shutdown; do
+         /usr/lib/systemd/system-shutdown/t715-stuck-procs /usr/local/bin/t715-pstore-shutdown \
+         /usr/local/bin/t715-video-check; do
     [ -f "$f" ] || { bad="$bad $f(missing)"; continue; }
     bash -n "$f" 2>/dev/null || bad="$bad $f"
 done
@@ -402,6 +405,28 @@ if [ -f /usr/share/t715-arm64/VENDOR-FILES-MISSING ]; then
     warn "$(sed -n '2,3p' /usr/share/t715-arm64/VENDOR-FILES-MISSING | sed 's/# *//; s/PLACEHOLDER: //' | tr '\n' ' ' | cut -c1-230)(the vendor files' placeholders)"
 else
     pass "the two vendor files were staged by the owner (sizes: NVRAM $(wc -c < "$fw/samsung-gts28/nvram_net.txt"), patch RAM $(wc -c < "$fw/BCM4358A3.hcd") bytes)"
+fi
+
+echo "== MFC (hardware video codec; docs/image/VIDEO-DECODE.md) =="
+# The pin of install-mfc.sh (and t715-video-check): change them together.
+sha="$(sha256sum /usr/lib/firmware/s5p-mfc-v8.fw 2>/dev/null | cut -d' ' -f1)"
+if [ "$sha" = 172f80840891c51c2c1e66f93eef35ce15c6c738a0050f1e26da9c6f9908fe5d ]; then
+    pass "s5p-mfc-v8.fw: the pinned firmware (sha256 ok, $(wc -c < /usr/lib/firmware/s5p-mfc-v8.fw) bytes)"
+else
+    fail "s5p-mfc-v8.fw is missing or is not the pinned file"
+fi
+if [ -s /usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc ]; then
+    pass "its licence: /usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc"
+else
+    fail "no /usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc"
+fi
+# No MFC in a container: the tool must say so and exit 0, as the user.
+out="$(run /usr/local/bin/t715-video-check 2>&1)"; rc=$?
+if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^firmware: /usr/lib/firmware/s5p-mfc-v8.fw, .*(the image.s pin)$' \
+        && printf '%s\n' "$out" | grep -q '^nodes: no V4L2 node named s5p-mfc (not present)$'; then
+    pass "t715-video-check runs as $U: exit 0, the pinned firmware, no MFC node (none in a container)"
+else
+    fail "t715-video-check (exit $rc): $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-200)"
 fi
 
 echo "== identifiers (MAC and key patterns in the image's own configuration) =="

@@ -23,7 +23,7 @@ rtkit                   # realtime priority for PipeWire
 # kernel has the t715-camera driver) ---
 gstreamer               # omacam's video pipeline
 gst-plugins-base        # omacam: app sources, video conversion
-gst-plugins-good        # omacam: mp4mux, videocrop, vp8enc
+gst-plugins-good        # omacam: mp4mux, videocrop, vp8enc; and v4l2h264dec, the MFC's H.264 decoder (docs/image/VIDEO-DECODE.md)
 gst-plugins-ugly        # omacam: x264enc
 gst-plugin-pipewire     # omacam: the microphone through PipeWire
 

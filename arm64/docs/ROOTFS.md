@@ -331,9 +331,11 @@ two vendor files as warnings rather than failures.
   `wireless-regdb`). The tarball's `netctl` and `dhcpcd` are removed: one
   network manager.
 * No kernel, no module, no firmware package: the kernel is the loader's. The
-  one firmware file is `brcm/brcmfmac4358-pcie.bin` (Wi-Fi), taken from
-  ALARM's signed `linux-firmware-broadcom` and pinned by SHA-256, with its
-  licence; the two vendor files have their links only (section 11).
+  firmware files are `brcm/brcmfmac4358-pcie.bin` (Wi-Fi), taken from
+  ALARM's signed `linux-firmware-broadcom`, and `s5p-mfc-v8.fw` (the MFC,
+  the hardware video codec: `install-mfc.sh`, docs/image/VIDEO-DECODE.md),
+  taken from ALARM's signed `linux-firmware-other`, each pinned by SHA-256,
+  with its licence; the two vendor files have their links only (section 11).
 * Enabled: `sshd`, `NetworkManager`, `usb-rndis`, `t715-kboot-mark`,
   `t715-watchdog-keeper`, `t715-vendor-firmware`, `t715-shutdown-log`,
   `t715-pstore-shutdown`; default target `multi-user.target`; systemd's own

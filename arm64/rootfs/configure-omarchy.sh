@@ -2,7 +2,7 @@
 # configure-omarchy.sh — step 12 of the Dockerfile, the Omarchy image: what
 # the base image's configure-base.sh did for a system that boots, done again
 # for the desktop: the touch layer's overlay, the patches to omarchy-settings,
-# SDDM autologin, Omarchy's system setup leaves, units, the firewall, Omarchy's
+# mpv's include of the MFC settings (/etc/mpv/t715-video.conf), SDDM autologin, Omarchy's system setup leaves, units, the firewall, Omarchy's
 # user setup and the per-user tablet settings.
 #
 # Adapted from omarchy-tab-s2/image/rootfs/configure-system.sh
@@ -58,6 +58,25 @@ done
 python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' \
     /usr/share/omarchy/default/input-methods/typing_setup.py || die "the patched typing_setup.py does not parse"
 record "omarchy-settings patches" ok "$n applied to $v"
+
+# --- mpv: hardware decoding on the MFC ----------------------------------------
+# mpv reads one system-wide file, /etc/mpv/mpv.conf: omarchy-settings's
+# (hwdec=auto-safe, which leaves V4L2 decoders out). The image's settings
+# are overlay/'s /etc/mpv/t715-video.conf (hwdec=v4l2m2m-copy, the codecs,
+# yt-dlp's format, FFmpeg's buffers), read through an include= line at the
+# end of Omarchy's file: after its hwdec=, before the user's
+# ~/.config/mpv/mpv.conf. omarchy-settings is held by IgnorePkg
+# (finalize.sh), so no upgrade drops the line. docs/image/VIDEO-DECODE.md.
+log "mpv: include /etc/mpv/t715-video.conf"
+mc=/etc/mpv/mpv.conf
+[ -f /etc/mpv/t715-video.conf ] || die "no /etc/mpv/t715-video.conf (overlay/, configure-base.sh)"
+[ -f "$mc" ] || die "no $mc ($v ships it)"
+if ! grep -qx 'include=/etc/mpv/t715-video.conf' "$mc"; then
+    printf '%s\n' '' '# SM-T715: decode on the MFC (omarchy-tab-s2, docs/image/VIDEO-DECODE.md)' \
+        'include=/etc/mpv/t715-video.conf' >> "$mc"
+fi
+[ "$(tail -n 1 "$mc")" = 'include=/etc/mpv/t715-video.conf' ] || die "$mc does not end with the include= line"
+record "mpv" ok "$mc ends with include=/etc/mpv/t715-video.conf ($(grep -E '^hwdec=' /etc/mpv/t715-video.conf))"
 
 # The image's language, time zone and first keyboard layout (the on-screen
 # keyboard's), for omarchy-user-setup.sh.

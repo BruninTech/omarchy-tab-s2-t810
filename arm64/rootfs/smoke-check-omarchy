@@ -22,7 +22,10 @@
 #       sleep not masked, logind's lid drop-in); UPower not set to power off at
 #       a critical battery (CriticalPowerAction=PowerOff, PercentageAction=3);
 #       the user's Hyprland config
-#       does not verify;
+#       does not verify; mpv does not resolve the MFC settings
+#       (/etc/mpv/t715-video.conf through Omarchy's /etc/mpv/mpv.conf), or
+#       GStreamer's video4linux2 plugin (gst-plugins-good) is missing or
+#       misses a library;
 #       the Android (Waydroid) integration is not in place: waydroid or
 #       python-pyclip not installed, a tool of overlay-omarchy missing or not
 #       parsing, the two user units not enabled for every user,
@@ -704,6 +707,34 @@ if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | head -n1 | grep -qE '^sleep: (on|sw
     pass "t715-sleep status runs: $(printf '%s\n' "$out" | sed -n '1p;3p' | tr '\n' ' ')"
 else
     fail "t715-sleep status (exit $rc): $(printf '%s\n' "$out" | head -n1)"
+fi
+
+echo "== Video decoding (MFC; docs/image/VIDEO-DECODE.md) =="
+# configure-omarchy.sh ends Omarchy's /etc/mpv/mpv.conf with the include= line.
+mc=/etc/mpv/mpv.conf
+if [ "$(tail -n 1 "$mc" 2>/dev/null)" = 'include=/etc/mpv/t715-video.conf' ] && [ -s /etc/mpv/t715-video.conf ]; then
+    pass "$mc ends with include=/etc/mpv/t715-video.conf"
+else
+    fail "$mc does not end with include=/etc/mpv/t715-video.conf (configure-omarchy.sh)"
+fi
+# What mpv makes of the system-wide files, as the user with no config of its
+# own, on a generated picture (no MFC here: software decoding). The ${...}
+# are mpv's property expansions, not the shell's.
+# shellcheck disable=SC2016
+mo="$(run mpv --vo=null --ao=null --frames=1 \
+      '--term-playing-msg=t715-mpv hwdec=${hwdec} codecs=${hwdec-codecs} o=${vd-lavc-o} ytdl=${ytdl-format}' \
+      'av://lavfi:testsrc=size=64x64:rate=5:duration=1' 2>&1)"; rc=$?
+want='t715-mpv hwdec=v4l2m2m-copy codecs=h264,vp8,mpeg2video,mpeg4 o=num_output_buffers=6 ytdl=bestvideo[vcodec^=avc1][height<=1080]+bestaudio/best'
+if [ "$rc" -eq 0 ] && printf '%s\n' "$mo" | grep -qxF "$want"; then
+    pass "mpv resolves hwdec=v4l2m2m-copy, hwdec-codecs, vd-lavc-o and ytdl-format from /etc/mpv"
+else
+    fail "mpv (exit $rc): $(printf '%s\n' "$mo" | grep '^t715-mpv' | head -n 1 | cut -c1-200)"
+fi
+gv=/usr/lib/gstreamer-1.0/libgstvideo4linux2.so
+if [ -f "$gv" ] && missing="$(ldd "$gv" 2>&1 | awk '/not found/ {print $1}' | tr '\n' ' ')" && [ -z "$missing" ]; then
+    pass "GStreamer's video4linux2 plugin $gv (gst-plugins-good $(pacman -Q gst-plugins-good 2>/dev/null | cut -d' ' -f2)): present, no library missing"
+else
+    fail "GStreamer's video4linux2 plugin $gv: missing, or not found: ${missing:-?}"
 fi
 
 echo "== UPower: power off at a critical battery =="

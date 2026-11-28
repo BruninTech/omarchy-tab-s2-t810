@@ -106,6 +106,58 @@ cost.
 - The driver is old: a 2025 Samsung series calls it outdated.
 - The copy cost in `-copy` mode.
 
+## In the 64-bit image
+
+2026-11-28: the user space half of §4's steps 2 and 4, in `arm64/rootfs/`. Step 1 (the
+`s5p-mfc` module and the board's `&cmu_mfc` clock parent) is the kernel build's. Not yet run on
+the tablet.
+
+- **Firmware.** `install-mfc.sh` (Dockerfile step 4, so in both images) takes `s5p-mfc-v8.fw`
+  from Arch Linux ARM's signed `linux-firmware-other` (20261124-1), as `install-wifi.sh` takes
+  the Wi-Fi's: pacman downloads the package and checks its signature, the package is not
+  installed. `/usr/lib/firmware/s5p-mfc-v8.fw` is 360576 bytes, sha256
+  `172f80840891c51c2c1e66f93eef35ce15c6c738a0050f1e26da9c6f9908fe5d`, the same bytes as
+  linux-firmware upstream's file; any other file stops the build. Its licence goes to
+  `/usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc`. The MANIFEST records both, the
+  smoke check checks the pin.
+- **mpv**, with ffmpeg, v4l-utils (`v4l2-ctl`) and yt-dlp, comes with Omarchy's base list.
+  `/etc/mpv/t715-video.conf` (overlay) sets `hwdec=v4l2m2m-copy`,
+  `hwdec-codecs=h264,vp8,mpeg2video,mpeg4`,
+  `ytdl-format=bestvideo[vcodec^=avc1][height<=1080]+bestaudio/best` and
+  `vd-lavc-o=num_output_buffers=6`. mpv 0.42 reads one system-wide file, `/etc/mpv/mpv.conf`,
+  which omarchy-settings ships with `hwdec=auto-safe` (a list without V4L2 decoders):
+  `configure-omarchy.sh` ends it with `include=/etc/mpv/t715-video.conf`. omarchy-settings is
+  held by IgnorePkg, so no upgrade drops the line; `~/.config/mpv/mpv.conf` still overrides it.
+- **Buffers.** Of the two caps in the risks above, only the bitstream one is set. FFmpeg's
+  `h264_v4l2m2m` asks for 16 output buffers of width x height x 3/4 bytes, about 1.5 MiB at
+  1080p (under v8's 3 MiB CPB limit): 6 keep about 9 MiB of CMA instead of 24. The frame buffers
+  stay at FFmpeg's 20: in mainline 6.12, `s5p_mfc_queue_setup()` (`mfc/s5p_mfc_dec.c`) puts the
+  capture count between the stream's DPB count (`pb_count`) and `pb_count + 5` whatever is asked,
+  and `s5p_mfc_ctx_ready()` decodes only while `pb_count` buffers are queued. FFmpeg's 20 thus
+  already mean `pb_count + 5`; a lower number only removes frames mpv can hold, and the decoder
+  stalls (FFmpeg then warns "All capture buffers returned to userspace"). mpv passes `vd-lavc-o`
+  to every decoder: a software decode prints `AVOption 'num_output_buffers' not found.` once.
+- **GStreamer**'s core and libraries come with the GTK applications (Nautilus, Loupe, the
+  portals). `packages.extra` adds `gst-plugins-good`, whose video4linux2 plugin registers
+  `v4l2h264dec`, `v4l2vp8dec`, ... when it finds the MFC's decoder node. `h264parse`
+  (gst-plugins-bad) is not installed: a pipeline from an MP4 file needs it.
+
+**On the tablet**, as the user (the video group, no root):
+
+1. `t715-video-check` prints whether `s5p_mfc` is loaded and the driver bound, the firmware's
+   size and sha256 against the pin, the V4L2 nodes named `s5p-mfc` (`s5p-mfc-dec`,
+   `s5p-mfc-enc`), `v4l2-ctl --list-formats-out` of the decoder, `CmaFree` and `CmaTotal`,
+   FFmpeg's V4L2 decoders, mpv's include and GStreamer's `v4l2h264dec`. A missing part or tool
+   is a "not present" line, and the exit status stays 0.
+2. `t715-video-check --bench 1080p.mp4` decodes the file with FFmpeg twice, `-c:v h264_v4l2m2m`
+   and software (video only, `-f null -`), and prints frames, wall time, fps and CPU seconds of
+   each; exit 1 when a decode fails.
+3. `mpv 1080p.mp4` says "Using hardware decoding (v4l2m2m-copy)." when the MFC decodes; watch
+   `grep Cma /proc/meminfo` while it plays. `sudo dmesg | grep -i mfc` shows the driver's side.
+
+Off-device tests: `bash arm64/tests/video/run.sh` (the tool on fake roots with stubbed `lsmod`,
+`v4l2-ctl`, `ffmpeg`; the drop-in's keys; the firmware pin).
+
 ## Sources
 
 - linux-firmware WHENCE: https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/WHENCE
