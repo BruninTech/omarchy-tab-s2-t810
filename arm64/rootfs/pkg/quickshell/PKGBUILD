@@ -1,0 +1,106 @@
+# SM-T715 (aarch64, the 64-bit image's pkg/quickshell): a rebuild of Arch
+# Linux's own quickshell 0.3.2-1 — the package ALARM ships as 0.3.2-1 —
+# against the image's current Qt.
+#
+# Why: quickshell links Qt's private API, so it must be rebuilt whenever
+# qt6-base moves. ALARM's 0.3.2-1 was built against Qt 6.12.0 and the
+# repositories now carry qt6-base 6.12.1-1: on the tablet quickshell warns
+# at every start ("built against Qt 6.12.0 but the system has updated to Qt
+# 6.12.1 ... the quickshell package must be rebuilt") and the warning is
+# real. The image's whole touch shell (Omarchy's shell plus omamobile's
+# plugins) runs on it.
+#
+# Base: Arch Linux's packaging repository,
+#   https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell
+#   tag 0.3.2-1, commit 341378af3c7a59abd642842b61a2831f89220ae9
+#   ("upgpkg: 0.3.2-1", 2026-10-08) — fetched 2026-11-28 through the tag.
+#   ALARM rebuilds exactly this PKGBUILD for aarch64: archlinuxarm/PKGBUILDs
+#   carries no quickshell override of its own, so its build is Arch's recipe
+#   unchanged (its --version says "distributed by Arch Linux").
+#
+# Changes from Arch's PKGBUILD: pkgrel 1.1, so that ours sorts above
+# ALARM's 0.3.2-1 and [t715-omarchy] (before [core]) wins; DISTRIBUTOR names
+# this project (quickshell prints it in --version and in its crash notice,
+# so that reports reach whoever built the binary) and
+# DISTRIBUTOR_DEBUGINFO_AVAILABLE is No (no debug package, no debuginfod).
+# Arch's arch=() already lists aarch64, so no arch change was needed. Two
+# build-host changes in build(), both memory-only — the build Mac's Docker
+# Desktop VM has 5.8 GB of RAM and makepkg's cc1plus was OOM-killed even at
+# -j1 on quickshell's heaviest translation units (the multi-GB PCH sets, then
+# src/wayland/buffer/dmabuf.cpp with QtQuick's headers at -O2 -g):
+#   -D NO_PCH=On, quickshell's own option (boption NO_PCH in CMakeLists.txt);
+#   -g0 in CMAKE_CXX_FLAGS_RELWITHDEBINFO: makepkg strips the package anyway
+#     (OPTIONS=(strip ... !debug) in ALARM's makepkg.conf), so the shipped
+#     binary is the same as Arch's. The source is pinned by the sha256 Arch
+#     pins (the v0.3.2 archive's, re-downloaded and checked 2026-11-28:
+#     f14115a73c9fff6aa6399f924b632e88c3ce2cead2657f814a7825341f35baad).
+# Every makedepend exists in ALARM's aarch64 repositories (cli11, cmake,
+# ninja, qt6-shadertools, spirv-tools, vulkan-headers, wayland-protocols),
+# and qt6-base 6.12.1-1 ships the private headers (QtCore/6.12.1/...)
+# quickshell's private-API use needs.
+#
+# Build: arm64/rootfs/tools/build-pkg quickshell (native arm64 in Docker on
+# the Mac). Installed in the image through packages.mobile, from
+# [t715-omarchy] only (install-mobile.sh), over ALARM's 0.3.2-1; the smoke
+# check fails unless the installed one is 0.3.2-1.1 and was built against
+# the installed qt6-base (quickshell -v --version reports it).
+
+# Maintainer: Caleb Maclennan <caleb@alerque.com>
+
+pkgname=quickshell
+pkgver=0.3.2
+pkgrel=1.1   # SM-T715: above ALARM's 0.3.2-1 (Arch's is pkgrel=1)
+pkgdesc='Flexible toolkit for making desktop shells with QtQuick'
+arch=(x86_64 aarch64)
+url="https://git.outfoxxed.me/$pkgname/$pkgname"
+license=(LGPL-3.0-only)
+depends=(cpptrace libcpptrace.so
+         glibc # libc.so libm.so
+         hicolor-icon-theme
+         jemalloc libjemalloc.so
+         libdrm # libdrm.so
+         libgcc libgcc_s.so
+         libglvnd libEGL.so libOpenGL.so
+         libpipewire libpipewire-0.3.so
+         libstdc++ libstdc++.so
+         libxcb # libxcb.so
+         mesa # libgbm.so
+         pam libpam.so
+         polkit
+         qt6-base # libQt6Core.so libQt6DBus.so libQt6Gui.so libQt6Network.so libQt6Widgets.so
+         qt6-declarative # libQt6Qml.so libQt6Quick.so
+         qt6-svg
+         qt6-wayland # libQt6WaylandClient.so
+         wayland libwayland-client.so)
+makedepends=(cli11
+             cmake
+             ninja
+             qt6-shadertools
+             spirv-tools
+             vulkan-headers
+             wayland-protocols)
+_archive="$pkgname-$pkgver"
+source=("$_archive.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('f14115a73c9fff6aa6399f924b632e88c3ce2cead2657f814a7825341f35baad')
+
+build() {
+	cd "$pkgname"
+	local cmake_options=(
+		-D CMAKE_BUILD_TYPE=RelWithDebInfo
+		-D CMAKE_CXX_FLAGS_RELWITHDEBINFO='-O2 -g0 -DNDEBUG'   # SM-T715: -g OOMs the 5.8 GB build VM; makepkg strips anyway
+		-D DISTRIBUTOR='omarchy-tab-s2 (Arch Linux recipe)'   # SM-T715: our build, not Arch's
+		-D DISTRIBUTOR_DEBUGINFO_AVAILABLE=No   # SM-T715: built -g0 and stripped, no debuginfod
+		-D CRASH_REPORTER=Off
+		-D CMAKE_INSTALL_PREFIX=/usr
+		-D INSTALL_QML_PREFIX=lib/qt6/qml
+		-D NO_PCH=On   # SM-T715: the PCH sets OOM the build VM even at -j1 (see the header)
+	)
+	cmake -G Ninja -B build -W no-dev "${cmake_options[@]}"
+	cmake --build build
+}
+
+package() {
+	cd "$pkgname"
+	DESTDIR="$pkgdir" cmake --install build
+	install -Dm0644 -t "$pkgdir/usr/share/licenses/$pkgname/" LICENSE
+}

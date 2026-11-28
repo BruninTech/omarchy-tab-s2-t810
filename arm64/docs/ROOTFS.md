@@ -570,6 +570,7 @@ uwsm, SDDM, `xdg-desktop-portal-hyprland`, Mesa.
 | `t715-gps` | not yet: the GPS kernel side |
 | `t715-modem` | **built** (2026-11-25): `pkg/t715-modem`, the loader compiled for aarch64 and tested in `check()`, the sources staged from an omarchy-tab-s2 commit by `tools/stage-t715-modem` |
 | `omaphone`, `omamessages` | **built** (2026-11-25): the armv7h recipes, which already listed aarch64 |
+| `quickshell` 0.3.2-1 (not one of the owner's 15: new for aarch64) | **rebuilt**: `pkg/quickshell` 0.3.2-1.1, Arch Linux's own PKGBUILD at tag `0.3.2-1` (commit `341378af`, the recipe ALARM ships unchanged) with only `pkgrel` raised above ALARM's `1`, because quickshell links Qt's private API and ALARM's 0.3.2-1 was built against Qt 6.12.0 while the image's `qt6-base` is 6.12.1-1; in `packages.mobile`, over ALARM's, and the smoke check fails unless the installed one is 0.3.2-1.1 and was built against the installed `qt6-base` |
 
 **The cameras** (`pkg/t715-camera`, `pkg/libcamera`, `pkg/omacam`, in
 `packages.mobile`, with omacam's GStreamer dependencies in

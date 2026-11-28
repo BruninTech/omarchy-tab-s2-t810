@@ -15,6 +15,7 @@ t715-camera              # Photo and Selfie: one picture at a time from the two 
 libcamera                # 0.7.2 with omarchy-mobile's software ISP patches and the S5K4H5/S5K6B2 (pkg/libcamera 0.7.2-4.3), over ALARM's
 libcamera-ipa            # its software ISP IPA and the two cameras' tuning files (pkg/libcamera)
 omacam                   # Camera: preview, tap to focus, photos and video on libcamera (pkg/omacam 0.3.3-3, omarchy-mobile's app)
+quickshell               # the shell's engine, rebuilt against the image's Qt: ALARM's 0.3.2-1 was built against Qt 6.12.0, the image has qt6-base 6.12.1, and quickshell links Qt's private API (pkg/quickshell 0.3.2-1.1, Arch's own PKGBUILD for 0.3.2-1), over ALARM's
 # Omarchy Mobile's own packages, verified against its signed repository (tools/fetch-omamobile, omamobile-pins):
 wlrctl                   # the virtual pointer and keyboard omamobile-remote uses
 # Left out for aarch64 (out/package-audit.tsv; arm64/docs/ROOTFS.md):

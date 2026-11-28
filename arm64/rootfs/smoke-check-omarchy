@@ -11,7 +11,8 @@
 #       not at the version this build pins (below); an Omarchy migration is
 #       pending for the user (the login notice); mako is installed; SDDM does
 #       not log the user into omarchy.desktop;
-#       Hyprland, quickshell, uwsm or sddm cannot report a version; ldd misses
+#       Hyprland, quickshell, uwsm or sddm cannot report a version; quickshell
+#       was not built against the installed qt6-base; ldd misses
 #       a library of Hyprland, quickshell, sddm or squeekboard; the dmabuf-check
 #       shim is not wired; the touch layer is not in place (t715-keys --check,
 #       the on-screen keyboard's gsettings, terminal layouts, session
@@ -69,6 +70,7 @@ expect_version t715-modem '0\.1\.0-10'
 expect_version t715-camera '0\.2\.3-3'
 expect_version libcamera '0\.7\.2-4\.3'
 expect_version omacam '0\.3\.3-3'
+expect_version quickshell '0\.3\.2-1\.1'
 # The modem chain: enabled, started only after this boot's mark, ModemManager masked, the user in radio.
 for u in shannon-nv-provision shannon-modem-prepare; do
     [ "$(systemctl is-enabled "$u.service" 2>/dev/null)" = enabled ] && pass "$u.service enabled" || fail "$u.service not enabled"
@@ -148,6 +150,21 @@ version() {
 }
 version "Hyprland --version" Hyprland --version
 version "quickshell --version" quickshell --version
+# Quickshell links Qt's private API, so the Qt it was built against must be
+# the installed qt6-base's: "quickshell -v --version" reports it as
+# "Qt: <runtime> (built against <build>)", and --private-check-compat exits 0
+# only when the two match. Ours is the pkg/quickshell rebuild (0.3.2-1.1, see
+# expect_version above); ALARM's 0.3.2-1 was built against an older Qt and
+# warns at every start.
+out="$(run quickshell -v --version 2>&1 | sed 's/\x1b\[[0-9;]*m//g')"
+built_against="$(printf '%s\n' "$out" | sed -n 's/^Qt: [0-9][0-9.]* (built against \([0-9][0-9.]*\))$/\1/p' | head -n1)"
+qt6="$(pacman -Q qt6-base 2>/dev/null | cut -d' ' -f2 | sed -E 's/-[0-9][0-9.]*$//')"
+run quickshell --private-check-compat >/dev/null 2>&1; compat_rc=$?
+if [ -n "$built_against" ] && [ "$built_against" = "$qt6" ] && [ "$compat_rc" -eq 0 ]; then
+    pass "quickshell was built against the installed qt6-base $qt6 (it reports: built against $built_against; --private-check-compat ok)"
+else
+    fail "quickshell reports built against Qt ${built_against:-nothing}, installed qt6-base is ${qt6:-not installed}, --private-check-compat exit $compat_rc"
+fi
 # SDDM has no --version (an unknown option starts the daemon): have it print
 # its built-in default configuration instead, which runs the binary.
 out="$(run sddm --example-config 2>&1)"; rc=$?
