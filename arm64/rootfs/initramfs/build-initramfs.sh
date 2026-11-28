@@ -104,7 +104,7 @@ cd /tmp
 dpkg-deb -x /in/busybox.deb deb
 dpkg-deb -x /in/e2fsck.deb fsckdeb
 # find, not ls: under pipefail an ls of a path that does not exist fails.
-bb="$(find deb -name busybox -type f | head -n1)"
+bb="$(find deb -path '*/bin/busybox' -type f | head -n1)"
 fsck="$(find fsckdeb -name 'e2fsck.static' -type f | head -n1)"
 [ -n "$bb" ] && [ -n "$fsck" ] || { echo "error: no busybox or e2fsck.static in the packages" >&2; exit 1; }
 for b in "$bb" "$fsck"; do
