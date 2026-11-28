@@ -5,13 +5,15 @@
 # firmware's sha256, the V4L2 nodes named s5p-mfc (decoder and encoder), the
 # decoder's bitstream formats, CMA free, and what FFmpeg, mpv and GStreamer
 # have for it.  With --bench FILE, FFmpeg decodes FILE twice, on the MFC
-# (-c:v h264_v4l2m2m) and on the CPU, to the null muxer, and the fps and CPU
-# seconds of each are printed.  docs/image/VIDEO-DECODE.md.
+# (-c:v h264_v4l2m2m) and on the CPU, to the null muxer, and GStreamer decodes
+# it once (filesrc ! qtdemux ! h264parse ! v4l2h264dec ! fakesink) when both
+# GStreamer elements are present; the fps and CPU seconds of each are printed.
+# docs/image/VIDEO-DECODE.md.
 #
 # Read-only, as any user: sysfs, /proc/meminfo and the firmware file are
 # read; v4l2-ctl and gst-inspect-1.0 open the decoder node (the video group),
 # which makes the driver load the firmware into the MFC at the first open.
-# --bench only reads FILE (the null muxer writes nothing).
+# --bench only reads FILE (the null muxer and fakesink write nothing).
 #
 # Usage: t715-video-check [--bench FILE] [-h|--help]
 # Exit:  0, also when the hardware or a tool is missing (a "not present"
@@ -19,7 +21,7 @@
 #        usage error or an unreadable FILE.
 # Off-device tests: T715_ROOT prefixes /sys, /proc, /dev, /etc and
 # /usr/lib/firmware; the commands (lsmod, v4l2-ctl, ffmpeg, gst-inspect-1.0,
-# sha256sum) come from PATH.
+# gst-launch-1.0, sha256sum) come from PATH.
 set -u
 
 R="${T715_ROOT:-}"
@@ -38,7 +40,9 @@ Usage: t715-video-check [--bench FILE]
 The MFC (s5p-mfc) hardware video decoder: module, firmware, V4L2 nodes,
 decoder formats, CMA free, FFmpeg, mpv and GStreamer.
   --bench FILE   decode FILE with FFmpeg on the MFC (h264_v4l2m2m) and on
-                 the CPU (-an -f null -): fps and CPU seconds of each
+                 the CPU (-an -f null -), and with GStreamer
+                 (h264parse ! v4l2h264dec ! fakesink) when both elements
+                 are present: fps and CPU seconds of each
 EOF
 }
 
@@ -178,6 +182,13 @@ if have gst-inspect-1.0; then
     else
         echo "gstreamer: v4l2h264dec not present (no MFC decoder node, or no gst-plugins-good)"
     fi
+    # h264parse comes from the videoparsersbad plugin, in gst-plugins-bad-libs,
+    # which the image has as a dependency of gtk4 (docs/image/VIDEO-DECODE.md).
+    if gst-inspect-1.0 h264parse >/dev/null 2>&1; then
+        echo "gstreamer: h264parse present (gst-plugins-bad-libs, the image's since gtk4)"
+    else
+        echo "gstreamer: h264parse not present (no gst-plugins-bad-libs)"
+    fi
 else
     echo "gst-inspect-1.0: not present (gstreamer)"
 fi
@@ -212,6 +223,65 @@ bench_one() {
         }'
 }
 
+# gst_bench: one GStreamer decode of $file to fakesink, when both elements of
+# the MP4 pipeline are present (h264parse from gst-plugins-bad-libs,
+# v4l2h264dec from gst-plugins-good, on the MFC node).  Frames are fakesink's
+# "last-message = chain" lines (gst-launch prints them on stdout), the wall
+# time gst-launch's "Execution ended after H:MM:SS.n", and the CPU seconds
+# the utime+stime of gst-launch's /proc/<pid>/stat, sampled while it runs
+# (a process that has exited keeps no times).  A failed pipeline is exit 1.
+gst_bench() {
+    if ! have gst-launch-1.0; then
+        echo "gstreamer (h264parse ! v4l2h264dec): not run, gst-launch-1.0 not present"
+        return 0
+    fi
+    if ! gst-inspect-1.0 h264parse >/dev/null 2>&1; then
+        echo "gstreamer (h264parse ! v4l2h264dec): not run, h264parse not present"
+        return 0
+    fi
+    if ! gst-inspect-1.0 v4l2h264dec >/dev/null 2>&1; then
+        echo "gstreamer (h264parse ! v4l2h264dec): not run, v4l2h264dec not present (no MFC decoder node, or no gst-plugins-good)"
+        return 0
+    fi
+    outf=${TMPDIR:-/tmp}/t715-video-check-gst.$$.out
+    errf=${TMPDIR:-/tmp}/t715-video-check-gst.$$.err
+    # -v: fakesink prints a "last-message = chain" line per frame, on stdout.
+    gst-launch-1.0 -v filesrc location="$file" ! qtdemux ! h264parse ! v4l2h264dec ! fakesink silent=false sync=false \
+        >"$outf" 2>"$errf" &
+    pid=$!
+    cpu=0
+    while kill -0 "$pid" 2>/dev/null; do
+        [ -r "/proc/$pid/stat" ] || break
+        t=$(sed 's/^[^)]*) //' "/proc/$pid/stat" 2>/dev/null | awk '{ print $12 + $13 }')
+        [ -n "$t" ] && [ "$t" -gt "$cpu" ] && cpu=$t
+    done
+    wait "$pid"
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        msg=$(grep -m1 '^ERROR:' "$errf" 2>/dev/null)
+        [ -n "$msg" ] || msg=$(grep -m1 '^ERROR:' "$outf" 2>/dev/null)
+        [ -n "$msg" ] || msg=$(grep -m1 'WARNING: erroneous pipeline' "$errf" "$outf" 2>/dev/null | tail -n 1)
+        echo "gstreamer (h264parse ! v4l2h264dec): FAILED (gst-launch exit $rc): $(printf '%s' "$msg" | cut -c1-160)"
+        rm -f "$outf" "$errf"
+        return 1
+    fi
+    printf '%s\n' "$(cat "$outf")" | awk -v l="gstreamer (h264parse ! v4l2h264dec)" -v ticks="$cpu" '
+        /last-message = chain/ { frames++ }
+        /^Execution ended after / {
+            split($4, t, ":")
+            wall = (t[1] * 3600) + (t[2] * 60) + t[3]
+            seen = 1
+        }
+        END {
+            if (!seen) { printf "%s: no \"Execution ended\" line in the gst-launch output\n", l; exit 1 }
+            clk = 100   # /proc/<pid>/stat times are in USER_HZ ticks
+            cpu = ticks / clk
+            fps = (wall > 0) ? frames / wall : 0
+            printf "%s: %d frames in %.2f s: %.1f fps, CPU %.2f s\n", l, frames, wall, fps, cpu
+        }'
+    rm -f "$outf" "$errf"
+}
+
 echo "== bench: $file =="
 if ! have ffmpeg; then
     echo "bench: ffmpeg not present"
@@ -224,4 +294,5 @@ else
     echo "hardware (h264_v4l2m2m): not run, no s5p-mfc-dec node (not present)"
 fi
 bench_one "software (FFmpeg's default decoder)" || status=1
+gst_bench || status=1
 exit "$status"

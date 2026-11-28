@@ -24,7 +24,8 @@
 #       the user's Hyprland config
 #       does not verify; mpv does not resolve the MFC settings
 #       (/etc/mpv/t715-video.conf through Omarchy's /etc/mpv/mpv.conf), or
-#       GStreamer's video4linux2 plugin (gst-plugins-good) is missing or
+#       GStreamer's video4linux2 plugin (gst-plugins-good) or the
+#       videoparsersbad one (gst-plugins-bad-libs, h264parse) is missing or
 #       misses a library;
 #       the Android (Waydroid) integration is not in place: waydroid or
 #       python-pyclip not installed, a tool of overlay-omarchy missing or not
@@ -735,6 +736,14 @@ if [ -f "$gv" ] && missing="$(ldd "$gv" 2>&1 | awk '/not found/ {print $1}' | tr
     pass "GStreamer's video4linux2 plugin $gv (gst-plugins-good $(pacman -Q gst-plugins-good 2>/dev/null | cut -d' ' -f2)): present, no library missing"
 else
     fail "GStreamer's video4linux2 plugin $gv: missing, or not found: ${missing:-?}"
+fi
+# h264parse (the MP4 pipeline's second element) comes from the videoparsersbad
+# plugin, in gst-plugins-bad-libs, a dependency of gtk4.
+gv=/usr/lib/gstreamer-1.0/libgstvideoparsersbad.so
+if [ -f "$gv" ] && missing="$(ldd "$gv" 2>&1 | awk '/not found/ {print $1}' | tr '\n' ' ')" && [ -z "$missing" ]; then
+    pass "GStreamer's videoparsersbad plugin $gv (h264parse, gst-plugins-bad-libs $(pacman -Q gst-plugins-bad-libs 2>/dev/null | cut -d' ' -f2)): present, no library missing"
+else
+    fail "GStreamer's videoparsersbad plugin $gv (h264parse): missing, or not found: ${missing:-?}"
 fi
 
 echo "== UPower: power off at a critical battery =="

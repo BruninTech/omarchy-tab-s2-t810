@@ -139,24 +139,41 @@ the tablet.
   to every decoder: a software decode prints `AVOption 'num_output_buffers' not found.` once.
 - **GStreamer**'s core and libraries come with the GTK applications (Nautilus, Loupe, the
   portals). `packages.extra` adds `gst-plugins-good`, whose video4linux2 plugin registers
-  `v4l2h264dec`, `v4l2vp8dec`, ... when it finds the MFC's decoder node. `h264parse`
-  (gst-plugins-bad) is not installed: a pipeline from an MP4 file needs it.
+  `v4l2h264dec`, `v4l2vp8dec`, ... when it finds the MFC's decoder node. `h264parse`, the
+  second element a pipeline from an MP4 file needs, is already in the image: it belongs to
+  the `videoparsersbad` plugin, and on Arch Linux ARM that plugin ships in
+  `gst-plugins-bad-libs`, which gtk4 pulls in (checked in the image: `pacman -Ql
+  gst-plugins-bad-libs | grep videoparsersbad`). The 2026-10-29 study's claim that
+  gst-plugins-bad is missing held no more at the 1.28.9 plugin split, and `gst-plugins-bad`
+  itself would not help: on aarch64 the package's file list has no h264parse, and installing
+  it would pull 24 packages — 5.2 MiB downloaded, 24.4 MiB installed (measured 2026-11-28
+  with `pacman -Sp --print-format '%n %s' gst-plugins-bad` against the image's package set,
+  plus the `Installed Size` of each) for codecs nothing on the tablet uses. So nothing is
+  added for it. On a stock Omarchy without gst-plugins-bad-libs, one line installs what the
+  parsers need: `sudo pacman -S --asdeps gst-plugins-bad-libs`.
 
 **On the tablet**, as the user (the video group, no root):
 
 1. `t715-video-check` prints whether `s5p_mfc` is loaded and the driver bound, the firmware's
    size and sha256 against the pin, the V4L2 nodes named `s5p-mfc` (`s5p-mfc-dec`,
    `s5p-mfc-enc`), `v4l2-ctl --list-formats-out` of the decoder, `CmaFree` and `CmaTotal`,
-   FFmpeg's V4L2 decoders, mpv's include and GStreamer's `v4l2h264dec`. A missing part or tool
-   is a "not present" line, and the exit status stays 0.
+   FFmpeg's V4L2 decoders, mpv's include and GStreamer's `v4l2h264dec` and `h264parse`. A
+   missing part or tool is a "not present" line, and the exit status stays 0.
 2. `t715-video-check --bench 1080p.mp4` decodes the file with FFmpeg twice, `-c:v h264_v4l2m2m`
    and software (video only, `-f null -`), and prints frames, wall time, fps and CPU seconds of
-   each; exit 1 when a decode fails.
-3. `mpv 1080p.mp4` says "Using hardware decoding (v4l2m2m-copy)." when the MFC decodes; watch
+   each; with GStreamer's elements present it also runs the MP4 pipeline
+   `filesrc ! qtdemux ! h264parse ! v4l2h264dec ! fakesink` and prints the same figures
+   (frames are fakesink's chain messages, the wall time gst-launch's "Execution ended", the
+   CPU seconds the utime+stime of gst-launch sampled in `/proc`); exit 1 when a decode fails.
+3. The same pipeline by hand:
+   `gst-launch-1.0 filesrc location=1080p.mp4 ! qtdemux ! h264parse ! v4l2h264dec ! videoconvert ! waylandsink`
+   (add `videoconvert` for a sink; `fakesink` instead of it for a bench).
+4. `mpv 1080p.mp4` says "Using hardware decoding (v4l2m2m-copy)." when the MFC decodes; watch
    `grep Cma /proc/meminfo` while it plays. `sudo dmesg | grep -i mfc` shows the driver's side.
 
 Off-device tests: `bash arm64/tests/video/run.sh` (the tool on fake roots with stubbed `lsmod`,
-`v4l2-ctl`, `ffmpeg`; the drop-in's keys; the firmware pin).
+`v4l2-ctl`, `ffmpeg`, `gst-inspect-1.0`, `gst-launch-1.0`; the drop-in's keys; the firmware pin;
+`gst-plugins-good` in packages.extra, `gst-plugins-bad` not).
 
 ## Sources
 

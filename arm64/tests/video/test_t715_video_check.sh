@@ -7,9 +7,10 @@
 # The tool runs against a fake root (T715_ROOT: its /sys, /proc, /dev, /etc
 # and /usr/lib/firmware) with a PATH of its own: a directory of links to the
 # few system tools it needs (sed, awk, grep, ...), and in front of it, per
-# case, stubs of lsmod, v4l2-ctl, ffmpeg, mpv and gst-inspect-1.0 that record
-# their arguments.  No real lsmod, ffmpeg or mpv of this machine is ever on
-# PATH.  Every case runs under /bin/sh and, when there is one, /bin/dash.
+# case, stubs of lsmod, v4l2-ctl, ffmpeg, mpv, gst-inspect-1.0 and
+# gst-launch-1.0 that record their arguments.  No real lsmod, ffmpeg or mpv
+# of this machine is ever on PATH.  Every case runs under /bin/sh and, when
+# there is one, /bin/dash.
 #   (a)  no MFC, no tools: exit 0, a "not present" line for each part
 #   (a2) no MFC, the tools there: v4l2-ctl is never called, exit 0
 #   (b)  MFC present (lsmod, sysfs, nodes, firmware, CMA, FFmpeg, mpv, GStreamer)
@@ -19,6 +20,9 @@
 #   (c2) --bench, the hardware decode fails: exit 1, the software one still runs
 #   (c3) --bench without an MFC node: the hardware decode is not run, exit 0
 #   (c4) --bench without ffmpeg: exit 0
+#   (c5) --bench with GStreamer: the gst-launch decode is run, fps and CPU
+#        from its output; without gst-launch-1.0, h264parse or v4l2h264dec,
+#        a "not run" line, exit 0; a failed gst-launch: exit 1
 #   (d)  usage: --help, unknown arguments, an unreadable FILE
 #   (e)  read-only: no sudo, su, runuser, modprobe, no write into the root
 #
@@ -52,7 +56,7 @@ fail() {
 
 # --- the system tools the script may use, and nothing else --------------------
 mkdir -p "$t/sysbin"
-for c in sh sed awk grep cat wc tr cut tail head id; do
+for c in sh sed awk grep cat wc tr cut tail head id rm; do
     p=$(command -v "$c") || { echo "SETUP ERROR: no $c" >&2; exit 2; }
     ln -s "$p" "$t/sysbin/$c"
 done
@@ -124,10 +128,39 @@ cat > "$t/stubs/mpv" <<'STUB'
 echo "mpv $*" >> "$CALLS"
 exit 0
 STUB
+# gst-inspect-1.0 ELEMENT: 0 when the element is one of the two MFC pipeline
+# elements and its condition holds (v4l2h264dec needs the MFC, FAKE_MFC;
+# h264parse needs FAKE_H264PARSE, set per case: it does not depend on the
+# node), 1 otherwise.
 cat > "$t/stubs/gst-inspect-1.0" <<'STUB'
 #!/bin/sh
 echo "gst-inspect-1.0 $*" >> "$CALLS"
-[ "$1" = v4l2h264dec ] && [ "${FAKE_MFC:-0}" = 1 ]
+case "$1" in
+    v4l2h264dec) [ "${FAKE_MFC:-0}" = 1 ] ;;
+    h264parse)   [ "${FAKE_H264PARSE:-0}" = 1 ] ;;
+    *) return 1 ;;
+esac
+STUB
+# gst-launch-1.0: the MFC pipeline's output on stdout, like GStreamer 1.28's
+# (fakesink's "last-message = chain" lines, the final "Execution ended after
+# H:MM:SS.n"); a failure writes GStreamer's ERROR line to stderr.
+cat > "$t/stubs/gst-launch-1.0" <<'STUB'
+#!/bin/sh
+echo "gst-launch-1.0 $*" >> "$CALLS"
+if [ "${FAKE_GST_FAIL:-0}" = 1 ]; then
+    echo "ERROR: from element /GstPipeline:pipeline0/GstV4l2H264Dec:v4l2h264dec0: Failed to process frame" >&2
+    echo "ERROR: pipeline doesn't want to preroll." >&2
+    exit 1
+fi
+n=0
+while [ "$n" -lt "${FAKE_GST_FRAMES:-1800}" ]; do
+    printf '/GstPipeline:pipeline0/GstFakeSink:fakesink0: last-message = chain   ******* (fakesink0:sink) (%d bytes, dts: none, pts: 0:00:00.%09d, duration: 0:00:00.033333333, offset: %d, offset_end: %d, flags: 00000000 , meta: none) 0xffffac0057f0\n' 32768 "$n" "$n" $((n + 1))
+    n=$((n + 1))
+done
+echo "Setting pipeline to NULL ..."
+echo "Freeing pipeline ..."
+printf 'Execution ended after %s\n' "${FAKE_GST_WALL:-0:00:15.500000000}"
+exit 0
 STUB
 chmod 0755 "$t/stubs/"*
 
@@ -179,6 +212,8 @@ run_tool() {
     set +e
     env -i HOME="$t/home" CALLS="$t/calls" PATH="$pd:$t/sysbin" T715_ROOT="$root" \
         FAKE_MFC="${FAKE_MFC:-0}" FAKE_HW_FAIL="${FAKE_HW_FAIL:-0}" FAKE_V4L2_FAIL="${FAKE_V4L2_FAIL:-0}" \
+        FAKE_H264PARSE="${FAKE_H264PARSE:-0}" FAKE_GST_FAIL="${FAKE_GST_FAIL:-0}" \
+        FAKE_GST_FRAMES="${FAKE_GST_FRAMES:-1800}" FAKE_GST_WALL="${FAKE_GST_WALL:-0:00:15.500000000}" \
         "$SH" "$TOOL" "$@" > "$t/out" 2>&1
     RC=$?
     set -e
@@ -195,9 +230,10 @@ MFC="$t/mfc"
 FW_SUM=$(sha_of "$MFC/usr/lib/firmware/s5p-mfc-v8.fw")
 PIN=$(sed -n 's/^FW_SHA256=\([0-9a-f]*\)$/\1/p' "$TOOL")
 [ ${#PIN} = 64 ] || { echo "SETUP ERROR: no FW_SHA256 pin in $TOOL" >&2; exit 2; }
-ALL=$(stubdir all lsmod v4l2-ctl ffmpeg mpv gst-inspect-1.0)
-NOLSMOD=$(stubdir nolsmod v4l2-ctl ffmpeg mpv gst-inspect-1.0)
-NOFFMPEG=$(stubdir noffmpeg lsmod v4l2-ctl mpv gst-inspect-1.0)
+ALL=$(stubdir all lsmod v4l2-ctl ffmpeg mpv gst-inspect-1.0 gst-launch-1.0)
+NOLSMOD=$(stubdir nolsmod v4l2-ctl ffmpeg mpv gst-inspect-1.0 gst-launch-1.0)
+NOFFMPEG=$(stubdir noffmpeg lsmod v4l2-ctl mpv gst-inspect-1.0 gst-launch-1.0)
+NOGSTLAUNCH=$(stubdir nogstlaunch lsmod v4l2-ctl ffmpeg mpv gst-inspect-1.0)
 NOTHING=$(stubdir nothing)
 printf 'not a real video\n' > "$t/clip.mp4"
 
@@ -217,6 +253,7 @@ for SH in $SHELLS; do
     has "ffmpeg: not present" "(a)$tag"
     has "mpv: not present" "(a)$tag"
     has "gst-inspect-1.0: not present (gstreamer)" "(a)$tag"
+    hasnt "h264parse" "(a)$tag no gstreamer line at all"
     hasnt "exynos-gsc" "(a)$tag the scaler node is not the MFC"
     [ ! -s "$t/calls" ] || fail "(a)$tag a tool was called"
     # No /proc/meminfo at all: still exit 0.
@@ -235,13 +272,14 @@ for SH in $SHELLS; do
     has "decoder formats: not present (no s5p-mfc-dec node)" "(a2)$tag"
     has "ffmpeg: V4L2 mem2mem decoders: h264_v4l2m2m vp8_v4l2m2m" "(a2)$tag"
     has "gstreamer: v4l2h264dec not present (no MFC decoder node, or no gst-plugins-good)" "(a2)$tag"
+    has "gstreamer: h264parse not present (no gst-plugins-bad-libs)" "(a2)$tag"
     called "lsmod " "(a2)$tag"
     ! grep -q '^v4l2-ctl' "$t/calls" || fail "(a2)$tag v4l2-ctl called without an MFC node"
     ! grep -q '^ffmpeg .*-i ' "$t/calls" || fail "(a2)$tag a decode ran without --bench"
     echo "ok - (a2)$tag no MFC, tools present: lsmod read, v4l2-ctl not called, exit 0"
 
-    # (b) MFC present
-    FAKE_MFC=1 run_tool "$MFC" "$ALL"
+    # (b) MFC present (and h264parse: it does not depend on the node)
+    FAKE_MFC=1 FAKE_H264PARSE=1 run_tool "$MFC" "$ALL"
     [ "$RC" = 0 ] || fail "(b)$tag exit $RC"
     has "module: s5p_mfc loaded (size 86016, used by 0)" "(b)$tag"
     has "driver: s5p-mfc bound to 152e0000.mfc" "(b)$tag"
@@ -255,6 +293,7 @@ for SH in $SHELLS; do
     has "CMA: CmaFree 201728 kB (197 MiB) of CmaTotal 262144 kB (256 MiB)" "(b)$tag"
     has "mpv: $MFC/etc/mpv/mpv.conf includes $MFC/etc/mpv/t715-video.conf: hwdec=v4l2m2m-copy hwdec-codecs=h264,vp8,mpeg2video,mpeg4" "(b)$tag"
     has "gstreamer: v4l2h264dec present (gst-plugins-good's video4linux2 plugin, on the MFC node)" "(b)$tag"
+    has "gstreamer: h264parse present (gst-plugins-bad-libs, the image's since gtk4)" "(b)$tag"
     hasnt "overrides it" "(b)$tag no user mpv config"
     # The same with the user's own hwdec= in ~/.config/mpv/mpv.conf.
     mkdir -p "$t/home/.config/mpv"
@@ -329,7 +368,39 @@ for SH in $SHELLS; do
     [ "$RC" = 0 ] || fail "(c4)$tag exit $RC"
     has "ffmpeg: not present" "(c4)$tag"
     has "bench: ffmpeg not present" "(c4)$tag"
+    ! grep -q '^gst-launch-1.0' "$t/calls" || fail "(c4)$tag gst-launch ran without ffmpeg"
     echo "ok - (c4)$tag --bench without ffmpeg: 'not present', exit 0"
+
+    # (c5) the GStreamer decode: run when both elements are present, fps and
+    # CPU seconds from gst-launch's stdout and /proc sampling (a stub cannot
+    # fill /proc: the CPU comes out as the sampled ticks, 0 with the stub).
+    FAKE_MFC=1 FAKE_H264PARSE=1 FAKE_GST_FRAMES=1800 FAKE_GST_WALL=0:00:15.500000000 \
+        run_tool "$MFC" "$ALL" --bench "$t/clip.mp4"
+    [ "$RC" = 0 ] || fail "(c5)$tag exit $RC"
+    has "gstreamer (h264parse ! v4l2h264dec): 1800 frames in 15.50 s: 116.1 fps, CPU 0.00 s" "(c5)$tag"
+    called "gst-launch-1.0 -v filesrc location=$t/clip.mp4 ! qtdemux ! h264parse ! v4l2h264dec ! fakesink silent=false sync=false" "(c5)$tag"
+    [ "$(grep -c '^gst-launch-1.0' "$t/calls")" = 1 ] || fail "(c5)$tag gst-launch called more than once"
+    # The read-only part reported the same elements first.
+    has "gstreamer: h264parse present (gst-plugins-bad-libs, the image's since gtk4)" "(c5)$tag"
+    # No h264parse: not run, exit 0, and gst-launch is not called.
+    FAKE_MFC=1 FAKE_H264PARSE=0 run_tool "$MFC" "$ALL" --bench "$t/clip.mp4"
+    [ "$RC" = 0 ] || fail "(c5)$tag no h264parse: exit $RC"
+    has "gstreamer (h264parse ! v4l2h264dec): not run, h264parse not present" "(c5)$tag"
+    ! grep -q '^gst-launch-1.0 ' "$t/calls" || fail "(c5)$tag gst-launch ran without h264parse"
+    # No v4l2h264dec (no MFC node): not run too.
+    FAKE_MFC=0 FAKE_H264PARSE=1 run_tool "$MFC" "$ALL" --bench "$t/clip.mp4"
+    [ "$RC" = 0 ] || fail "(c5)$tag no v4l2h264dec: exit $RC"
+    has "gstreamer (h264parse ! v4l2h264dec): not run, v4l2h264dec not present (no MFC decoder node, or no gst-plugins-good)" "(c5)$tag"
+    ! grep -q '^gst-launch-1.0 ' "$t/calls" || fail "(c5)$tag gst-launch ran without the MFC node"
+    # No gst-launch-1.0 at all.
+    FAKE_MFC=1 FAKE_H264PARSE=1 run_tool "$MFC" "$NOGSTLAUNCH" --bench "$t/clip.mp4"
+    [ "$RC" = 0 ] || fail "(c5)$tag no gst-launch: exit $RC"
+    has "gstreamer (h264parse ! v4l2h264dec): not run, gst-launch-1.0 not present" "(c5)$tag"
+    # A failed pipeline: FAILED with GStreamer's error line, exit 1.
+    FAKE_MFC=1 FAKE_H264PARSE=1 FAKE_GST_FAIL=1 run_tool "$MFC" "$ALL" --bench "$t/clip.mp4"
+    [ "$RC" = 1 ] || fail "(c5)$tag gst-launch failed: exit $RC, expected 1"
+    has "gstreamer (h264parse ! v4l2h264dec): FAILED (gst-launch exit 1): ERROR: from element /GstPipeline:pipeline0/GstV4l2H264Dec:v4l2h264dec0: Failed to process frame" "(c5)$tag"
+    echo "ok - (c5)$tag --bench with GStreamer: the MFC pipeline run when both elements are there, 'not run' and exit 0 without them, FAILED and exit 1 on a decode error"
 
     # (d) usage
     run_tool "$NONE" "$NOTHING" --help

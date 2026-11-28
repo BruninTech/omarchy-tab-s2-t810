@@ -13,7 +13,9 @@
 #       lowercase hex digits), the same pin in t715-video-check and
 #       smoke-check.sh, the refusal on a mismatch, pacman as the only source;
 #       the Dockerfile runs the script in the base image, finalize.sh records it
-#   (d) packages.extra: gst-plugins-good, a mandatory line
+#   (d) packages.extra: gst-plugins-good, a mandatory line; no
+#       gst-plugins-bad (h264parse comes from gst-plugins-bad-libs, already
+#       a dependency of gtk4: docs/image/VIDEO-DECODE.md)
 #   (e) the smoke checks expect what the drop-in says; every script parses
 #   (f) the documentation's section
 #
@@ -155,8 +157,9 @@ echo "ok - (c) the firmware pin: linux-firmware-other's s5p-mfc-v8.fw, sha256 $p
 sed -n 's/^[[:space:]]*\([^#[:space:]][^#[:space:]]*\)[[:space:]]*\(#[[:space:]]*\(.*\)\)\{0,1\}$/\1/p' "$RF/packages.extra" > "$t/extra"
 grep -qx 'gst-plugins-good' "$t/extra" || fail "(d) gst-plugins-good is not a mandatory line of packages.extra"
 [ "$(grep -cx 'gst-plugins-good' "$t/extra")" = 1 ] || fail "(d) gst-plugins-good listed twice"
+grep -qx 'gst-plugins-bad' "$t/extra" && fail "(d) gst-plugins-bad is listed: h264parse comes from gst-plugins-bad-libs, which gtk4 already pulls in; gst-plugins-bad adds 24 packages, 5.2 MiB downloaded, 24.4 MiB installed, and does not carry h264parse on Arch Linux ARM"
 grep -q 'list_entries() {' "$RF/install-packages.sh" || fail "(d) install-packages.sh's list_entries changed: update this test"
-echo "ok - (d) packages.extra: gst-plugins-good (mandatory)"
+echo "ok - (d) packages.extra: gst-plugins-good (mandatory), no gst-plugins-bad (h264parse is in gst-plugins-bad-libs, already there)"
 
 # --- (e) the smoke checks, and every script parses ----------------------------------------------
 want=$(sed -n "s/^want='\(.*\)'$/\1/p" "$RF/smoke-check-omarchy")
