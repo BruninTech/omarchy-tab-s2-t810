@@ -114,8 +114,9 @@ built for the 64-bit image. None of it is in a release yet.
   instructions of later extensions in their code (libraries that choose their code by the CPU at
   run time, such as glibc, OpenSSL, FFmpeg, dav1d and libaom, and Go programs whose runtime does
   the same). The 16 executables among them were each run once (`--version`, else `--help`): none
-  got SIGILL or SIGSEGV. The apps the AI menu installs on demand were not in the scan (not
-  installed on the reference tablet).
+  got SIGILL or SIGSEGV. The apps the AI menu installs on demand were then downloaded and run
+  on the tablet (2026-11-28 and 29), Amp and Perplexity also on screen: none got SIGILL
+  ([ISA-AUDIT-AI-APPS.md](ISA-AUDIT-AI-APPS.md)).
 - **The reinstall keeps your files and settings**: the installer's reinstall now copies the
   user's home, Wi-Fi networks, Bluetooth pairings, SSH host keys, time zone, locale, the user's
   and root's passwords and the first-run setup's mark from the system it sets aside into the new
@@ -130,7 +131,7 @@ built for the 64-bit image. None of it is in a release yet.
 | 1 | **The chip check** before the CPU frequency tables (ASV group): the installer reads and logs the fuse word and says when it is not the reference chip's; the tables do not follow it yet | kernel, installer | another chip's voltages could differ (the 32-bit releases since 1.0.1 used the same tables) |
 | 2 | **An install from a tablet still on Android**, by someone other than the reference tablet's owner | both | the reference tablet was put back in a stock state for the test, but it had no Android left |
 | 3 | **Wall charging currents**; the cameras' user space is in the 64-bit image now (the Camera app itself is still to try with the owner) | system | daily use |
-| 4 | The **ARMv8.0 check** ran on the tablet on 2026-11-28: 5,764 AArch64 files, 5,508 OK, 256 with instructions of later extensions, and the 16 executables among them each ran once without SIGILL or SIGSEGV; left: each app the AI menu offers | system | an app that dies on the user's tablet |
+| 4 | The **ARMv8.0 check** ran on the tablet on 2026-11-28: 5,764 AArch64 files, 5,508 OK, 256 with instructions of later extensions, and the 16 executables among them each ran once without SIGILL or SIGSEGV; the AI menu's apps and the runtimes their installers fetch ran on the tablet without SIGILL (2026-11-29). Left: run it again when a menu app changes version | system | an app that dies on the user's tablet |
 | 5 | **File capabilities**: the release kernel is built without `CONFIG_EXT4_FS_SECURITY` (as the 32-bit one), so ext4 keeps no file capability; `t715-golden-caps.service` gives newuidmap and newgidmap the setuid bit instead, and btop, gst-ptp-helper, gvfsd-nfs, rcp, rlogin, rsh go without. The option is on (`CONFIG_EXT4_FS_SECURITY=y`) in the 2026-11-28 test kernel, not released yet | kernel | `security.*` attributes on the root |
 | 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's eighteen patches give the daily kernel's tree) | both | a release anyone can rebuild |
 
