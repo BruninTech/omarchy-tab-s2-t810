@@ -77,12 +77,23 @@
 #     asked by linux/reinstall over an installed root with the loader in
 #     PARAM (the happy path: the old root kept as omarchy-arm64.previous,
 #     the request file gone, the saved stock PARAM carried over to the new
-#     root, PARAM left alone, the free slot one generation above the other;
-#     refused while omarchy-arm64.previous exists, with no image, a bad sum
-#     or not enough free space: exit 97, nothing written; a copy that fails
-#     puts the kept root back and restarts; an interrupted one, the old root
-#     at omarchy-arm64.previous and no request file, goes on as a plain
-#     install and carries the saved stock PARAM over), and the forge
+#     root, PARAM left alone, the free slot one generation above the other,
+#     and the owner's files and settings carried over: a home with the
+#     owner's files over the image's, a Wi-Fi connection, a Bluetooth
+#     pairing, the SSH host keys and root's keys, the host's name, time zone
+#     and language, root's and the user's lines of etc/shadow in place of
+#     theirs with the rest of the new file unchanged, the first-run marks,
+#     owners and modes kept, a path the kept root lacks left as the image's,
+#     Android's data and the logs left behind; with fresh in linux/reinstall,
+#     nothing carried; a path that cannot be copied: logged, the reinstall
+#     completes, one line on screen; refused while omarchy-arm64.previous
+#     exists, with no image, a bad sum, not enough free space, or not enough
+#     for the files and settings carried over (the reason names fresh):
+#     exit 97, nothing written; a copy that fails puts the kept root back and
+#     restarts; an interrupted one, the old root at omarchy-arm64.previous
+#     and no request file, goes on as a plain install and carries the saved
+#     stock PARAM over, and the owner's files and settings too when the carry
+#     mark is there), and the forge
 #     and fnv1a64 of the init against Python (boot/golden/check-param.py's
 #     forge).  All the golden fixtures are synthetic, generated on the host
 #     with python3.
@@ -912,6 +923,18 @@ gdisk_sums_noud() {
 # gplant_reinstall: the request file linux/reinstall on the golden disk's
 # USERDATA.
 gplant_reinstall() { gwith_userdata touch "$W/gud/media/0/linux/reinstall"; }
+# gplant_user [badcopy]: the owner's files and settings in the installed
+# root (after gplant_root), what a reinstall carries over (gplant-user.sh).
+gplant_user() { gwith_userdata sh "$W/gplant-user.sh" "$W/gud/omarchy-arm64" "${1:-}"; }
+# gplant_big: a file in the installed root's home that leaves about 4 MiB
+# free on USERDATA (gbig.sh).
+gplant_big() { gwith_userdata sh "$W/gbig.sh" "$W/gud"; }
+# gcarry KIND: the new root after a reinstall, one kind of check of
+# gcarry.sh (home, wifi, bluetooth, ssh, system, missing, shadow, firstrun,
+# notcarried, fresh, badcopy).
+gcarry() { gwith_userdata sh "$W/gcarry.sh" "$W/gud" "$1"; }
+# gno_carry_mark: no carry mark left on USERDATA.
+gno_carry_mark() { gwith_userdata test ! -e "$W/gud/.omarchy-arm64.t715-carry"; }
 # gfill_userdata: eat the golden disk's USERDATA's free space until under
 # 1 MiB is left (the reinstall's space refusal, whatever the image's use).
 gfill_userdata() { gwith_userdata sh "$W/gfill.sh" "$W/gud"; }
@@ -963,6 +986,30 @@ make_golden_fixtures() {
   echo doc >"$long/file.txt"
   chown -R 1000:1000 "$t/home/alarm"
   cp "$GF/kernel.slot" "$t/usr/lib/t715-golden/kernel.slot"
+  # The image's own copies of what a reinstall carries over (the reinstall
+  # scenarios): the accounts, with the user of uid 1000 named owner (not
+  # alarm: the carry reads the name from the kept root's etc/passwd), and
+  # newsvc, an account only the new system has; the user's home with the
+  # image's defaults; the host's settings; the sudoers file the image ships
+  # (no password asked); no SSH host key (made at the first start).
+  mkdir -p "$t/etc/NetworkManager/system-connections" "$t/etc/ssh" "$t/etc/sudoers.d" "$t/home/owner/.config"
+  mkdir -m 0700 "$t/root"
+  chmod 0700 "$t/etc/NetworkManager/system-connections"
+  chmod 0750 "$t/etc/sudoers.d"
+  printf 'root:x:0:0::/root:/bin/bash\nbin:x:1:1::/:/usr/bin/nologin\nowner:x:1000:1000::/home/owner:/bin/bash\nnewsvc:x:900:900::/:/usr/bin/nologin\n' >"$t/etc/passwd"
+  # shellcheck disable=SC2016  # the hash fields are literal
+  printf 'root:!*:20400::::::\nbin:!*:20400::::::\nowner:$6$image$placeholder:20400:0:99999:7:::\nnewsvc:!*:20400::::::\n' >"$t/etc/shadow"
+  chmod 0600 "$t/etc/shadow"
+  echo omarchy >"$t/etc/hostname"
+  ln -s /usr/share/zoneinfo/UTC "$t/etc/localtime"
+  echo LANG=en_US.UTF-8 >"$t/etc/locale.conf"
+  echo KEYMAP=us >"$t/etc/vconsole.conf"
+  echo 'PermitRootLogin prohibit-password' >"$t/etc/ssh/sshd_config"
+  printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\n' >"$t/etc/sudoers.d/10-wheel"
+  chmod 0440 "$t/etc/sudoers.d/10-wheel"
+  echo "the image's bashrc" >"$t/home/owner/.bashrc"
+  echo "the image's default" >"$t/home/owner/.config/image-default.conf"
+  chown -R 1000:1000 "$t/home/owner"
   mkfs.ext4 -q -F -d "$t" "$W/omarchy-arm64.img" 8M
   # the same tree with a 32-bit systemd (scenario 8: refused)
   cp -a "$t" "$W/gtree-bad"
@@ -1059,6 +1106,165 @@ if [ "$want" -gt 0 ]; then
   sync
 fi
 [ "$(df -Pk "$1" | awk 'NR == 2 {print $4}')" -lt 1024 ]
+EOF
+  # what gplant_user runs inside gwith_userdata: the owner's files and
+  # settings in the installed root $1, what a reinstall carries over, and
+  # some of what it does not (Android's data, a log); no etc/vconsole.conf
+  # (an entry the kept root does not have).  With $2 = badcopy,
+  # etc/locale.conf is a directory, which cp cannot put over the image's file.
+  cat >"$W/gplant-user.sh" <<'EOF'
+set -e
+r=$1
+mkdir -p "$r/home/owner/notes" "$r/home/owner/.local/state/omarchy/done" "$r/home/owner/.local/share/waydroid" \
+  "$r/etc/NetworkManager/system-connections" "$r/etc/ssh" "$r/etc/sudoers.d" "$r/root/.ssh" \
+  "$r/var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB" "$r/var/lib/waydroid" "$r/var/log"
+echo "the owner's bashrc" >"$r/home/owner/.bashrc"
+chmod 0600 "$r/home/owner/.bashrc"
+echo "buy milk" >"$r/home/owner/notes/todo.txt"
+chmod 0640 "$r/home/owner/notes/todo.txt"
+printf '[user]\n\tname = Owner\n\temail = owner@example.invalid\n' >"$r/home/owner/.gitconfig"
+: >"$r/home/owner/.local/state/omarchy/done/first-run"
+echo "the owner's Android data" >"$r/home/owner/.local/share/waydroid/owner-data"
+chown -R 1000:1000 "$r/home/owner"
+chmod 0700 "$r/home/owner"
+printf 'root:x:0:0::/root:/bin/bash\nowner:x:1000:1000::/home/owner:/bin/bash\noldsvc:x:901:901::/:/usr/bin/nologin\n' >"$r/etc/passwd"
+printf 'root:$6$kept$root:20500::::::\nowner:$6$kept$owner-pin:20500:0:99999:7:::\noldsvc:!*:20500::::::\n' >"$r/etc/shadow"
+chmod 0600 "$r/etc/shadow"
+printf '[connection]\nid=Home\ntype=wifi\n' >"$r/etc/NetworkManager/system-connections/Home.nmconnection"
+chmod 0600 "$r/etc/NetworkManager/system-connections/Home.nmconnection"
+chmod 0700 "$r/etc/NetworkManager/system-connections" "$r/var/lib/bluetooth"
+printf '[General]\nName=Headphones\n' >"$r/var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB/info"
+chmod 0600 "$r/var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB/info"
+echo "the kept ed25519 host key" >"$r/etc/ssh/ssh_host_ed25519_key"
+echo "the kept ed25519 host key, public" >"$r/etc/ssh/ssh_host_ed25519_key.pub"
+echo "the kept rsa host key" >"$r/etc/ssh/ssh_host_rsa_key"
+chmod 0600 "$r/etc/ssh/ssh_host_ed25519_key" "$r/etc/ssh/ssh_host_rsa_key"
+chmod 0644 "$r/etc/ssh/ssh_host_ed25519_key.pub"
+echo "ssh-ed25519 AAAA kept@laptop" >"$r/root/.ssh/authorized_keys"
+chmod 0700 "$r/root" "$r/root/.ssh"
+chmod 0600 "$r/root/.ssh/authorized_keys"
+echo owners-tab >"$r/etc/hostname"
+ln -s /usr/share/zoneinfo/Europe/Paris "$r/etc/localtime"
+if [ "${2:-}" = badcopy ]; then
+  mkdir "$r/etc/locale.conf"
+  echo LANG=fr_FR.UTF-8 >"$r/etc/locale.conf/not-a-file"
+else
+  echo LANG=fr_FR.UTF-8 >"$r/etc/locale.conf"
+fi
+printf '%%wheel ALL=(ALL:ALL) ALL\n' >"$r/etc/sudoers.d/10-wheel"
+chmod 0440 "$r/etc/sudoers.d/10-wheel"
+chmod 0750 "$r/etc/sudoers.d"
+echo "Android's system" >"$r/var/lib/waydroid/waydroid.cfg"
+echo "an old log" >"$r/var/log/old.log"
+EOF
+  # what gplant_big runs inside gwith_userdata: a file in the installed
+  # root's home that leaves about 4 MiB free on USERDATA $1: the new root
+  # fits next to the kept one, the files carried over with it do not
+  cat >"$W/gbig.sh" <<'EOF'
+set -e
+free=$(df -Pk "$1" | awk 'NR == 2 {print $4}')
+want=$((free - 4096))
+[ "$want" -gt 8192 ]
+dd if=/dev/zero of="$1/omarchy-arm64/home/owner/big.bin" bs=1024 count="$want" status=none
+chown 1000:1000 "$1/omarchy-arm64/home/owner/big.bin"
+sync
+EOF
+  # what the reinstall scenarios check in the new root (USERDATA on $1),
+  # one kind per call ($2), against gplant-user.sh's files and the image's
+  # ($W/gtree)
+  cat >"$W/gcarry.sh" <<'EOF'
+set -e
+r=$1/omarchy-arm64
+g=/work/gtree
+case $2 in
+home)
+  # the owner's file over the image's, its owner and mode kept; the owner's
+  # own files and Android data in the home; the image's other defaults stay
+  [ "$(cat "$r/home/owner/.bashrc")" = "the owner's bashrc" ]
+  [ "$(stat -c %u:%g:%a "$r/home/owner/.bashrc")" = 1000:1000:600 ]
+  [ "$(cat "$r/home/owner/notes/todo.txt")" = "buy milk" ]
+  [ "$(stat -c %u:%g:%a "$r/home/owner/notes/todo.txt")" = 1000:1000:640 ]
+  [ "$(stat -c %u:%g:%a "$r/home/owner/notes")" = 1000:1000:755 ]
+  [ "$(stat -c %u:%g:%a "$r/home/owner")" = 1000:1000:700 ]
+  [ -f "$r/home/owner/.local/share/waydroid/owner-data" ]
+  cmp -s "$r/home/owner/.config/image-default.conf" "$g/home/owner/.config/image-default.conf"
+  [ "$(stat -c %u:%g "$r/home/alarm")" = 1000:1000 ]
+  ;;
+wifi)
+  cmp -s "$r/etc/NetworkManager/system-connections/Home.nmconnection" "$1/omarchy-arm64.previous/etc/NetworkManager/system-connections/Home.nmconnection"
+  [ "$(stat -c %u:%g:%a "$r/etc/NetworkManager/system-connections/Home.nmconnection")" = 0:0:600 ]
+  [ "$(stat -c %a "$r/etc/NetworkManager/system-connections")" = 700 ]
+  ;;
+bluetooth)
+  grep -qx 'Name=Headphones' "$r/var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB/info"
+  [ "$(stat -c %a "$r/var/lib/bluetooth/00:11:22:33:44:55/66:77:88:99:AA:BB/info")" = 600 ]
+  [ "$(stat -c %a "$r/var/lib/bluetooth")" = 700 ]
+  ;;
+ssh)
+  # the host keys and root's keys, the image's sshd_config untouched
+  for k in ssh_host_ed25519_key ssh_host_ed25519_key.pub ssh_host_rsa_key; do
+    cmp -s "$r/etc/ssh/$k" "$1/omarchy-arm64.previous/etc/ssh/$k"
+  done
+  [ "$(stat -c %u:%g:%a "$r/etc/ssh/ssh_host_ed25519_key")" = 0:0:600 ]
+  [ "$(stat -c %a "$r/etc/ssh/ssh_host_ed25519_key.pub")" = 644 ]
+  cmp -s "$r/etc/ssh/sshd_config" "$g/etc/ssh/sshd_config"
+  grep -qx 'ssh-ed25519 AAAA kept@laptop' "$r/root/.ssh/authorized_keys"
+  [ "$(stat -c %a "$r/root/.ssh"):$(stat -c %a "$r/root/.ssh/authorized_keys")" = 700:600 ]
+  ;;
+system)
+  [ "$(cat "$r/etc/hostname")" = owners-tab ]
+  [ "$(readlink "$r/etc/localtime")" = /usr/share/zoneinfo/Europe/Paris ]
+  [ "$(cat "$r/etc/locale.conf")" = LANG=fr_FR.UTF-8 ]
+  ;;
+missing)
+  # not in the kept root: the image's stays
+  cmp -s "$r/etc/vconsole.conf" "$g/etc/vconsole.conf"
+  ;;
+shadow)
+  # root's and owner's lines from the kept root, in the new file's order;
+  # the new system's other lines as they were, the kept root's oldsvc not
+  # added; the file's owner and mode the image's
+  printf '%s\n' 'root:$6$kept$root:20500::::::' 'bin:!*:20400::::::' \
+    'owner:$6$kept$owner-pin:20500:0:99999:7:::' 'newsvc:!*:20400::::::' | cmp -s - "$r/etc/shadow"
+  [ "$(stat -c %u:%g:%a "$r/etc/shadow")" = 0:0:600 ]
+  [ ! -e "$r/etc/shadow.t715-carry" ]
+  cmp -s "$r/etc/passwd" "$g/etc/passwd"
+  ;;
+firstrun)
+  # git's name and email (in home/), Omarchy's first-run mark (home/), and
+  # the sudoers file the PIN step writes
+  grep -q 'name = Owner' "$r/home/owner/.gitconfig"
+  [ -f "$r/home/owner/.local/state/omarchy/done/first-run" ]
+  [ "$(cat "$r/etc/sudoers.d/10-wheel")" = '%wheel ALL=(ALL:ALL) ALL' ]
+  [ "$(stat -c %u:%g:%a "$r/etc/sudoers.d/10-wheel")" = 0:0:440 ]
+  [ "$(stat -c %a "$r/etc/sudoers.d")" = 750 ]
+  ;;
+notcarried)
+  # Android's data and the logs outside home/ stay behind
+  [ ! -e "$r/var/lib/waydroid" ]
+  [ ! -e "$r/var/log/old.log" ]
+  ;;
+fresh)
+  # nothing carried: every one of those paths is the image's, or absent
+  for f in etc/shadow etc/passwd etc/hostname etc/locale.conf etc/vconsole.conf etc/sudoers.d/10-wheel \
+    home/owner/.bashrc; do
+    cmp -s "$r/$f" "$g/$f"
+  done
+  [ "$(readlink "$r/etc/localtime")" = /usr/share/zoneinfo/UTC ]
+  [ ! -e "$r/home/owner/notes" ] && [ ! -e "$r/home/owner/.gitconfig" ]
+  [ ! -e "$r/etc/NetworkManager/system-connections/Home.nmconnection" ]
+  [ ! -e "$r/etc/ssh/ssh_host_ed25519_key" ] && [ ! -e "$r/root/.ssh" ] && [ ! -e "$r/var/lib/bluetooth" ]
+  ;;
+badcopy)
+  # etc/locale.conf could not be carried: the image's file is still there;
+  # the paths after it in the list were carried all the same
+  cmp -s "$r/etc/locale.conf" "$g/etc/locale.conf"
+  [ "$(cat "$r/etc/hostname")" = owners-tab ]
+  [ "$(cat "$r/etc/sudoers.d/10-wheel")" = '%wheel ALL=(ALL:ALL) ALL' ]
+  grep -q '^owner:\$6\$kept\$owner-pin:' "$r/etc/shadow"
+  ;;
+*) exit 2 ;;
+esac
 EOF
 }
 
@@ -1962,12 +2168,15 @@ scenario_golden_foreign_root() {
 # generation 5, as the old install left it: the reinstall's slot A gets
 # generation 6, PARAM is left alone, the old root is kept as
 # omarchy-arm64.previous, the request file goes, and the new root carries
-# the saved stock PARAM over.
+# the saved stock PARAM over, and the owner's files and settings
+# (gplant-user.sh: each kind, owners and modes; a path the kept root does
+# not have; what is not carried).
 scenario_golden_reinstall() {
   echo "--- scenario: golden, the reinstall (loader in PARAM, root installed, linux/reinstall)"
   greset_all
   dd if="$W/golden-cache9.img" of="$(g_cache_dev)" bs=1M conv=notrunc status=none
   gplant_root golden
+  gplant_user
   gplant_reinstall
   gset_param "$GF/param-loader.img"
   local param_before fs_before slotb_before
@@ -2006,7 +2215,147 @@ scenario_golden_reinstall() {
     [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud"
   check "the install log is next to the image" gwith_userdata test -s "$W/gud/media/0/linux/omarchy-arm64-install.log"
+  # the owner's files and settings
+  check "logged: the size of what is carried over" log_has greinst "golden: the files and settings to carry over take "
+  check "said on screen: the files and settings are copied over" \
+    log_has greinst "t715-say: Your files and settings are then copied over to the new system."
+  check "said on screen: copying them" log_has greinst "t715-say: Copying your files and settings over from omarchy-arm64.previous..."
+  check "said on screen: all carried over" log_has greinst "t715-say: Your files and settings were carried over."
+  check "nothing said about settings not carried over" sh -c "! grep -q 'Some settings were not carried over' '$W/greinst.log'"
+  check "the carry is said before 'installed, restarting'" sh -c "
+    a=\$(grep -n 't715-say: Your files and settings were carried over.' '$W/greinst.log' | cut -d: -f1)
+    b=\$(grep -n 't715-say: Omarchy is installed. Restarting into it...' '$W/greinst.log' | cut -d: -f1)
+    [ -n \"\$a\" ] && [ -n \"\$b\" ] && [ \"\$a\" -lt \"\$b\" ]"
+  local p
+  for p in home etc/NetworkManager/system-connections var/lib/bluetooth etc/ssh/ssh_host_ed25519_key \
+    etc/ssh/ssh_host_ed25519_key.pub etc/ssh/ssh_host_rsa_key root/.ssh etc/hostname etc/localtime \
+    etc/locale.conf etc/sudoers.d/10-wheel; do
+    check "logged: $p carried over" log_has greinst "golden: $p carried over from omarchy-arm64.previous"
+  done
+  check "logged: root's and owner's passwords carried over" sh -c "
+    grep -qF 'golden: etc/shadow: the password of root carried over from omarchy-arm64.previous' '$W/greinst.log' &&
+    grep -qF 'golden: etc/shadow: the password of owner carried over from omarchy-arm64.previous' '$W/greinst.log'"
+  check "logged: etc/vconsole.conf is not in the kept root" \
+    log_has greinst "golden: etc/vconsole.conf is not in omarchy-arm64.previous: nothing to carry over"
+  check "carried: the home, the owner's files over the image's, owners and modes kept" gcarry home
+  check "carried: the Wi-Fi connection, mode 600" gcarry wifi
+  check "carried: the Bluetooth pairing, modes kept" gcarry bluetooth
+  check "carried: the SSH host keys and root's keys, modes kept, the image's sshd_config untouched" gcarry ssh
+  check "carried: the host's name, time zone (a link) and language" gcarry system
+  check "not in the kept root (etc/vconsole.conf): the image's stays" gcarry missing
+  check "etc/shadow: root's and owner's lines replaced, the rest of the new file unchanged, mode 600" gcarry shadow
+  check "the first-run marks: git's identity, Omarchy's done mark, the sudoers file of the PIN step" gcarry firstrun
+  check "not carried: Android's data in var/lib/waydroid, the logs" gcarry notcarried
+  check "the carry mark is gone" gno_carry_mark
+  check "the install log on USERDATA names the paths carried" gwith_userdata \
+    grep -qF "golden: etc/hostname carried over from omarchy-arm64.previous" "$W/gud/media/0/linux/omarchy-arm64-install.log"
   [[ $rc -eq 99 ]] || show_log greinst
+  ip link del usb0 2>/dev/null || true
+}
+
+# scenario_golden_reinstall_fresh: linux/reinstall holds the word fresh (on
+# its second line, in another case, with Windows line endings): nothing of
+# the owner's is carried over, the saved stock PARAM still is.
+scenario_golden_reinstall_fresh() {
+  echo "--- scenario: golden, the reinstall with fresh in linux/reinstall: nothing carried over"
+  greset_all
+  gplant_root golden
+  gplant_user
+  # shellcheck disable=SC2016  # expanded by the sh -c script
+  gwith_userdata sh -c 'printf "reinstall\r\nFresh, please\r\n" >"$1/media/0/linux/reinstall"' sh "$W/gud"
+  gset_param "$GF/param-loader.img"
+  grun greinst-fresh
+  local rc=$GRC
+  detach_inner_loops
+  check "restart after the reinstall (exit 99, got $rc)" test "$rc" -eq 99
+  check "logged: fresh, nothing carried over" \
+    log_has greinst-fresh "golden: media/0/linux/reinstall says fresh: nothing is carried over from the installed system"
+  check "said on screen: fresh, the new system starts from scratch" \
+    log_has greinst-fresh "t715-say: linux/reinstall says fresh: the new system starts from scratch. Your files and settings stay in omarchy-arm64.previous."
+  check "no copy of the files and settings said" sh -c "! grep -q 'Copying your files and settings' '$W/greinst-fresh.log'"
+  check "no path carried, no password carried" sh -c "
+    ! grep -qE 'golden: (home|etc/hostname) carried over|the password of' '$W/greinst-fresh.log'"
+  check "no size of what is carried over measured" sh -c "! grep -q 'to carry over take' '$W/greinst-fresh.log'"
+  check "logged: the saved stock PARAM carried over all the same" \
+    log_has greinst-fresh "golden: the saved stock PARAM carried over from omarchy-arm64.previous"
+  check "the new root's carried paths are the image's" gcarry fresh
+  check "the new root holds the image's tree and the markers" gwith_userdata sh "$W/gcheck-tree.sh" "$W/gud"
+  # shellcheck disable=SC2016  # expanded by the sh -c script
+  check "the old root is kept as omarchy-arm64.previous, the owner's files in it" gwith_userdata sh -c '
+    [ "$(cat "$1/omarchy-arm64.previous/etc/hostname")" = owners-tab ] &&
+    [ -f "$1/omarchy-arm64.previous/home/owner/notes/todo.txt" ]' sh "$W/gud"
+  check "linux/reinstall is gone" gwith_userdata test ! -e "$W/gud/media/0/linux/reinstall"
+  check "no carry mark" gno_carry_mark
+  [[ $rc -eq 99 ]] || show_log greinst-fresh
+  ip link del usb0 2>/dev/null || true
+}
+
+# scenario_golden_reinstall_carryfail: one path of the kept root cannot be
+# copied over the image's (etc/locale.conf, a directory there): logged, the
+# other paths are carried, the reinstall completes, and one line on screen
+# says some settings were not carried over and where the log is.
+scenario_golden_reinstall_carryfail() {
+  echo "--- scenario: golden, the reinstall with a path that cannot be carried over: logged, the reinstall completes"
+  greset_all
+  gplant_root golden
+  gplant_user badcopy
+  gplant_reinstall
+  gset_param "$GF/param-loader.img"
+  grun greinst-cfail
+  local rc=$GRC
+  detach_inner_loops
+  check "restart after the reinstall (exit 99, got $rc)" test "$rc" -eq 99
+  check "logged: cp's failure" log_has greinst-cfail "ERROR: 'cp -af "
+  check "logged: etc/locale.conf could not be carried over" \
+    log_has greinst-cfail "ERROR: golden: etc/locale.conf could not be carried over from omarchy-arm64.previous"
+  check "said on screen: some settings were not carried over, and where the log is" \
+    log_has greinst-cfail "t715-say: Some settings were not carried over: the install log names them (linux/omarchy-arm64-install.log in the internal storage). They are still in omarchy-arm64.previous."
+  check "not said: all carried over" sh -c "! grep -q 'Your files and settings were carried over' '$W/greinst-cfail.log'"
+  check "said on screen: installed, restarting" log_has greinst-cfail "t715-say: Omarchy is installed. Restarting into it..."
+  check "the image's etc/locale.conf stays, the other paths are carried" gcarry badcopy
+  check "carried all the same: the home" gcarry home
+  check "carried all the same: the Wi-Fi connection" gcarry wifi
+  check "the install log on USERDATA names the path not carried" gwith_userdata \
+    grep -qF "ERROR: golden: etc/locale.conf could not be carried over from omarchy-arm64.previous" "$W/gud/media/0/linux/omarchy-arm64-install.log"
+  check "the new root is installed (its marker)" gwith_userdata test -f "$W/gud/omarchy-arm64/.t715-golden"
+  check "the carry mark is gone" gno_carry_mark
+  [[ $rc -eq 99 ]] || show_log greinst-cfail
+  ip link del usb0 2>/dev/null || true
+}
+
+# scenario_golden_reinstall_carryspace: the new root fits next to the kept
+# one, but not with the owner's files and settings (a big file in the home,
+# about 4 MiB left free): refused before anything is set aside, the reason
+# names fresh, nothing written.
+scenario_golden_reinstall_carryspace() {
+  echo "--- scenario: golden, reinstall refused for space: the files and settings carried over do not fit"
+  greset_all
+  gplant_root golden
+  gplant_user
+  if ! gplant_big; then ko "the big file planted in the home"; return; fi
+  gplant_reinstall
+  gset_param "$GF/param-loader.img"
+  local before after
+  before=$(gdisk_sums)
+  grun greinst-cspace
+  local rc=$GRC
+  after=$(gdisk_sums)
+  check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
+  check "logged: the space needed, with the part for the files and settings" \
+    log_has greinst-cspace "MiB of it for the files and settings it carries over"
+  # shellcheck disable=SC2016  # expanded by the sh -c script
+  check "the new root alone would fit: the refusal is the carry's" sh -c '
+    set -- $(sed -n "s/.*USERDATA has \([0-9]*\) MiB free, the reinstall needs \([0-9]*\) MiB next to the system it keeps, \([0-9]*\) MiB of it for.*/\1 \2 \3/p" "$1")
+    [ $# -eq 3 ] && [ "$1" -lt "$2" ] && [ "$1" -ge $(($2 - $3)) ]' sh "$W/greinst-cspace.log"
+  check "the on-screen reason: the space for the copy, nothing written, fresh as the way out" \
+    sh -c "grep -qE 't715-say: A reinstall needs [0-9]+ GB free in the internal storage, next to the installed system it keeps: room for the new system and for a copy of your files and settings. Nothing was written. .*write the word fresh in linux/reinstall' '$W/greinst-cspace.log'"
+  gcheck_nothing_written "$before" "$after"
+  detach_inner_loops
+  check "the root stays" gmarker_ok omarchy-arm64
+  check "nothing renamed: no omarchy-arm64.previous" gwith_userdata test ! -e "$W/gud/omarchy-arm64.previous"
+  check "the request file stays" gwith_userdata test -f "$W/gud/media/0/linux/reinstall"
+  check "no carry mark" gno_carry_mark
+  [[ $rc -eq 97 ]] || show_log greinst-cspace
   ip link del usb0 2>/dev/null || true
 }
 
@@ -2150,6 +2499,7 @@ scenario_golden_reinstall_rollback() {
   check "the kept root is back as omarchy-arm64, its marker unchanged" gmarker_ok omarchy-arm64
   check "omarchy-arm64.previous is gone" gwith_userdata test ! -e "$W/gud/omarchy-arm64.previous"
   check "linux/reinstall is gone (removed before the install)" gwith_userdata test ! -e "$W/gud/media/0/linux/reinstall"
+  check "the carry mark is gone with the rollback" gno_carry_mark
   [[ $rc -eq 99 ]] || show_log greinst-roll
   ip link del usb0 2>/dev/null || true
 }
@@ -2189,7 +2539,38 @@ scenario_golden_interrupted() {
     [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud" "$GF"
   check "omarchy-arm64.previous is still there, untouched" gmarker_ok omarchy-arm64.previous
+  check "nothing of the owner's carried (no carry mark)" sh -c "! grep -q 'Copying your files and settings' '$W/greinst-int.log'"
   [[ $rc -eq 99 ]] || show_log greinst-int
+  ip link del usb0 2>/dev/null || true
+}
+
+# scenario_golden_interrupted_carry: a reinstall that stopped after setting
+# the installed system aside, with the carry mark on USERDATA (no fresh in
+# its request): the next start goes on as a plain install and carries the
+# owner's files and settings over, then drops the mark.
+scenario_golden_interrupted_carry() {
+  echo "--- scenario: golden, an interrupted reinstall with the carry mark: the files and settings carried over at the next start"
+  greset_all
+  gplant_root golden
+  gplant_user
+  # shellcheck disable=SC2016  # expanded by the sh -c script
+  gwith_userdata sh -c '
+    mv "$1/omarchy-arm64" "$1/omarchy-arm64.previous" &&
+    printf "carry over from omarchy-arm64.previous\n" >"$1/.omarchy-arm64.t715-carry"' sh "$W/gud"
+  gset_param "$GF/param-loader.img"
+  grun greinst-intc
+  local rc=$GRC
+  detach_inner_loops
+  check "restart after the install (exit 99, got $rc)" test "$rc" -eq 99
+  check "logged: the loader in PARAM, the system not installed" \
+    log_has greinst-intc "golden: the loader is in PARAM, the system is not installed: installing it"
+  check "said on screen: all carried over" log_has greinst-intc "t715-say: Your files and settings were carried over."
+  check "carried: the host's name, time zone and language" gcarry system
+  check "carried: the passwords (etc/shadow)" gcarry shadow
+  check "carried: the home" gcarry home
+  check "the carry mark is gone" gno_carry_mark
+  check "omarchy-arm64.previous is still there, untouched" gmarker_ok omarchy-arm64.previous
+  [[ $rc -eq 99 ]] || show_log greinst-intc
   ip link del usb0 2>/dev/null || true
 }
 
@@ -2643,6 +3024,10 @@ in_container() {
   scenario_golden_reinstall_space
   scenario_golden_reinstall_rollback
   scenario_golden_interrupted
+  scenario_golden_reinstall_fresh
+  scenario_golden_reinstall_carryfail
+  scenario_golden_reinstall_carryspace
+  scenario_golden_interrupted_carry
   detach_disk
   detach_inner_loops
 

@@ -1920,7 +1920,9 @@ load_modules() {
 # from an earlier release, reached through the loader's hand-back): then, once the image is
 # found and checked, the installed root is renamed omarchy-arm64.previous
 # (kept, never deleted here), the request file goes, and the root is installed
-# again as above, with the loader left in PARAM.  With anything
+# again as above, with the loader left in PARAM; then the owner's files and
+# settings are copied over from omarchy-arm64.previous into the new root
+# (GOLDEN_CARRY), unless the request file holds the word "fresh".  With anything
 # else in PARAM (another loader) and the root's saved stock image, the loader
 # is forged again from it and written back (the rescue).  Every refusal
 # writes nothing and waits on screen.
@@ -1943,6 +1945,43 @@ GOLDEN_LOG=media/0/linux/omarchy-arm64-install.log
 GOLDEN_SAVED=var/lib/t715/PARAM-stock.img   # in the root
 GOLDEN_REINSTALL=media/0/linux/reinstall   # asks a reinstall over an installed system
 GOLDEN_PREVIOUS=omarchy-arm64.previous     # where that reinstall sets the installed system aside
+# What the reinstall carries over from $GOLDEN_PREVIOUS into the new root
+# (golden_carry), unless linux/reinstall holds the word "fresh": paths
+# relative to the root, each copied by cp -a (owners and modes kept) only
+# when it is in the kept root; a pattern matches there.  The owner's copy
+# wins over the image's, and what only the image has stays.
+#   home/                  every user's home, as it is
+#   etc/NetworkManager/system-connections/, var/lib/bluetooth/
+#                          the Wi-Fi networks, the Bluetooth pairings
+#   etc/ssh/ssh_host_*, root/.ssh/
+#                          the tablet keeps its SSH identity, root its keys
+#   etc/hostname etc/localtime etc/locale.conf etc/vconsole.conf
+#   etc/shadow             not the file: root's and the user's lines (uid
+#                          1000, named in the kept root's etc/passwd) in
+#                          place of theirs in the new one (golden_carry_shadow)
+#   etc/sudoers.d/10-wheel the first-run setup's mark outside home/.  The
+#                          setup (omamobile-onboarding, arm64/rootfs/pkg/
+#                          omamobile-shell's 0015) comes back at every login
+#                          while git has no name and email (~/.gitconfig) or
+#                          the password is still the image's placeholder
+#                          (etc/shadow, above).  Its PIN step
+#                          (omamobile-set-pin --inner, 0007) runs
+#                          t715-sudo-asks-password (arm64/rootfs/
+#                          overlay-omarchy), which writes this file: sudo
+#                          asks for the password from then on, where the
+#                          image's asks for nothing.  The rest of what the
+#                          setup and Omarchy's first run leave
+#                          (~/.config/omamobile/credential,
+#                          ~/.local/state/omamobile, ~/.local/state/omarchy/
+#                          done and toggles) is in home/.
+# Not carried: Android's data (var/lib/waydroid; a user's
+# ~/.local/share/waydroid is in home/), the package database, the logs, the
+# caches outside home/.
+GOLDEN_CARRY="home/ etc/NetworkManager/system-connections/ var/lib/bluetooth/ etc/ssh/ssh_host_* root/.ssh/ etc/hostname etc/localtime etc/locale.conf etc/vconsole.conf etc/shadow etc/sudoers.d/10-wheel"
+# On USERDATA, from the moment the installed system is set aside until its
+# files and settings are in the new root: a reinstall that stops in between
+# carries them over at the next start, where it goes on as a plain install.
+GOLDEN_CARRY_MARK=.omarchy-arm64.t715-carry
 GOLDEN_MIN_BATTERY=30
 GOLDEN_IMG=                         # the image found (golden_find_image)
 GOLDEN_SD=                          # 1 once a microSD card is mounted on $SD_MNT
@@ -2980,6 +3019,148 @@ golden_save_log() {
     fi
 }
 
+# golden_fresh: true when linux/reinstall holds the word "fresh" on any line
+# (in any case; the line endings of a file written on Windows read the
+# same): the reinstall carries nothing over.
+golden_fresh() {
+    awk 'tolower($0) ~ /(^|[^a-z])fresh([^a-z]|$)/ { f = 1 } END { exit !f }' \
+        "$UD_MNT/$GOLDEN_REINSTALL" 2>/dev/null
+}
+
+# golden_carry_paths ROOT: the paths of GOLDEN_CARRY that are in ROOT, one
+# per line, relative to it (a pattern expanded there); for an entry that is
+# not there, a line "-ENTRY".
+golden_carry_paths() {
+    _gcp_root=$1
+    set -f
+    # shellcheck disable=SC2086  # the list splits on spaces, unexpanded
+    set -- $GOLDEN_CARRY
+    set +f
+    for _gcp_e in "$@"; do
+        _gcp_e=${_gcp_e%/}
+        _gcp_n=0
+        # shellcheck disable=SC2231  # the entry is a pattern, expanded in ROOT
+        for _gcp_p in "$_gcp_root"/$_gcp_e; do
+            if [ -e "$_gcp_p" ] || [ -L "$_gcp_p" ]; then
+                printf '%s\n' "${_gcp_p#"$_gcp_root"/}"
+                _gcp_n=1
+            fi
+        done
+        [ "$_gcp_n" = 1 ] || printf -- '-%s\n' "$_gcp_e"
+    done
+}
+
+# golden_carry_size ROOT: the KiB that the paths of GOLDEN_CARRY in ROOT
+# take (du -sk), what the reinstall needs on top of the new root.
+golden_carry_size() {
+    golden_carry_paths "$1" | while IFS= read -r _gcz_p; do
+        case $_gcz_p in
+        '' | -*) ;;
+        *) du -sk "$1/$_gcz_p" 2>/dev/null ;;
+        esac
+    done | awk '{ s += $1 } END { printf "%d\n", s }'
+}
+
+# golden_carry_shadow FROM TO: root's and the user's lines of FROM/etc/shadow
+# (the user: uid 1000 in FROM/etc/passwd) in place of theirs in
+# TO/etc/shadow.  Every other line of TO's stays as it is, the file keeps its
+# owner and mode, and an account the new system has no line for is not
+# added.  Fails when a password could not be carried over.
+golden_carry_shadow() {
+    _gcs_to=$2/etc/shadow
+    _gcs_tmp=$2/etc/shadow.t715-carry
+    _gcs_st=$RUNDIR/shadow-carry
+    _gcs_rc=0
+    _gcs_user=$(awk -F: '$3 == 1000 { print $1; exit }' "$1/etc/passwd" 2>/dev/null)
+    if [ -z "$_gcs_user" ]; then
+        err "golden: the etc/passwd of $GOLDEN_PREVIOUS names no user of uid 1000: only root's password is carried over"
+        _gcs_rc=1
+    fi
+    if [ ! -s "$1/etc/shadow" ] || [ ! -s "$_gcs_to" ]; then
+        err "golden: etc/shadow is empty or missing in $GOLDEN_PREVIOUS or in the new root: no password carried over"
+        return 1
+    fi
+    rm -f "$_gcs_st" "$_gcs_tmp"
+    # FROM's lines of the names first, then TO's, each replaced by FROM's
+    # when there is one; the status of each name into $_gcs_st.
+    if ! awk -F: -v names="root $_gcs_user" -v st="$_gcs_st" '
+        BEGIN { split(names, w, " "); for (i in w) want[w[i]] = 1 }
+        NR == FNR { if ($1 in want) old[$1] = $0; next }
+        ($1 in old) { print old[$1]; put[$1] = 1; next }
+        { print }
+        END { for (k in want) print k, ((k in put) ? "carried" : ((k in old) ? "nonew" : "noold")) > st }
+    ' "$1/etc/shadow" "$_gcs_to" >"$_gcs_tmp" ||
+        [ ! -s "$_gcs_tmp" ] || [ ! -s "$_gcs_st" ]; then
+        err "golden: the new etc/shadow could not be made: no password carried over"
+        rm -f "$_gcs_tmp"
+        return 1
+    fi
+    if ! run chown "$(stat -c %u:%g "$_gcs_to")" "$_gcs_tmp" ||
+        ! run chmod "$(stat -c %a "$_gcs_to")" "$_gcs_tmp" ||
+        ! run mv -f "$_gcs_tmp" "$_gcs_to"; then
+        err "golden: the new etc/shadow could not be written: no password carried over"
+        rm -f "$_gcs_tmp"
+        return 1
+    fi
+    while read -r _gcs_n _gcs_s; do
+        case $_gcs_s in
+        carried) log "golden: etc/shadow: the password of $_gcs_n carried over from $GOLDEN_PREVIOUS" ;;
+        nonew)
+            err "golden: etc/shadow: the new system has no account $_gcs_n, its password is not carried over"
+            _gcs_rc=1
+            ;;
+        *) log "golden: etc/shadow: $GOLDEN_PREVIOUS has no line for $_gcs_n: nothing to carry over" ;;
+        esac
+    done <"$_gcs_st"
+    return "$_gcs_rc"
+}
+
+# golden_carry: the owner's files and settings (GOLDEN_CARRY) from
+# USERDATA/$GOLDEN_PREVIOUS into the new root, by busybox cp -a (-f: the
+# image's copy of a file or a link is replaced).  Each path carried, or not in
+# the kept root, is logged; one that fails is logged and the others go on,
+# and the last line on screen says whether everything was carried over.
+golden_carry() {
+    _gc_from=$UD_MNT/$GOLDEN_PREVIOUS
+    _gc_to=$UD_MNT/$GOLDEN_NAME
+    if [ ! -d "$_gc_from" ]; then
+        err "golden: USERDATA/$GOLDEN_PREVIOUS is not there: nothing carried over"
+        say "Your files and settings were not carried over: $GOLDEN_PREVIOUS is not there. The install log: linux/omarchy-arm64-install.log in the internal storage."
+        return 0
+    fi
+    say "Copying your files and settings over from $GOLDEN_PREVIOUS..."
+    _gc_fail=0
+    while IFS= read -r _gc_p; do
+        case $_gc_p in
+        '') continue ;;
+        -*)
+            log "golden: ${_gc_p#-} is not in $GOLDEN_PREVIOUS: nothing to carry over"
+            continue
+            ;;
+        etc/shadow)
+            golden_carry_shadow "$_gc_from" "$_gc_to" || _gc_fail=$((_gc_fail + 1))
+            continue
+            ;;
+        */*) _gc_dir=${_gc_p%/*} ;;
+        *) _gc_dir= ;;
+        esac
+        if run mkdir -p "$_gc_to/$_gc_dir" && run cp -af "$_gc_from/$_gc_p" "$_gc_to/$_gc_dir/"; then
+            log "golden: $_gc_p carried over from $GOLDEN_PREVIOUS"
+        else
+            err "golden: $_gc_p could not be carried over from $GOLDEN_PREVIOUS"
+            _gc_fail=$((_gc_fail + 1))
+        fi
+    done <<EOF_CARRY
+$(golden_carry_paths "$_gc_from")
+EOF_CARRY
+    sync
+    if [ "$_gc_fail" -gt 0 ]; then
+        say "Some settings were not carried over: the install log names them (linux/omarchy-arm64-install.log in the internal storage). They are still in $GOLDEN_PREVIOUS."
+    else
+        say "Your files and settings were carried over."
+    fi
+}
+
 # golden_install PARAM_TOO: everything but the checks of golden_main; with
 # PARAM_TOO = 1, the loader goes into PARAM last.
 golden_install() {
@@ -3047,6 +3228,14 @@ golden_install() {
             err "golden: the saved stock PARAM could not be carried over from $GOLDEN_PREVIOUS"
         fi
     fi
+    if [ -f "$UD_MNT/$GOLDEN_CARRY_MARK" ]; then
+        # a reinstall that carries the owner's files and settings over (also
+        # one that stopped after setting the installed system aside, and goes
+        # on here at the next start)
+        golden_carry
+        rm -f "$UD_MNT/$GOLDEN_CARRY_MARK"
+        sync
+    fi
     if [ "$_gi_param" = 1 ]; then
         say "Writing the loader..."
         if ! golden_param; then
@@ -3062,12 +3251,22 @@ golden_install() {
 # a refusal writes nothing; then the installed root is set aside as
 # GOLDEN_PREVIOUS, the request file goes (from here on an interrupted install
 # goes on as a plain one at the next start), and golden_install puts the new
-# root in place, with the loader left as it is.
+# root in place, with the loader left as it is, and carries the owner's files
+# and settings over into it (golden_carry), unless linux/reinstall says fresh.
 golden_reinstall() {
     _gr_root=$UD_MNT/$GOLDEN_NAME
     _gr_prev=$UD_MNT/$GOLDEN_PREVIOUS
     say "A reinstall is asked (linux/reinstall)."
     log "golden: the loader is in PARAM, USERDATA/$GOLDEN_NAME is installed and $GOLDEN_REINSTALL asks for a reinstall"
+    # 1: the owner's files and settings are carried over (golden_carry);
+    # 0: linux/reinstall says fresh
+    _gr_carry=1
+    if golden_fresh; then
+        _gr_carry=0
+        log "golden: $GOLDEN_REINSTALL says fresh: nothing is carried over from the installed system"
+    else
+        log "golden: no fresh in $GOLDEN_REINSTALL: the owner's files and settings are carried over from the installed system"
+    fi
     if [ -e "$_gr_prev" ] || [ -L "$_gr_prev" ]; then
         err "golden: USERDATA/$GOLDEN_PREVIOUS is there already"
         FAIL_REASON="A reinstall is asked, but the system an earlier reinstall set aside, $GOLDEN_PREVIOUS, is still there. Delete it from Omarchy (sudo rm -rf /run/t715/userdata/$GOLDEN_PREVIOUS), or delete linux/reinstall. Nothing was written."
@@ -3092,20 +3291,34 @@ golden_reinstall() {
         FAIL_REASON="The image file could not be read as Omarchy's 64-bit image. Nothing was written."
         return 1
     fi
-    # The new root goes next to the one kept: the space is checked now, before
-    # anything is set aside (golden_seed checks it again, too late for that).
+    # The new root goes next to the one kept, and so do the files and
+    # settings it carries over: the space is checked now, before anything is
+    # set aside (golden_seed checks the root's again, too late for that).
     _gr_used=$(df -Pk "$LOWER" | awk 'NR == 2 { print $3 }')
     _gr_free=$(df -Pk "$UD_MNT" | awk 'NR == 2 { print $4 }')
-    case $_gr_used$_gr_free in
+    _gr_kib=0
+    if [ "$_gr_carry" = 1 ]; then
+        _gr_kib=$(golden_carry_size "$_gr_root")
+    fi
+    case $_gr_used$_gr_free$_gr_kib in
     '' | *[!0-9]*)
-        err "golden: could not read the image's use or USERDATA's free space"
+        err "golden: could not read the image's use, USERDATA's free space or the size of what is carried over"
         FAIL_REASON="The free space of the internal storage could not be read. Nothing was written."
         return 1
         ;;
     esac
-    if [ "$_gr_free" -lt $((_gr_used + SEED_MARGIN_KIB)) ]; then
-        err "golden: USERDATA has $((_gr_free / 1024)) MiB free, the reinstall needs $(((_gr_used + SEED_MARGIN_KIB) / 1024)) MiB next to the system it keeps"
-        FAIL_REASON="A reinstall needs $(((_gr_used + SEED_MARGIN_KIB) / 1048576 + 1)) GB free in the internal storage, next to the installed system it keeps. Nothing was written. Free some space (or put the image on a microSD card), or delete linux/reinstall, then restart."
+    if [ "$_gr_carry" = 1 ]; then
+        log "golden: the files and settings to carry over take $((_gr_kib / 1024)) MiB"
+    fi
+    _gr_need=$((_gr_used + SEED_MARGIN_KIB + _gr_kib))
+    if [ "$_gr_free" -lt "$_gr_need" ]; then
+        if [ "$_gr_carry" = 1 ]; then
+            err "golden: USERDATA has $((_gr_free / 1024)) MiB free, the reinstall needs $((_gr_need / 1024)) MiB next to the system it keeps, $((_gr_kib / 1024)) MiB of it for the files and settings it carries over"
+            FAIL_REASON="A reinstall needs $((_gr_need / 1048576 + 1)) GB free in the internal storage, next to the installed system it keeps: room for the new system and for a copy of your files and settings. Nothing was written. Free some space (or put the image on a microSD card), or write the word fresh in linux/reinstall to install without copying your files and settings over, then restart."
+        else
+            err "golden: USERDATA has $((_gr_free / 1024)) MiB free, the reinstall needs $((_gr_need / 1024)) MiB next to the system it keeps"
+            FAIL_REASON="A reinstall needs $((_gr_need / 1048576 + 1)) GB free in the internal storage, next to the installed system it keeps. Nothing was written. Free some space (or put the image on a microSD card), or delete linux/reinstall, then restart."
+        fi
         return 1
     fi
     seed_cleanup
@@ -3116,10 +3329,20 @@ golden_reinstall() {
         FAILREBOOT=1
         return 1
     fi
+    if [ "$_gr_carry" = 1 ] &&
+        ! printf 'carry over from %s\n' "$GOLDEN_PREVIOUS" >"$UD_MNT/$GOLDEN_CARRY_MARK"; then
+        err "golden: USERDATA/$GOLDEN_CARRY_MARK could not be written: nothing will be carried over"
+        _gr_carry=2
+    fi
     rm -f "$UD_MNT/$GOLDEN_REINSTALL"
     sync
     log "golden: USERDATA/$GOLDEN_NAME set aside as $GOLDEN_PREVIOUS, $GOLDEN_REINSTALL removed"
     say "The installed system is kept as $GOLDEN_PREVIOUS. Installing the new one..."
+    case $_gr_carry in
+    1) say "Your files and settings are then copied over to the new system." ;;
+    0) say "linux/reinstall says fresh: the new system starts from scratch. Your files and settings stay in $GOLDEN_PREVIOUS." ;;
+    *) say "Your files and settings could not be copied over: they stay in $GOLDEN_PREVIOUS, and the new system starts from scratch." ;;
+    esac
     GOLDEN_CHECKED=1
     golden_install 0 && return 0
     # Stopped before the new root was in place (a failed copy): the system kept
@@ -3127,6 +3350,7 @@ golden_reinstall() {
     # there, the next start goes on with it instead (golden_install's steps).
     if [ ! -e "$_gr_root" ] && [ ! -L "$_gr_root" ] && [ -d "$_gr_prev" ] &&
         run mv "$_gr_prev" "$_gr_root"; then
+        rm -f "$UD_MNT/$GOLDEN_CARRY_MARK"
         sync
         log "golden: the reinstall stopped before the new root was in place: $GOLDEN_PREVIOUS put back as $GOLDEN_NAME"
         FAIL_REASON="The reinstall stopped (its log: linux/omarchy-arm64-install.log in the internal storage). The installed system was put back as it was; the tablet restarts into it."

@@ -205,7 +205,9 @@ there only acts as the rescue. The installer since 2.1.0 adds a reinstall (from 
 1. Copy the new release's `omarchy-arm64.img` and `omarchy-arm64.img.sha256` into `linux/` on a microSD
    card or the internal storage (section 3).
 2. Create the file `linux/reinstall` in the internal storage. From the running system:
-   `sudo touch /run/t715/userdata/media/0/linux/reinstall`.
+   `sudo touch /run/t715/userdata/media/0/linux/reinstall`. The reinstall then carries your files
+   and settings over (below). To start the new system from scratch instead, write the word `fresh`
+   in that file: `echo fresh | sudo tee /run/t715/userdata/media/0/linux/reinstall`.
 3. Flash the new release's installer with Odin or Heimdall (BOOT and RECOVERY), as for a first install
    (section 4). The tablet then restarts into your 2.0.0 system as before: the loader starts it,
    and the installer waits in BOOT.
@@ -216,16 +218,47 @@ there only acts as the rescue. The installer since 2.1.0 adds a reinstall (from 
    there too and starts the 64-bit system.
 
 The installer then checks the image, renames the installed system `omarchy-arm64.previous` (kept,
-never deleted: your files can be copied from
-`/run/t715/userdata/omarchy-arm64.previous/home/...` later), deletes the `reinstall` file and
-installs the new system. The loader stays in PARAM, and the rescue's saved stock PARAM is carried
-over. A second reinstall refuses while `omarchy-arm64.previous` exists, and says how to delete it.
-The internal storage needs room for the new system next to the one kept, about 6 GB (the image can
-stay on the microSD card): the installer checks it first and writes nothing when it is short. If
-the install stops before the new system is in place, the kept one is put back and the tablet
-restarts into it.
-The new system starts with the first-run setup again: your settings and files are not carried over
-(the old system is kept aside). Right after the reinstall the installer shows up once more, says
+never deleted: anything in it can be copied from `/run/t715/userdata/omarchy-arm64.previous/...`
+later), deletes the `reinstall` file and installs the new system. The loader stays in PARAM, and
+the rescue's saved stock PARAM is carried over. A second reinstall refuses while
+`omarchy-arm64.previous` exists, and says how to delete it.
+
+Once the new system is in place, the installer copies your files and settings over into it from
+`omarchy-arm64.previous`, owners and modes kept. Where both have a file, yours replaces the new
+image's; what only the new image has stays. What carries over:
+
+- every home folder (`/home/...`), as it is, the Android apps' data in it included;
+- the Wi-Fi networks (`/etc/NetworkManager/system-connections`) and the Bluetooth pairings
+  (`/var/lib/bluetooth`);
+- the SSH host keys (`/etc/ssh/ssh_host_*`: the tablet keeps its SSH identity) and root's keys
+  (`/root/.ssh`);
+- the tablet's name, time zone, language and console keymap (`/etc/hostname`, `/etc/localtime`,
+  `/etc/locale.conf`, `/etc/vconsole.conf`);
+- your password or PIN and root's: their lines of `/etc/shadow`, put in place of the new system's
+  (never the whole file);
+- what marks the first-run setup as done, so it does not start again: your name and email and its
+  other state in your home, and `/etc/sudoers.d/10-wheel`, which the setup writes when you choose
+  your PIN (sudo asks for it from then on).
+
+What does not carry over: Android's own system (`/var/lib/waydroid`: set Android up again,
+section 9), the list of installed packages (the new system has the new release's: install your
+extras again), the logs, and the caches outside your home. All of it stays in
+`omarchy-arm64.previous`. The screen says when the copy starts and whether everything was carried
+over. Each path copied is named in the install log, `linux/omarchy-arm64-install.log`; a path that
+could not be copied is named there too, the reinstall goes on without it, and the screen says
+that some settings were not carried over.
+
+With the word `fresh` in `linux/reinstall`, nothing of yours carries over: the new system starts
+with the first-run setup again, and your files and settings stay in `omarchy-arm64.previous`.
+
+The internal storage needs room for the new system next to the one kept, about 6 GB, plus the size
+of what carries over (your home folders, mostly; nothing with `fresh`). The image can stay on the
+microSD card. The installer checks the space first and writes nothing when it is short; the
+message then says that `fresh` installs without the copy. If the install stops before the new
+system is in place, the kept one is put back and the tablet restarts into it; if it stops after
+that, the installer goes on with the new system the next time it runs, and still copies your files
+and settings over.
+Right after the reinstall the installer shows up once more, says
 that Omarchy did not finish starting last time, and restarts by itself after 30 seconds: the loader
 still counts the start you handed over. The start after that is the new system.
 
