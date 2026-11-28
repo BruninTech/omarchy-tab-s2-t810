@@ -47,6 +47,17 @@ page says what it holds and what is left, in order. The boot side has its own ro
   `linux` folder makes it rename the installed system `omarchy-arm64.previous` and install the
   new image ([the guide](../../docs/INSTALL-ARM64.md), "From 2.0.0: the reinstall").
 
+## Done in 2.2.0 (2026-11-28)
+
+- **Power**: about 110 mW less with the screen dark as under a light load, measured on the
+  reference tablet. The fork's patch 0011 gives each core the vendor kernel's C2 power-down as an
+  idle state, without PSCI. Patch 0012 gives the scheduler an energy model measured on the
+  tablet, for energy-aware scheduling. And `t715-keys` takes the A57 cluster offline while the
+  screen is dark, as on 32 bits. The numbers are in the fork's `t715/docs/CPUIDLE.md` and
+  `ENERGY-MODEL.md`.
+- **A critical battery powers off** (UPower), so the next start on a charger goes through the
+  installer's charger mode; **Android waits for 20 %** before it starts with the session.
+
 ## Left after 2.0.0
 
 | # | Work | Side | Why |
@@ -56,7 +67,7 @@ page says what it holds and what is left, in order. The boot side has its own ro
 | 3 | Wall charging currents and the cameras' user space in 64 bits | system | daily use |
 | 4 | The **ARMv8.0 check** of every program in the image and of each app the AI menu offers, run on the tablet | system | an app that dies on the user's tablet |
 | 5 | **File capabilities**: the kernel is built without `CONFIG_EXT4_FS_SECURITY` (as the 32-bit one), so ext4 keeps no file capability; `t715-golden-caps.service` gives newuidmap and newgidmap the setuid bit instead, and btop, gst-ptp-helper, gvfsd-nfs, rcp, rlogin, rsh go without. The option in the next kernel | kernel | `security.*` attributes on the root |
-| 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's ten patches give the daily kernel's tree) | both | a release anyone can rebuild |
+| 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's twelve patches give the daily kernel's tree) | both | a release anyone can rebuild |
 
 ## Later
 

@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.2.0, pre-release
 
-For the next image and kernel. 2.1.4's image is 2.1.2's, so it has none of these changes yet.
+A new kernel and a new image: about 110 mW less, with the screen dark as under a light load, and
+heavy work as fast as before.
 
 - **Deeper CPU idle and energy-aware scheduling (the kernel, in the fork's series).** Measured on
   2026-11-27 on the reference tablet:
@@ -38,15 +39,49 @@ For the next image and kernel. 2.1.4's image is 2.1.2's, so it has none of these
     login start below 20 %, and logs a line.
   - A start from the quick settings tile marks the session, so Android still starts at any level.
   - The threshold is `T715_ANDROID_MIN_BATTERY`.
-- **On an installed tablet, by hand:**
+- **Kernel and image.** Linux 6.12.114, release `6.12.114-00108-gc93ed45fae21`: the 1.0.5 patch
+  series plus the fork's twelve arm64 patches (0011 and 0012 are new). Configuration:
+  `CONFIG_CPU_IDLE`, `CONFIG_CPU_IDLE_GOV_MENU`, `CONFIG_ARM64_EXYNOS5433_CPUIDLE` and
+  `CONFIG_ENERGY_MODEL` added. The daily boot arguments add `cpuidle_exynos5433.enable=1`,
+  `smp_exynos5433.hotplug=1` and `workqueue.power_efficient=1`. The image was built again on
+  2026-11-28 from this tree, with Arch Linux ARM's packages of that day: among the versions the
+  manifest lists, only PipeWire moved (1.6.11 to 1.6.12). The installer is 2.1.4's, charger mode
+  included; only its version says 2.2.0.
+- **Getting it.** A fresh install, as before; or, on 2.0.0 or a 2.1 release, the reinstall of
+  [docs/INSTALL-ARM64.md](docs/INSTALL-ARM64.md), section 8. A reinstall keeps the old system aside
+  but not its settings. To keep a 2.1 system as it is, set UPower by hand instead (the kernel
+  changes need the new image):
   1. `sudo sed -i -e 's/^CriticalPowerAction=.*/CriticalPowerAction=PowerOff/' -e 's/^PercentageAction=.*/PercentageAction=3/' /etc/UPower/UPower.conf`
   2. `sudo systemctl restart upower`
+- **Build.** `arm64/rootfs/initramfs/build-initramfs.sh` took the first file named `busybox` in
+  the Debian package. In a rebuilt helper container that was a text file of
+  `initramfs-tools/conf-hooks.d`, and the image build stopped at its last step. It now takes
+  `*/bin/busybox`. The released kernel was not affected: it carries 2.1.0's initramfs.
 
-  The Android change comes with the next image.
+Tested:
+- **The suites.** `arm64/tests/android/test_t715_android.sh` passes, with new groups for
+  `autostart-ok` (50, 12, 20 %, no battery, the manual mark, another threshold) and for the mark
+  written before the unit starts. The image's smoke check in its container: PASS, 168 checks, 4
+  warnings (no SSH key, the vendor files' placeholders).
+- **The measurements** were made on 2026-11-27 on the reference tablet, with a kernel built from
+  the same sources and configuration (generation 21 of the loader's slots). The release kernel
+  differs from it by its version string only: the same `.config`, the same device tree (its
+  properties sorted).
+- **The release itself, on the reference tablet, on 2026-11-28:** the reinstall of section 8,
+  over a 2.1 system, with the image on the microSD card. The 2.2.0 installer was written into BOOT
+  and RECOVERY from the running system and read back. The installer checked the image, copied
+  167,602 entries in 234 s, wrote the kernel's slot as generation 22, and carried the saved stock
+  PARAM over. The new system answered over SSH 8 min 7 s after the restart. On it:
+  - the health check: 21 PASS, 2 WARN (no Wi-Fi network saved yet, a pstore record), 0 FAIL;
+  - C2 used on the A53s and the A57s from boot; EAS on, with one perf domain per cluster and the
+    coefficients 177 and 648;
+  - the A57 online files writable for wheel, UPower set to power off, the Android unit's
+    `ExecCondition=`;
+  - the screen went dark by itself after the idle timeout, on four cores; a glance lit it on
+    eight and left it dark on four again;
+  - no kernel warning, no failed unit.
 
-Tested: `arm64/tests/android/test_t715_android.sh` passes, with new groups for `autostart-ok`
-(50, 12, 20 %, no battery, the manual mark, another threshold) and for the mark written before
-the unit starts. shellcheck reports nothing new. The image was not rebuilt.
+Not tried: a fresh install of 2.2.0 from Android, and the new system's first-run setup.
 
 ## 2.1.4, pre-release
 
