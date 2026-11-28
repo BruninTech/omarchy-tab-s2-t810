@@ -158,9 +158,11 @@ In short:
   battery; then the Wi-Fi chip's own failure to start after a power-off, or the chip kept
   powered through a sleep.
 - **Next:** a modem that sleeps (item 2: validated without a SIM, calls and SMS still to test
-  with one), automatic brightness (3), headphones and headsets (4).
-- **Later:** bus and memory clocks (6), telephony features (8), hardware video decoding (9).
-  USB host (5) and deep CPU idle states (7) are done in 64 bits (2.3.0 and 2.2.0).
+  with one).
+- **Later:** bus and memory clocks (6), telephony features (8). Automatic brightness (3),
+  headphones and headsets (4) and hardware video decoding (9) are done in 64 bits, not
+  released yet (2026-11-28); USB host (5) and deep CPU idle states (7) are done in 64 bits
+  (2.3.0 and 2.2.0).
 - **Studies first:** the grip sensors (10), MHL video out (11), the fingerprint reader (12),
   calls without 2G and 3G (13).
 - **Alongside:** the fixes and the system below.
@@ -175,13 +177,13 @@ place.
 |---|---|---|---|---|
 | 1 | Sleep (suspend to RAM) | standby in days instead of about 20 hours | large: test kernels, then tests with the owner at the tablet | in 1.0.4; left: the power drawn asleep, the Wi-Fi's start after a power-off |
 | 2 | A modem that sleeps | about 150 mW less with the screen off and the modem on | small: calls and SMS with a SIM, then the release kernel | validated without a SIM |
-| 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | not started |
-| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | not started |
+| 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | done in 64 bits, not released yet: the CM36652 IIO driver and the `t715-autobrightness` daemon; the quick-settings tile, tried on the tablet; left: the lux scale's calibration |
+| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | done in 64 bits, not released yet: jack detection, the two jack controls and the headset microphone's route in the UCM profile; left: a plug test with a headset |
 | 5 | USB host (OTG) | USB keys, keyboards, hubs, Ethernet adapters | medium | in 64 bits since 2.3.0 (the fork's patches 0013-0015); not in the 32-bit kernel |
 | 6 | Bus and memory clocks | less power while awake | medium for the buses, large for the memory | a bus test kernel is built |
 | 7 | Deep CPU idle states | less power while awake | large: a new cpuidle driver | in 64 bits since 2.2.0 (the fork's patch 0011); not in the 32-bit kernel |
 | 8 | Telephony features | MMS, USSD, call hold, SIM PIN, network choice | small to large, item by item | not started |
-| 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | studied |
+| 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | done in 64 bits, not released yet: `s5p-mfc` as a module, the firmware, mpv's `hwdec=v4l2m2m-copy`; left: nothing but GStreamer's `h264parse` (gst-plugins-bad, not installed) |
 | 10 | Grip sensors | the radios' transmit power back-off, as on Android | study first | not started |
 | 11 | MHL video out | a screen or a TV on the USB port | study first: is the chip there? | not started |
 | 12 | Fingerprint reader | unlocking with a finger | one test decides; then very large | studied |
@@ -275,12 +277,30 @@ and white channels; mainline's `cm36651` is a different die (`docs/hardware/SENS
 takes a new IIO driver after Samsung's, its node, then iio-sensor-proxy's ambient light and a
 brightness policy in the shell. The proximity half has no use on a tablet with no earpiece.
 
+On 2026-11-28, in 64 bits: a new mainline-style IIO driver for the CM36652 (`cm36652`, the light
+half only, the proximity half kept in shutdown) on its own bit-banged I2C bus
+(`exynos5433-gts28ltexx-als.dtsi`), reporting red, green, blue and white counts and an
+illuminance (the green channel; the lux scale is an approximation, not calibrated); its
+integration time field is two bits, 40 to 320 ms, measured on the tablet. The image gains
+`t715-autobrightness`, a daemon that follows the light, installed disabled, and an "Auto
+brightness" quick-settings tile that turns it on and off. On the tablet, turned on from the
+tile by the owner, the screen followed the light: 202/255 at about 3,150 lux, 94/255 at 155 lux.
+Not released yet; left: the lux scale's calibration.
+
 ### 4. Headphones and headsets
 
 The jack plays only when Headphones is picked by hand: the machine driver never hands the jack
 to `arizona-jack`, so nothing detects the plug, and the headset's microphone (MICBIAS1 to IN2B)
 is left out (`docs/hardware/AUDIO_M6.md` section 7.3). Calls on a wired headset were never tried.
 Bluetooth headsets in calls need the SCO link (AIF3, left out too) or SCO over the UART.
+
+On 2026-11-28, in 64 bits: the machine driver hands the jack to `arizona-jack`, giving two new
+controls (`HP Jack`, `Headset Mic Jack`), an input device "wm1814 Headset", and the headset
+microphone's route (MICBIAS1 to IN2B); the image's UCM profile uses the two controls
+(`JackControl`), so PipeWire switches to the headphones and the headset microphone when they are
+plugged. On the tablet the card registers and both controls read "off" with nothing plugged.
+Headset buttons report BTN_0 to BTN_3, not media keys (mainline maps media keys only on SPI and
+ACPI boards). Not released yet; left: an actual plug, which needs the owner and a headset.
 
 ### 5. USB host (OTG)
 
@@ -324,6 +344,15 @@ choice. Small to large, item by item, in `shannond`'s facade and the apps.
 The MFC v8 decodes H.264, VP8, MPEG and VC-1, not VP9 or AV1 (`docs/image/VIDEO-DECODE.md`): a
 browser on YouTube gains nothing, mpv and GStreamer would play H.264 on less CPU and battery. The
 kernel side is a node and the firmware.
+
+On 2026-11-28, in 64 bits: the kernel builds `s5p-mfc` as a module and the board feeds the MFC
+from ACLK_MFC_400 (`exynos5433-gts28ltexx-mfc.dtsi`); the image installs `s5p-mfc-v8.fw` pinned
+by sha256, an mpv settings file (`hwdec=v4l2m2m-copy`, H.264/VP8/MPEG), `gst-plugins-good`, and
+ships `t715-video-check` (`docs/image/VIDEO-DECODE.md`). On the tablet: the decoder is
+`/dev/video2`, the encoder `/dev/video3`; a 10-second 1080p30 H.264 clip decoded at 150 fps for
+0.54 s of CPU with `h264_v4l2m2m`, against 135 fps for 8.00 s of CPU in software, about fifteen
+times less CPU. Not released yet; left: nothing but GStreamer's `h264parse`, in gst-plugins-bad,
+not installed.
 
 ### 10. Grip sensors
 
