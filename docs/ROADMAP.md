@@ -178,7 +178,7 @@ place.
 | 1 | Sleep (suspend to RAM) | standby in days instead of about 20 hours | large: test kernels, then tests with the owner at the tablet | in 1.0.4; left: the power drawn asleep, the Wi-Fi's start after a power-off |
 | 2 | A modem that sleeps | about 150 mW less with the screen off and the modem on | small: calls and SMS with a SIM, then the release kernel | validated without a SIM |
 | 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | done in 64 bits, not released yet: the CM36652 IIO driver and the `t715-autobrightness` daemon; the quick-settings tile, tried on the tablet; left: the lux scale's calibration |
-| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | done in 64 bits, not released yet: jack detection, the two jack controls and the headset microphone's route in the UCM profile; left: a plug test with a headset |
+| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | done in 64 bits, not released yet: jack detection, the two jack controls and the headset microphone's route in the UCM profile; headphones tried on the tablet (detected, the sound follows the plug); left: a headset's microphone |
 | 5 | USB host (OTG) | USB keys, keyboards, hubs, Ethernet adapters | medium | in 64 bits since 2.3.0 (the fork's patches 0013-0015); not in the 32-bit kernel |
 | 6 | Bus and memory clocks | less power while awake | medium for the buses, large for the memory | a bus test kernel is built |
 | 7 | Deep CPU idle states | less power while awake | large: a new cpuidle driver | in 64 bits since 2.2.0 (the fork's patch 0011); not in the 32-bit kernel |
@@ -300,7 +300,9 @@ microphone's route (MICBIAS1 to IN2B); the image's UCM profile uses the two cont
 (`JackControl`), so PipeWire switches to the headphones and the headset microphone when they are
 plugged. On the tablet the card registers and both controls read "off" with nothing plugged.
 Headset buttons report BTN_0 to BTN_3, not media keys (mainline maps media keys only on SPI and
-ACPI boards). Not released yet; left: an actual plug, which needs the owner and a headset.
+ACPI boards). With the owner's headphones the jack turns on, PipeWire moves to them and the
+speaker goes off; unplugged, the sound is back on the speaker. Not released yet; left: a
+headset's microphone.
 
 ### 5. USB host (OTG)
 

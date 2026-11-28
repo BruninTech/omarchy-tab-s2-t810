@@ -96,8 +96,10 @@ built for the 64-bit image. None of it is in a release yet.
   "wm1814 Headset", and the headset microphone's route (MICBIAS1 to IN2B). The image's UCM
   profile uses the two controls (`JackControl`), so PipeWire switches to the headphones and the
   headset microphone when they are plugged. On the tablet the card registers and both controls
-  read "off" with nothing plugged. Not tried yet: an actual plug (it needs the owner and a
-  headset). Headset buttons report BTN_0 to BTN_3, not media keys: mainline only maps media keys
+  read "off" with nothing plugged. With the owner's headphones plugged, `HP Jack` turns on,
+  PipeWire moves to the headphones profile and the speaker goes off (both UCM verbs make the two
+  outputs exclusive); unplugged, the sound is back on the speaker. Not tried yet: a headset's
+  microphone. Headset buttons report BTN_0 to BTN_3, not media keys: mainline only maps media keys
   on SPI and ACPI boards.
 - **Cameras in 64 bits**: the kernel already had the camera driver; the image now builds and
   installs `t715-camera` (which makes the sensors' mode tables on the tablet, from its own ISP
@@ -130,11 +132,10 @@ built for the 64-bit image. None of it is in a release yet.
 | 3 | **Wall charging currents**; the cameras' user space is in the 64-bit image now (the Camera app itself is still to try with the owner) | system | daily use |
 | 4 | The **ARMv8.0 check** ran on the tablet on 2026-11-28: 5,764 AArch64 files, 5,508 OK, 256 with instructions of later extensions, and the 16 executables among them each ran once without SIGILL or SIGSEGV; left: each app the AI menu offers | system | an app that dies on the user's tablet |
 | 5 | **File capabilities**: the release kernel is built without `CONFIG_EXT4_FS_SECURITY` (as the 32-bit one), so ext4 keeps no file capability; `t715-golden-caps.service` gives newuidmap and newgidmap the setuid bit instead, and btop, gst-ptp-helper, gvfsd-nfs, rcp, rlogin, rsh go without. The option is on (`CONFIG_EXT4_FS_SECURITY=y`) in the 2026-11-28 test kernel, not released yet | kernel | `security.*` attributes on the root |
-| 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's fifteen patches give the daily kernel's tree) | both | a release anyone can rebuild |
+| 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's eighteen patches give the daily kernel's tree) | both | a release anyone can rebuild |
 
 ## Later
 
-The standby drain while asleep (not measured in 64 bits yet), the cameras' user space, the A57
-cores above 1.2 GHz, the modem with a SIM tested end to end (registration, data, SMS, calls),
-and an update path that keeps the user's files (the reinstall keeps the old system aside; it does not carry settings and files over). File capabilities
+The standby drain while asleep (not measured in 64 bits yet), the A57 cores above 1.2 GHz, and
+the modem with a SIM tested end to end (registration, data, SMS, calls). File capabilities
 (`EXT4_FS_SECURITY`) and the kernel Image's byte-for-byte rebuild stay on the list above.
