@@ -177,13 +177,13 @@ place.
 |---|---|---|---|---|
 | 1 | Sleep (suspend to RAM) | standby in days instead of about 20 hours | large: test kernels, then tests with the owner at the tablet | in 1.0.4; left: the power drawn asleep, the Wi-Fi's start after a power-off |
 | 2 | A modem that sleeps | about 150 mW less with the screen off and the modem on | small: calls and SMS with a SIM, then the release kernel | validated without a SIM |
-| 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | done in 64 bits, not released yet: the CM36652 IIO driver and the `t715-autobrightness` daemon; the quick-settings tile, tried on the tablet; left: the lux scale's calibration |
-| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | done in 64 bits, not released yet: jack detection, the two jack controls and the headset microphone's route in the UCM profile; headphones tried on the tablet (detected, the sound follows the plug); left: a headset's microphone |
+| 3 | Automatic brightness | the screen follows the room's light | medium: a new light sensor driver | in 64 bits since 2.4.0: the CM36652 IIO driver (the fork's patch 0017), the `t715-autobrightness` daemon and its quick-settings tile, tried on the tablet; left: the lux scale's calibration |
+| 4 | Headphones and headsets | plug detection, the headset's microphone, headsets in calls | small to medium | in 64 bits since 2.4.0: jack detection (the fork's patch 0018), the two jack controls and the headset microphone's route in the UCM profile; headphones tried on the tablet (detected, the sound follows the plug); left: a headset's microphone |
 | 5 | USB host (OTG) | USB keys, keyboards, hubs, Ethernet adapters | medium | in 64 bits since 2.3.0 (the fork's patches 0013-0015); not in the 32-bit kernel |
 | 6 | Bus and memory clocks | less power while awake | medium for the buses, large for the memory | a bus test kernel is built |
 | 7 | Deep CPU idle states | less power while awake | large: a new cpuidle driver | in 64 bits since 2.2.0 (the fork's patch 0011); not in the 32-bit kernel |
 | 8 | Telephony features | MMS, USSD, call hold, SIM PIN, network choice | small to large, item by item | not started |
-| 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | done in 64 bits, not released yet: `s5p-mfc` as a module, the firmware, mpv's `hwdec=v4l2m2m-copy`; left: nothing but GStreamer's `h264parse` (gst-plugins-bad, not installed) |
+| 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | in 64 bits since 2.4.0: `s5p-mfc` as a module (the fork's patch 0016), the firmware, mpv's `hwdec=v4l2m2m-copy`, GStreamer's `v4l2h264dec` and `h264parse` |
 | 10 | Grip sensors | the radios' transmit power back-off, as on Android | study first | not started |
 | 11 | MHL video out | a screen or a TV on the USB port | study first: is the chip there? | not started |
 | 12 | Fingerprint reader | unlocking with a finger | one test decides; then very large | studied |
@@ -285,7 +285,7 @@ integration time field is two bits, 40 to 320 ms, measured on the tablet. The im
 `t715-autobrightness`, a daemon that follows the light, installed disabled, and an "Auto
 brightness" quick-settings tile that turns it on and off. On the tablet, turned on from the
 tile by the owner, the screen followed the light: 202/255 at about 3,150 lux, 94/255 at 155 lux.
-Not released yet; left: the lux scale's calibration.
+In 2.4.0; left: the lux scale's calibration.
 
 ### 4. Headphones and headsets
 
@@ -301,7 +301,7 @@ microphone's route (MICBIAS1 to IN2B); the image's UCM profile uses the two cont
 plugged. On the tablet the card registers and both controls read "off" with nothing plugged.
 Headset buttons report BTN_0 to BTN_3, not media keys (mainline maps media keys only on SPI and
 ACPI boards). With the owner's headphones the jack turns on, PipeWire moves to them and the
-speaker goes off; unplugged, the sound is back on the speaker. Not released yet; left: a
+speaker goes off; unplugged, the sound is back on the speaker. In 2.4.0; left: a
 headset's microphone.
 
 ### 5. USB host (OTG)
@@ -350,11 +350,11 @@ kernel side is a node and the firmware.
 On 2026-11-28, in 64 bits: the kernel builds `s5p-mfc` as a module and the board feeds the MFC
 from ACLK_MFC_400 (`exynos5433-gts28ltexx-mfc.dtsi`); the image installs `s5p-mfc-v8.fw` pinned
 by sha256, an mpv settings file (`hwdec=v4l2m2m-copy`, H.264/VP8/MPEG), `gst-plugins-good`, and
-ships `t715-video-check` (`docs/image/VIDEO-DECODE.md`). On the tablet: the decoder is
-`/dev/video2`, the encoder `/dev/video3`; a 10-second 1080p30 H.264 clip decoded at 150 fps for
+ships `t715-video-check` (`docs/image/VIDEO-DECODE.md`). On the tablet: the decoder
+(`s5p-mfc-dec`) and the encoder (`s5p-mfc-enc`) register; a 10-second 1080p30 H.264 clip decoded at 150 fps for
 0.54 s of CPU with `h264_v4l2m2m`, against 135 fps for 8.00 s of CPU in software, about fifteen
-times less CPU. Not released yet; left: nothing but GStreamer's `h264parse`, in gst-plugins-bad,
-not installed.
+times less CPU. In 2.4.0, with GStreamer's `h264parse`, which the image already had
+(gst-plugins-bad-libs, a dependency of gtk4).
 
 ### 10. Grip sensors
 

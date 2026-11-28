@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.4.0, pre-release
+
+The cameras, hardware video decoding, automatic brightness and the headphones in 64 bits; a
+reinstall that keeps your files and settings; a USB link Windows can use; a guard against
+another chip's voltages; and a kernel anyone can rebuild byte for byte, its USB root shell gone.
+
+- **The cameras.** The image has the 32-bit release's three camera packages, built for aarch64:
+  t715-camera (the Photo and Selfie entries; the sensors' mode tables are made once, on the
+  tablet, from its own ISP firmware), libcamera 0.7.2 with the Tab S2's receiver, its two sensors
+  and their tuning, and the Camera app (omacam). The rear camera streams only while the screen is
+  on, as in 32 bits.
+- **Hardware H.264 decoding.** The kernel builds the MFC, fed from its own clock (the fork's
+  patch 0016), and the image installs its firmware (`s5p-mfc-v8.fw`, from Arch Linux ARM,
+  checksum-pinned). mpv decodes H.264, VP8, MPEG-2 and MPEG-4 on it (`/etc/mpv/t715-video.conf`);
+  GStreamer has `v4l2h264dec` and `h264parse`. `t715-video-check` shows the decoder and, with
+  `--bench FILE`, compares it with the CPU.
+- **Automatic brightness.** A new driver for the CM36652 light sensor (the fork's patch 0017) and
+  `t715-autobrightness`, a daemon that follows the light, installed off: the "Auto brightness"
+  tile of the quick settings turns it on and off (add it with "Add tiles"). It waits ten minutes
+  after you move the slider. The lux scale is an estimate, not a calibration.
+- **Headphones and headsets.** The audio codec now detects the jack (the fork's patch 0018), and
+  the sound moves to the headphones when they are plugged in and back to the speaker when they
+  are pulled out, in calls too. A headset's microphone has its route; it has not been tried.
+- **The reinstall keeps your files and settings** ([docs/INSTALL-ARM64.md](docs/INSTALL-ARM64.md),
+  section 8): your home folders, the Wi-Fi networks, the Bluetooth pairings, the SSH host keys and
+  root's keys, the host name, time zone and language, your PIN and root's password, and the
+  first-run setup's mark. The word `fresh` in `linux/reinstall` starts from scratch instead. The
+  system set aside stays as `omarchy-arm64.previous`.
+- **A USB link Windows can use.** The USB cable's network link has RNDIS for Windows next to
+  CDC-ECM for macOS and Linux, on one bridge that is `172.16.42.1` from boot; the guide says how to
+  make an SSH key on Windows. `ecm` or `rndis` in `/etc/usb-rndis/function` give the old
+  one-function link.
+- **The chip check.** The board's CPU and GPU voltages are those of one chip (ASV table version 8,
+  group 1). The kernel now reads the chip's fuses at boot (the fork's patch 0019); on any other
+  chip it removes the CPU and GPU frequency tables, so both clusters stay at the bootloader's
+  1.2 GHz on that chip's own voltages and the GPU at 160 MHz, slower but never under-volted.
+  `exynos5433_asv.safe=1` forces that mode. The health check says which mode the kernel is in.
+  The study it follows is the fork's `t715/docs/ASV-STUDY.md`.
+- **Smaller things.** Quickshell rebuilt against the image's Qt 6.12.1 (it warned at every start);
+  file capabilities on ext4 (`CONFIG_EXT4_FS_SECURITY`): btop, rcp and the others get theirs; the
+  AI menu's apps checked on the tablet's ARMv8.0 CPU, none fails
+  ([arm64/docs/ISA-AUDIT-AI-APPS.md](arm64/docs/ISA-AUDIT-AI-APPS.md)).
+- **Kernel and image.** Linux 6.12.114, release `6.12.114-00115-g4c339c7f28b8`: 2.3.0's kernel
+  plus the fork's patches 0016 to 0019. Configuration: the MFC and the light sensor as modules,
+  `CONFIG_EXT4_FS_SECURITY=y`. The built-in initramfs is omarchy-tab-s2's own, unchanged: the
+  kernels of 2.1.0 to 2.3.0 had a bring-up root shell over USB added to it (`t715.usbshell=1`,
+  off unless that argument is given), and 2.4.0's has none. A new root image and installer.
+- **A kernel anyone can rebuild.** The fork's `build-arm64.sh` gives a kernel built from the
+  published patches the release's string (`T715_KERNEL_RELEASE`), and its kernel README says how.
+  2.4.0's initramfs being this repository's own, no unpublished input is left: on 2026-11-29 a
+  rebuild from GitHub alone (fresh clones of this repository and the fork, Linux 6.12.114 from
+  kernel.org) gave this release's `Image`, both device trees and its 112 modules, byte for byte.
+- **Getting it.** A fresh install, or the reinstall of section 8 of the guide.
+
+Tested on the reference tablet, 2026-11-28 and 29:
+- the release put on the tablet by its reinstall, over 2.2.0's image with a test kernel: 8 min
+  38 s from the reboot to ssh; every item carried over (the SSH host keys, root's keys, both
+  password lines, the sudo rule, the Wi-Fi network, the host name, time zone and language, the
+  home folder's 9,540 files); no failed unit; the health check 23 PASS, 1 WARN (an old pstore
+  record), 0 FAIL, with the chip check in its reference mode;
+- on that system: the file capabilities set (btop, rcp, gst-ptp-helper, newuidmap), the USB link
+  on its bridge with both ports, the MFC's decoder and encoder with the pinned firmware, the
+  light sensor, the jack's two controls, the cameras' tables made, quickshell with no Qt warning;
+- with test kernels from the same patches: a 1080p H.264 clip at 150 fps for 0.54 s of CPU,
+  against 135 fps for 8.00 s in software; photos with both cameras (the owner); the screen
+  following the light, 202/255 at about 3,150 lux and 94/255 at 155 lux; headphones plugged and
+  pulled, the sound following; the chip check's safe mode, forced (no CPU or GPU frequency
+  scaling, 1.2 GHz at 1.0625 V and 1.1625 V, the GPU at 160 MHz); the USB link with a Mac, through
+  the switch, a second run and boots; the AI menu's apps, Amp and Perplexity on screen too, with
+  no SIGILL.
+
+The `boot.img` and `recovery.img` of this release are byte for byte the ones on that tablet.
+
+Not tried: the USB link from Windows; a headset's microphone; a fresh install of 2.4.0 (it went on
+the tablet by the reinstall); the chip check on a chip other than the reference one (only its
+safe mode, forced); the lux scale's calibration.
+
 ## 2.3.0, pre-release
 
 USB host: with a micro-USB OTG adapter, the tablet takes USB keys and disks, the charger giving

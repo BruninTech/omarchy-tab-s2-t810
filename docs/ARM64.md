@@ -94,7 +94,8 @@ battery, the modem's processor and the Wi-Fi/Bluetooth chip powered down around 
 on the Power and Home keys, the cover, a cable or the RTC alarm; **deeper CPU idle** (C2 per
 core), **energy-aware scheduling** and the A57 cores offline while the screen is dark (2.2.0:
 about 110 mW less); **USB host** through an OTG adapter (2.3.0: USB keys and disks, with the
-5 V from the charger); **Android apps** through Waydroid
+5 V from the charger); **the cameras, hardware H.264 decoding, automatic brightness and the
+headphone jack** (2.4.0); **Android apps** through Waydroid
 (LineageOS 20, 64-bit and 32-bit apps, an Android tile in quick settings). **AI**: dictation and
 Omarchy Mobile's voice bar, in the user's language (Voxtype rebuilt for the tablet's ARMv8.0
 CPU); a first-run onboarding that

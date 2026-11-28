@@ -7,7 +7,7 @@ of its Exynos 5433, on mainline Linux 6.12, with **AI built in**: Claude Code on
 in the search bar, Claude Desktop and ChatGPT Desktop, dictation in your own language that never
 leaves the tablet, and local models with Ollama.
 
-**2.3.0.** Download, flash once, and the tablet installs itself: [the guide](docs/INSTALL-ARM64.md).
+**2.4.0.** Download, flash once, and the tablet installs itself: [the guide](docs/INSTALL-ARM64.md).
 It is the daily system of the reference tablet, a Galaxy Tab S2 8.0 LTE (SM-T715), since
 2026-11-25.
 
@@ -43,6 +43,12 @@ An unofficial port: not affiliated with Omarchy, Omarchy Mobile or Samsung.
 - **A small computer through its USB port** (2.3.0): with a micro-USB OTG adapter the tablet
   becomes a USB host and powers the device. A USB key or disk mounts by itself; the drivers for
   keyboards, mice, Ethernet adapters, sound cards, serial adapters and webcams are in.
+- **Cameras, video, light and sound** (2.4.0): Photo, Selfie and the Camera app on both cameras;
+  H.264 decoded by the hardware; the screen following the room's light; the headphones taking
+  over from the speaker when they are plugged in.
+- **A reinstall that keeps your files and settings** (2.4.0), and a check of the chip's voltage
+  fuses: on a chip other than the reference tablet's, the CPUs stay at 1.2 GHz on that chip's own
+  voltages instead of running on another chip's.
 - **The tablet's own hardware**: the LTE modem, Wi-Fi, Bluetooth, sound, the motion sensors and
   rotation, the microSD card, the battery, the hardware and touch keys, the cover, the vibrator.
 
@@ -94,18 +100,16 @@ models are not covered.
 ## Roadmap, in short
 
 **Next, in 64 bits**
-- The cameras, the A57 cores above 1.2 GHz, and calls, SMS and mobile data with a SIM tested end
-  to end: the 32-bit release had them.
+- The A57 cores above 1.2 GHz, and calls, SMS and mobile data with a SIM tested end to end: the
+  32-bit release had them.
 - USB devices beyond keys and disks: keyboards, mice, hubs, Ethernet adapters, USB audio;
   charging while a device is plugged in; sleep with a device plugged in.
 - The power drawn asleep, measured in 64 bits; the wall charger's currents.
 - An install from a tablet still on Android, by someone other than the reference tablet's owner.
 
 **Later**
-- Automatic brightness, headphones and headsets, hardware video decoding (H.264).
 - Bus and memory clocks, for less power while awake.
 - Telephony features: MMS, USSD, call hold, SIM PIN, network choice.
-- An update that keeps your settings and files, and a kernel anyone can rebuild byte for byte.
 
 **Studies first:** the grip sensors, MHL video out, the fingerprint reader, calls without 2G and
 3G (VoLTE).
@@ -120,7 +124,7 @@ and [every function of the tablet](docs/ROADMAP.md).
 
 | Route | For | How |
 |---|---|---|
-| **Download, flash, it installs** | anyone with the tablet | **2.3.0**: copy `omarchy-arm64.img` to a microSD card, flash the installer once with Odin or Heimdall, and the tablet installs itself, then starts Omarchy's first-run setup. [The guide](docs/INSTALL-ARM64.md) |
+| **Download, flash, it installs** | anyone with the tablet | **2.4.0**: copy `omarchy-arm64.img` to a microSD card, flash the installer once with Odin or Heimdall, and the tablet installs itself, then starts Omarchy's first-run setup. [The guide](docs/INSTALL-ARM64.md) |
 | **The long route** | power users | every step by hand from a computer, each with its way back: [GO-ARM64.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/GO-ARM64.md) |
 
 Already on 2.0.0 or a later release? [Reinstall](docs/INSTALL-ARM64.md#8-from-200-the-reinstall):

@@ -67,18 +67,19 @@ page says what it holds and what is left, in order. The boot side has its own ro
   serial adapters and webcams. A USB flash disk was seen powered and mounted; the other kinds of
   device are not tried yet.
 
-## Done after 2.3.0, not released yet (2026-11-28)
+## Done in 2.4.0 (2026-11-29)
 
-All of it was seen on the reference tablet (SM-T715) on 2026-11-28, with a test kernel built from
-the 2.3.0 kernel plus the changes below (`6.12.114-00111-gf7ecf369ac08-dirty`) and with packages
-built for the 64-bit image. None of it is in a release yet.
+All of it was seen on the reference tablet (SM-T715) on 2026-11-28, with test kernels built from
+the 2.3.0 kernel plus the fork's patches 0016 to 0019 and with packages built for the 64-bit
+image, then on 2026-11-29 with the 2.4.0 release itself, put on the tablet by its reinstall.
 
 - **Hardware video decoding (the MFC)**: the kernel builds `s5p-mfc` as a module, and the board
   feeds the MFC from ACLK_MFC_400 (a new arm64-only `exynos5433-gts28ltexx-mfc.dtsi`, as on TM2).
   The image installs `s5p-mfc-v8.fw` from Arch Linux ARM's `linux-firmware-other`, pinned by
   sha256, an mpv settings file (`hwdec=v4l2m2m-copy`, H.264/VP8/MPEG), `gst-plugins-good`, and
   ships `t715-video-check` ([the study](../../docs/image/VIDEO-DECODE.md), "In the 64-bit
-  image"). On the tablet: the decoder is `/dev/video2`, the encoder `/dev/video3`; a 10-second
+  image"). GStreamer's `h264parse` was already in the image (gst-plugins-bad-libs, a dependency
+  of gtk4). On the tablet the decoder (`s5p-mfc-dec`) and the encoder (`s5p-mfc-enc`) register; a 10-second
   1080p30 H.264 clip decoded at 150 fps for 0.54 s of CPU with `h264_v4l2m2m`, against 135 fps
   for 8.00 s of CPU in software, about fifteen times less CPU.
 - **Automatic brightness**: a new mainline-style IIO driver for the Capella CM36652 (`cm36652`,
@@ -106,9 +107,11 @@ built for the 64-bit image. None of it is in a release yet.
   firmware), `libcamera` 0.7.2 with the 59 patches, and `omacam`. On the tablet libcamera lists
   both cameras and the front camera gives 30 frames a second through the software ISP. The rear
   camera streams only while the panel is lit, as on 32 bits
-  ([CAMERA.md](../../docs/hardware/CAMERA.md), section 11). The Camera app itself was not opened
-  yet (it needs the owner at the screen).
-- **File capabilities**: the test kernel has `CONFIG_EXT4_FS_SECURITY=y`.
+  ([CAMERA.md](../../docs/hardware/CAMERA.md), section 11). The owner took photos with both, from
+  Photo and Selfie.
+- **File capabilities**: the kernel has `CONFIG_EXT4_FS_SECURITY=y`, so ext4 keeps them, and
+  `t715-golden-caps.service` sets them at the first boot: after the 2.4.0 reinstall, btop, rcp,
+  gst-ptp-helper and newuidmap have theirs, and newuidmap is no longer setuid.
 - **The ARMv8.0 check, run on the tablet**: `arm64/tools/t715-isa-audit` over `/usr/bin`,
   `/usr/lib`, `/usr/local/bin` and the user's `~/.local`: 5,764 AArch64 files, 5,508 OK, 256 with
   instructions of later extensions in their code (libraries that choose their code by the CPU at
@@ -122,18 +125,39 @@ built for the 64-bit image. None of it is in a release yet.
   and root's passwords and the first-run setup's mark from the system it sets aside into the new
   one, unless `linux/reinstall` contains the word `fresh`
   ([the guide](../../docs/INSTALL-ARM64.md), section 8). The installer's test suite passes (549
-  checks in its container). Not run on a tablet yet.
+  checks in its container). On the tablet, the 2.4.0 reinstall (8 min 38 s from the reboot to
+  ssh) carried every item: the SSH host keys, root's keys, both password lines, the sudo rule,
+  the Wi-Fi network, the host name, time zone and language, and the home folder's 9,540 files.
+- **A USB link Windows can use**: the gadget is one configuration with RNDIS (Windows, with
+  Microsoft's OS descriptors) and CDC-ECM (macOS, Linux), whose interfaces `rndis0` and `ecm0` are
+  the ports of a bridge named `usb0` that carries `172.16.42.1` from boot; dnsmasq and ufw keep
+  their rules on `usb0`. Tried with a Mac: the switch, a second run, boots, the 2.4.0 reinstall.
+  Not tried on Windows yet.
+- **The chip check**: the fork's patch 0019 reads the chip's five ASV fuse words at boot. On the
+  reference values nothing changes; on any other chip, or with `exynos5433_asv.safe=1`, the CPU and
+  GPU frequency tables are removed and no body bias or EMA is written, so both clusters stay at the
+  bootloader's 1.2 GHz on that chip's own voltages and the GPU at 160 MHz. BUCK2 and BUCK3 take
+  ranges that leave every chip's boot voltage alone. Tried on the tablet in both modes; the health
+  check has an `asv` check. The study: the fork's `t715/docs/ASV-STUDY.md`.
+- **Quickshell rebuilt against Qt 6.12.1** (`pkg/quickshell`): ALARM's was built against 6.12.0
+  and warned at every start.
+- **A kernel anyone can rebuild**: the fork's `build-arm64.sh` gives a kernel built from the
+  published patches the release's string (`T715_KERNEL_RELEASE`), and no unpublished input is
+  left. On 2026-11-29 a rebuild from fresh clones of this repository and the fork on GitHub and
+  Linux 6.12.114 from kernel.org gave 2.4.0's `Image`, both device trees and its 112 modules,
+  byte for byte.
+- **No USB root shell in the kernel**: the built-in initramfs is omarchy-tab-s2's own,
+  unchanged. The kernels of 2.1.0 to 2.3.0 had a bring-up shell added to it (`t715.usbshell=1`,
+  telnet as root with no password, off without that argument); the fork's tool that added it is
+  gone.
 
 ## Left after 2.0.0
 
 | # | Work | Side | Why |
 |---|---|---|---|
-| 1 | **The chip check** before the CPU frequency tables (ASV group): the installer reads and logs the fuse word and says when it is not the reference chip's; the tables do not follow it yet | kernel, installer | another chip's voltages could differ (the 32-bit releases since 1.0.1 used the same tables) |
-| 2 | **An install from a tablet still on Android**, by someone other than the reference tablet's owner | both | the reference tablet was put back in a stock state for the test, but it had no Android left |
-| 3 | **Wall charging currents**; the cameras' user space is in the 64-bit image now (the Camera app itself is still to try with the owner) | system | daily use |
-| 4 | The **ARMv8.0 check** ran on the tablet on 2026-11-28: 5,764 AArch64 files, 5,508 OK, 256 with instructions of later extensions, and the 16 executables among them each ran once without SIGILL or SIGSEGV; the AI menu's apps and the runtimes their installers fetch ran on the tablet without SIGILL (2026-11-29). Left: run it again when a menu app changes version | system | an app that dies on the user's tablet |
-| 5 | **File capabilities**: the release kernel is built without `CONFIG_EXT4_FS_SECURITY` (as the 32-bit one), so ext4 keeps no file capability; `t715-golden-caps.service` gives newuidmap and newgidmap the setuid bit instead, and btop, gst-ptp-helper, gvfsd-nfs, rcp, rlogin, rsh go without. The option is on (`CONFIG_EXT4_FS_SECURITY=y`) in the 2026-11-28 test kernel, not released yet | kernel | `security.*` attributes on the root |
-| 6 | The kernel's Image rebuilt byte for byte from the public sources (the source tree is: omarchy-tab-s2 1.0.5's series plus the fork's eighteen patches give the daily kernel's tree) | both | a release anyone can rebuild |
+| 1 | **An install from a tablet still on Android**, by someone other than the reference tablet's owner | both | the reference tablet was put back in a stock state for the test, but it had no Android left |
+| 2 | **Wall charging currents** | system | daily use |
+| 3 | **Other chips' own voltages**: since 2.4.0 a chip other than the reference one runs at 1.2 GHz with no frequency scaling (the guard's safe mode); its own tables (Samsung's v0 to v3, in the fork's `t715/docs/ASV-STUDY.md`) are not in the kernel | kernel | speed and battery on other tablets |
 
 ## Later
 
