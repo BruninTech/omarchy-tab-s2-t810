@@ -898,12 +898,13 @@ um="$R/etc/NetworkManager/conf.d/10-usb-rndis-unmanaged.conf"
 echo "ok - no udev rule on a carrier change; NetworkManager leaves usb0, rndis0 and ecm0 alone"
 
 # --- (g) ecm and rndis: the gadget as before -----------------------------------------
-# The same function value through the script as it was before "auto" (the
-# tree's HEAD) and through this one: the gadget must be the same, file for
-# file and link for link, and the address on the same interface.
+# The same function value through the script as it was before "auto" (release
+# 2.3.0's, tag v2.3.0: the last release before it; HEAD has "auto" since it was
+# committed) and through this one: the gadget must be the same, file for file
+# and link for link, and the address on the same interface.
 ORIG="$t/setup.orig"
 top=$(cd -- "$here/.." && pwd)          # the repository
-if git -C "$top" show "HEAD:${SRC#"$top"/}" > "$ORIG" 2>/dev/null; then
+if git -C "$top" show "v2.3.0:${SRC#"$top"/}" > "$ORIG" 2>/dev/null; then
     command sed -i.bak -e "s|/sys/kernel/config|$root/sys/kernel/config|g" \
         -e "s|/sys/class|$root/sys/class|g" \
         -e "s|/etc/usb-rndis|$root/etc/usb-rndis|g" "$ORIG"
@@ -954,7 +955,7 @@ $trace_orig"
     done
     echo "ok - ecm and rndis: the gadget, the bind and the address are the original script's, file for file"
 else
-    fail "(g) the original script could not be read from git (HEAD)"
+    fail "(g) the original script could not be read from git (tag v2.3.0: a clone without tags?)"
 fi
 
 # --- (h) a re-run of and rndis no longer unbinds the gadget ----------------------

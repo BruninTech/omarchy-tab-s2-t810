@@ -166,6 +166,12 @@ rm -rf "$CTX"
 mkdir -p "$CTX/firmware" "$CTX/ssh" "$CTX/repo-manifests" "$CTX/watchdog" "$CTX/shim"
 cp -f "$ROOTFS_DIR/Dockerfile" "$ROOTFS_DIR"/*.sh "$ROOTFS_DIR"/packages.* "$ROOTFS_DIR"/t715-*.lua \
       "$ROOTFS_DIR/omarchy-trusted.fpr" "$ROOTFS_DIR/omarchy-migrations.hold" "$CTX/"
+# The overlays go in with their modes on this disk, and git keeps only 644 and 755: a file a
+# local tool left at 0600 would be unreadable in the image (systemd cannot read a unit so) and
+# differ from a fresh clone. Modes other than 644 and 755 belong in the configure scripts.
+unreadable="$(find "$ROOTFS_DIR/overlay" "$ROOTFS_DIR/overlay-omarchy" "$ROOTFS_DIR/patches-omarchy-settings" \
+    \( -type f ! -perm -o=r \) -o \( -type d ! -perm -o=rx \) 2>/dev/null | sed "s#^$ROOTFS_DIR/##")"
+[ -z "$unreadable" ] || die "files or folders others cannot read in the overlays (git would give them 644 or 755; chmod them): $(printf '%s ' $unreadable)"
 cp -R "$ROOTFS_DIR/overlay" "$ROOTFS_DIR/overlay-omarchy" "$ROOTFS_DIR/patches-omarchy-settings" "$CTX/"
 cp -f "$ROOTFS_DIR/watchdog/t715-watchdog-keeper.c" "$CTX/watchdog/"
 cp -f "$ROOTFS_DIR/shim/t715-dmabuf-check-shim.c" "$CTX/shim/"
