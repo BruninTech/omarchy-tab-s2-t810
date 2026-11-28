@@ -1,0 +1,442 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: MIT
+# t715-autobrightness — set the panel's backlight from the ambient light
+# sensor (SM-T715; arm64/rootfs/overlay/usr/local/bin/t715-autobrightness,
+# arm64/docs/AUTOBRIGHTNESS.md).  Run by t715-autobrightness.service.
+#
+# The Galaxy Tab S2's light sensor (a Capella CM36652) appears through the
+# kernel's IIO interface as a device whose name is "cm36652", under
+# /sys/bus/iio/devices/iio:deviceN/, with in_illuminance_raw and
+# in_illuminance_scale (lux = raw * scale).  This daemon reads the lux about
+# once a second, smooths it with an exponential average that rises faster
+# than it falls, maps it to a backlight level through a curve on log10(lux)
+# clamped between a minimum and a maximum percentage of the panel's
+# max_brightness, and writes /sys/class/backlight/<device>/brightness only
+# when the change is above a threshold, in a few small steps so the change
+# is not abrupt.
+#
+# The backlight device is the one the image's other tools pick:
+# omarchy-hw-display's answer under /sys/class/backlight/ (as t715-keys and
+# the omarchy-brightness-display patch do), or the only entry there when
+# that command is not around.
+#
+# While the screen is off — brightness 0, or bl_power non-zero when the
+# driver has the file (4 is off, 0 is on, as the omarchy-brightness-display
+# patch writes it) — nothing is written.  When the brightness is changed
+# by something else (the user's slider), the daemon keeps the user's value
+# for backoff_minutes and then resumes controlling from it.
+#
+# Settings are in /etc/t715/autobrightness.conf (key=value, # comments);
+# every key there is documented.  A value that does not parse falls back to
+# the default with one log line.  On a kernel without the CM36652 driver
+# there is no sensor: the daemon logs one line and exits 0, so the service
+# does not fail there.
+#
+# Environment (for the tests):
+#   T715_AB_SYS         sysfs root (default /sys)
+#   T715_AB_CONFIG      config file (default /etc/t715/autobrightness.conf)
+#   T715_AB_BACKLIGHT   backlight device directory (default: found as above)
+#   T715_AB_SYSTEMCTL   the systemctl on/off calls (default systemctl)
+#
+# Usage: t715-autobrightness run       what the unit runs: the daemon
+#        t715-autobrightness status    the sensor, the lux, the target, the backlight
+#        t715-autobrightness on        enable --now the service (root, or the
+#                                      active local user through polkit)
+#        t715-autobrightness off       disable --now the service (ditto)
+
+import glob
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+SENSOR_NAME = "cm36652"
+UNIT_NAME = "t715-autobrightness.service"
+
+DEFAULT_CURVE = "1:0,10:10,50:22,200:40,1000:65,5000:85,20000:100"
+
+DEFAULTS = {
+    "min_percent": 10.0,        # darkest the panel goes, % of max_brightness
+    "max_percent": 100.0,       # brightest the panel goes, % of max_brightness
+    "curve": DEFAULT_CURVE,     # lux:percent points, log10(lux) interpolation
+    "interval": 1.0,            # seconds between two reads of the sensor
+    "smooth_up": 0.6,           # exponential-average weight when the lux rises
+    "smooth_down": 0.2,         # ... when it falls (dimmer is followed slower)
+    "threshold_percent": 2.0,   # write only above this change, % of max
+    "steps": 4,                 # a change is written in this many steps
+    "step_delay": 0.15,         # seconds between two steps of a change
+    "backoff_minutes": 10.0,    # keep the user's value this long after a change
+}
+
+
+def log(msg):
+    print("t715-autobrightness: %s" % msg, flush=True)
+
+
+def read_file(path):
+    with open(path) as f:
+        return f.read().strip()
+
+
+# --- config -------------------------------------------------------------------
+
+def _bad(path, key, value, default, logf):
+    logf("config %s: %s=%r is not valid, using the default %r"
+         % (path, key, value, default))
+    return default
+
+
+def parse_curve(value, logf, path):
+    points = []
+    for part in value.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        bits = part.split(":")
+        if len(bits) != 2:
+            return _bad(path, "curve", value, parse_curve(DEFAULT_CURVE, lambda m: None, path), logf)
+        try:
+            lux = float(bits[0])
+            pct = float(bits[1])
+        except ValueError:
+            return _bad(path, "curve", value, parse_curve(DEFAULT_CURVE, lambda m: None, path), logf)
+        if lux <= 0 or not 0.0 <= pct <= 100.0:
+            return _bad(path, "curve", value, parse_curve(DEFAULT_CURVE, lambda m: None, path), logf)
+        points.append((math.log10(lux), pct))
+    if len(points) < 2:
+        return _bad(path, "curve", value, parse_curve(DEFAULT_CURVE, lambda m: None, path), logf)
+    points.sort()
+    return points
+
+
+def load_config(path, logf=log):
+    cfg = dict(DEFAULTS)
+    cfg["curve"] = parse_curve(DEFAULT_CURVE, lambda m: None, path)
+    if not path or not os.path.isfile(path):
+        if path:
+            logf("config %s not there, using the defaults" % path)
+        return cfg
+    with open(path) as f:
+        for lineno, line in enumerate(f, 1):
+            line = line.split("#", 1)[0].strip()
+            if not line or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip().lower()
+            value = value.strip()
+            if key not in DEFAULTS:
+                logf("config %s:%d: unknown key %r ignored" % (path, lineno, key))
+                continue
+            default = DEFAULTS[key]
+            if key == "curve":
+                cfg[key] = parse_curve(value, logf, path)
+            elif key == "steps":
+                try:
+                    v = int(value)
+                    if v < 1:
+                        raise ValueError
+                except ValueError:
+                    cfg[key] = _bad(path, key, value, default, logf)
+                else:
+                    cfg[key] = v
+            else:
+                try:
+                    v = float(value)
+                except ValueError:
+                    cfg[key] = _bad(path, key, value, default, logf)
+                    continue
+                if key in ("min_percent", "max_percent", "threshold_percent"):
+                    if not 0.0 <= v <= 100.0:
+                        cfg[key] = _bad(path, key, value, default, logf)
+                        continue
+                if key in ("interval", "step_delay", "backoff_minutes") and v < 0.0:
+                    cfg[key] = _bad(path, key, value, default, logf)
+                    continue
+                if key in ("smooth_up", "smooth_down") and not 0.0 < v <= 1.0:
+                    cfg[key] = _bad(path, key, value, default, logf)
+                    continue
+                cfg[key] = v
+    if cfg["max_percent"] < cfg["min_percent"]:
+        logf("config %s: max_percent < min_percent, using the defaults %r/%r"
+             % (path, DEFAULTS["min_percent"], DEFAULTS["max_percent"]))
+        cfg["min_percent"] = DEFAULTS["min_percent"]
+        cfg["max_percent"] = DEFAULTS["max_percent"]
+    return cfg
+
+
+# --- the curve ------------------------------------------------------------------
+
+def curve_percent(curve, lux):
+    """The curve's percent at a lux, interpolated on log10(lux)."""
+    x = math.log10(lux) if lux > 0 else curve[0][0]
+    if x <= curve[0][0]:
+        return curve[0][1]
+    if x >= curve[-1][0]:
+        return curve[-1][1]
+    for (x0, p0), (x1, p1) in zip(curve, curve[1:]):
+        if x <= x1:
+            return p0 + (p1 - p0) * (x - x0) / (x1 - x0)
+    return curve[-1][1]
+
+
+def target_units(cfg, lux, max_brightness):
+    pct = curve_percent(cfg["curve"], lux)
+    pct = min(max(pct, cfg["min_percent"]), cfg["max_percent"])
+    units = int(round(pct / 100.0 * max_brightness))
+    return max(1, min(max_brightness, units))
+
+
+# --- discovery ------------------------------------------------------------------
+
+def find_sensor(sys_root):
+    """The iio:deviceN whose name is cm36652, or None."""
+    for dev in sorted(glob.glob(os.path.join(sys_root, "bus/iio/devices/iio:device*"))):
+        try:
+            if read_file(os.path.join(dev, "name")) == SENSOR_NAME:
+                return dev
+        except OSError:
+            continue
+    return None
+
+
+def read_lux(sensor_dir):
+    raw = float(read_file(os.path.join(sensor_dir, "in_illuminance_raw")))
+    scale = float(read_file(os.path.join(sensor_dir, "in_illuminance_scale")))
+    return raw * scale
+
+
+def find_backlight(sys_root, logf=log):
+    """The panel's backlight device directory, or None.
+
+    T715_AB_BACKLIGHT wins; else omarchy-hw-display's first line (what
+    t715-keys and the omarchy-brightness-display patch use); else the only
+    /sys/class/backlight entry with a brightness file.
+    """
+    env = os.environ.get("T715_AB_BACKLIGHT")
+    if env:
+        return env if os.path.isdir(env) else None
+    name = None
+    exe = shutil.which("omarchy-hw-display")
+    if exe:
+        try:
+            out = subprocess.run([exe], capture_output=True, text=True, timeout=5)
+            if out.returncode == 0 and out.stdout.strip():
+                name = out.stdout.strip().splitlines()[0].strip()
+        except (OSError, subprocess.SubprocessError):
+            name = None
+    base = os.path.join(sys_root, "class/backlight")
+    if name:
+        cand = os.path.join(base, name)
+        if os.path.isdir(cand):
+            return cand
+    cands = [d for d in sorted(glob.glob(os.path.join(base, "*")))
+             if os.path.isfile(os.path.join(d, "brightness"))]
+    if not cands:
+        return None
+    if len(cands) > 1:
+        logf("backlights %s; using %s" % (", ".join(os.path.basename(c) for c in cands),
+                                          os.path.basename(cands[0])))
+    return cands[0]
+
+
+# --- the daemon -----------------------------------------------------------------
+
+class Controller:
+    """One daemon's state: the smoothed lux, the last value it wrote, the
+    back-off.  poll(now) is one iteration; now is a monotonic clock in
+    seconds (time.monotonic() in the daemon, a fake one in the tests)."""
+
+    def __init__(self, cfg, sensor_dir, bl_dir, logf=log, sleep=time.sleep):
+        self.cfg = cfg
+        self.sensor = sensor_dir
+        self.bl = bl_dir
+        self.brightness_file = os.path.join(bl_dir, "brightness")
+        self.log = logf
+        self.sleep = sleep
+        self.avg = None          # smoothed lux
+        self.last_written = None  # the brightness as this daemon left it
+        self.was_off = False
+        self.backoff_until = None
+
+    def write_brightness(self, value):
+        with open(self.brightness_file, "w") as f:
+            f.write("%d\n" % value)
+
+    def read_brightness(self):
+        return int(read_file(self.brightness_file))
+
+    def read_max(self):
+        return int(read_file(os.path.join(self.bl, "max_brightness")))
+
+    def read_bl_power(self):
+        path = os.path.join(self.bl, "bl_power")
+        if not os.path.isfile(path):
+            return None
+        try:
+            return int(read_file(path))
+        except ValueError:
+            return None
+
+    def screen_off(self, cur, bl_power):
+        # brightness 0 is off; so is a non-zero bl_power (4 is the panel's
+        # powerdown) when the driver has the file.
+        return cur == 0 or (bl_power is not None and bl_power != 0)
+
+    def poll(self, now):
+        try:
+            cur = self.read_brightness()
+            maxb = self.read_max()
+            bl_power = self.read_bl_power()
+            lux = read_lux(self.sensor)
+        except (OSError, ValueError):
+            return  # sysfs gone (suspend, driver gone): skip this poll
+
+        if self.screen_off(cur, bl_power):
+            self.was_off = True
+            self.avg = None
+            self.last_written = cur
+            return
+
+        if self.was_off:
+            # The screen came back lit at cur: that is the wake, not a user
+            # change; take over from cur.
+            self.was_off = False
+            self.avg = None
+            self.last_written = cur
+            self.log("screen on at %d/%d, taking over from there" % (cur, maxb))
+
+        if self.last_written is not None and cur != self.last_written:
+            # Something else (the user's slider) set the brightness: keep
+            # its value for backoff_minutes, then resume from it.
+            self.backoff_until = now + self.cfg["backoff_minutes"] * 60.0
+            self.last_written = cur
+            self.log("brightness changed to %d outside this daemon, "
+                     "backing off %.0f min" % (cur, self.cfg["backoff_minutes"]))
+            return
+        if self.backoff_until is not None:
+            if now < self.backoff_until:
+                return
+            self.log("back-off over, resuming from %d" % cur)
+            self.backoff_until = None
+            self.last_written = cur
+
+        if self.avg is None:
+            self.avg = lux
+        else:
+            alpha = self.cfg["smooth_up"] if lux >= self.avg else self.cfg["smooth_down"]
+            self.avg = alpha * lux + (1.0 - alpha) * self.avg
+
+        target = target_units(self.cfg, self.avg, maxb)
+        threshold = max(1, int(round(self.cfg["threshold_percent"] / 100.0 * maxb)))
+        if abs(target - cur) < threshold:
+            self.last_written = cur
+            return
+
+        steps = self.cfg["steps"]
+        delta = target - cur
+        written = 0
+        prev = cur
+        for i in range(1, steps + 1):
+            value = cur + (delta * i) // steps
+            if value == prev:
+                continue
+            self.write_brightness(value)
+            prev = value
+            written += 1
+            if i < steps:
+                self.sleep(self.cfg["step_delay"])
+        self.last_written = prev
+        self.log("lux %.1f, target %d/%d: brightness %d -> %d in %d step(s)"
+                 % (self.avg, target, maxb, cur, prev, written))
+
+
+def cmd_run(cfg, sys_root):
+    sensor = find_sensor(sys_root)
+    if sensor is None:
+        log("no IIO device named %s under %s/bus/iio/devices; nothing to do"
+            % (SENSOR_NAME, sys_root))
+        return 0
+    for f in ("in_illuminance_raw", "in_illuminance_scale"):
+        if not os.path.isfile(os.path.join(sensor, f)):
+            log("sensor %s has no %s; nothing to do" % (sensor, f))
+            return 0
+    bl = find_backlight(sys_root)
+    if bl is None:
+        log("no backlight under %s/class/backlight; nothing to do" % sys_root)
+        return 0
+    log("sensor %s, backlight %s" % (sensor, bl))
+    ctl = Controller(cfg, sensor, bl)
+    while True:
+        ctl.poll(time.monotonic())
+        time.sleep(cfg["interval"])
+
+
+# --- status, on, off --------------------------------------------------------------
+
+def cmd_status(cfg, sys_root):
+    sensor = find_sensor(sys_root)
+    lux = None
+    if sensor is None:
+        print("sensor: none (no IIO device named %s under %s/bus/iio/devices)"
+              % (SENSOR_NAME, sys_root))
+    else:
+        print("sensor: %s (%s)" % (sensor, SENSOR_NAME))
+        try:
+            lux = read_lux(sensor)
+            print("lux: %.1f" % lux)
+        except (OSError, ValueError):
+            print("lux: unreadable")
+    bl = find_backlight(sys_root)
+    if bl is None:
+        print("backlight: none under %s/class/backlight" % sys_root)
+        return 0
+    try:
+        cur = int(read_file(os.path.join(bl, "brightness")))
+        maxb = int(read_file(os.path.join(bl, "max_brightness")))
+    except (OSError, ValueError):
+        print("backlight: %s (unreadable)" % bl)
+        return 0
+    if sensor is not None and lux is not None:
+        t = target_units(cfg, lux, maxb)
+        print("target: %d/%d (%.0f%%)" % (t, maxb, t * 100.0 / maxb))
+    else:
+        print("target: none (no sensor)")
+    print("backlight: %s brightness %d/%d" % (bl, cur, maxb))
+    return 0
+
+
+def cmd_switch(enable):
+    verb = "on" if enable else "off"
+    systemctl = os.environ.get("T715_AB_SYSTEMCTL", "systemctl")
+    if os.geteuid() != 0:
+        # As the session user (the quick-settings tile): through polkit, start
+        # the one-shot system unit that runs this verb as root. Only
+        # t715-autobrightness@(on|off).service is allowed
+        # (etc/polkit-1/rules.d/51-t715-autobrightness.rules).
+        return subprocess.call([systemctl, "start",
+                                "t715-autobrightness@%s.service" % verb])
+    return subprocess.call([systemctl, "enable" if enable else "disable",
+                            "--now", UNIT_NAME])
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "run"
+    if cmd in ("run", "status"):
+        sys_root = os.environ.get("T715_AB_SYS", "/sys")
+        cfg = load_config(os.environ.get("T715_AB_CONFIG",
+                                         "/etc/t715/autobrightness.conf"))
+        if cmd == "run":
+            return cmd_run(cfg, sys_root)
+        return cmd_status(cfg, sys_root)
+    if cmd == "on":
+        return cmd_switch(True)
+    if cmd == "off":
+        return cmd_switch(False)
+    print("usage: t715-autobrightness [run|status|on|off]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

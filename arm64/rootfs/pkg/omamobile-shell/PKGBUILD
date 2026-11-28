@@ -76,6 +76,11 @@
 #        "Asleep" while the container is frozen; a tap starts or stops the
 #        session, a long press opens Android Settings; dimmed when Waydroid
 #        is not installed
+#   0017 tablet-autobrightness-tile  the Auto brightness tile over
+#        t715-autobrightness.service: on while the unit is active; a tap
+#        enables+starts or stops+disables it through polkit
+#        (t715-autobrightness@on|off.service); shown only with the CM36652
+#        light sensor, so a kernel without the driver has no tile
 # Not carried forward from the SM-T715's 0.2.94 series, for the arm64 image
 # (the commands they drive are not in it): 0010 tablet-location-tile (no
 # t715-gps). Upstream did what the 0.2.94 series' 0009 worked around (Escape
@@ -129,7 +134,7 @@
 
 pkgname=omamobile-shell
 pkgver=0.2.147
-pkgrel=3.2
+pkgrel=3.3
 pkgdesc="Omamobile's touch shell for Omarchy: status bar, quick settings, launcher, recents, home, back swipe, voice bar (SM-T715 tablet build)"
 arch=(any)
 url="https://github.com/derekross/omamobile"
@@ -186,6 +191,7 @@ _patches=(
   0014-tablet-voice-language.patch
   0015-tablet-onboarding.patch
   0016-tablet-android-tile.patch
+  0017-tablet-autobrightness-tile.patch
 )
 source=(
   "${_tarball}::${url}/archive/${_commit}.tar.gz"
@@ -216,6 +222,7 @@ sha256sums=(
   'SKIP'
   'SKIP'
   'd9391624a524e1af2b57ac3306954ce6e8e57563fa156d5a80b3d364fc5fce3e'
+  'e79c3f94f13319ea91a74692df105c9a42d62c9c29adf3b7ab8598579240c629'
 )
 
 # What this build keeps of upstream's install script's output.
@@ -326,6 +333,15 @@ JS
   grep -q 'id: modem' plugins/omamobile.quicksettings/QuickSettings.qml
   grep -q 'Modem off' plugins/omamobile.quicksettings/QuickSettings.qml
   grep -q 'Quickshell.execDetached(\["t715-mobile-settings"\])' plugins/omamobile.quicksettings/QuickSettings.qml
+  # The Auto brightness tile over t715-autobrightness.service (0017): shown
+  # only with the cm36652 light sensor (shownLayout), on/off from the unit's
+  # state, toggled through t715-autobrightness on|off.
+  grep -q '{ id: "autobrightness", label: "Auto brightness" }' plugins/omamobile.quicksettings/TilesModel.js
+  grep -q '"autobrightness": autobrightness' plugins/omamobile.quicksettings/QuickSettings.qml
+  grep -q 'TilesModel.remove(layout, "autobrightness")' plugins/omamobile.quicksettings/QuickSettings.qml
+  grep -q 'exec t715-autobrightness "$want"' plugins/omamobile.quicksettings/tile-action.sh
+  grep -q 'cm36652' plugins/omamobile.quicksettings/tile-state.sh
+  grep -q 'is-active t715-autobrightness.service' plugins/omamobile.quicksettings/tile-state.sh
   # The bar's rebased watcher gates (0003) and 0.2.147's BatteryIndicator.
   grep -q 'readonly property bool cellWatchEnabled: setting("cellWatch", false) === true' plugins/omamobile.bar/Bar.qml
   grep -q 'readonly property bool callWatchEnabled: setting("callWatch", false) === true' plugins/omamobile.bar/Bar.qml
