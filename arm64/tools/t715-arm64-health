@@ -33,10 +33,14 @@ CMD_FINDMNT="${T715_CMD_FINDMNT:-findmnt}"
 CMD_DF="${T715_CMD_DF:-df}"
 CMD_PGREP="${T715_CMD_PGREP:-pgrep}"
 
+# asv_decide memoizes in these; never take them from the environment.
+unset ASV_STATE ASV_REASON ASV_LINE
+
 ALL_CHECKS=(
     kernel
     cpus
     cpufreq
+    asv
     thermal
     rails
     display
@@ -213,10 +217,104 @@ check_cpus() {
     fi
 }
 
+# =========================================================================
+# ASV guard state (shared by the asv, cpufreq and thermal checks)
+# =========================================================================
+
+# The next kernel has an ASV guard: at boot it reads the chip's fuses and, on a chip other than
+# the board's reference chip (or with exynos5433_asv.safe=1), enters safe mode: the CPU and GPU
+# nodes lose their OPP tables, so there is no cpufreq policy at all, no GPU devfreq, no cooling
+# device bound to the thermal zones (the critical trips stay), and the clusters stay at the
+# bootloader's 1.2 GHz. This is on purpose.
+#
+# Decides once, from the kernel log, whether the guard is in safe mode, and why. Sets:
+#   ASV_STATE    "reference" | "safe" | "incomplete" | "" (no guard line found)
+#   ASV_REASON   "" | the text in the parentheses of the safe mode line
+#   ASV_LINE     the decoded guard line, for the reference PASS detail
+asv_decide() {
+    local raw line reason
+
+    if [ -n "${ASV_STATE+x}" ]; then
+        return 0
+    fi
+    ASV_STATE=""
+    ASV_REASON=""
+    ASV_LINE=""
+
+    # The guard prints at 0.07 s: after an hour or two the kernel ring buffer has dropped it
+    # (seen on the tablet), so read this boot's kernel journal first and dmesg as a fallback.
+    raw=""
+    if has_cmd "$CMD_JOURNALCTL"; then
+        raw="$("$CMD_JOURNALCTL" -k -b --no-pager 2>/dev/null | grep -F 'exynos5433-asv:' || true)"
+    fi
+    if [ -z "$raw" ] && has_cmd "$CMD_DMESG"; then
+        raw="$("$CMD_DMESG" 2>/dev/null | grep -F 'exynos5433-asv:' || true)"
+    fi
+    if [ -z "$raw" ]; then
+        return 0
+    fi
+
+    # Never inspect or print "Kernel command line" (holds device serial number). The guard
+    # prints a decoded line (table version, fused groups) then "reference values"; a safe
+    # mode boot prints its reason line instead. Any safe mode line wins over a reference one.
+    line="$(printf '%s\n' "$raw" | awk '
+        /exynos5433-asv:/ && !/Kernel command line/ {
+            if ($0 ~ /SAFE MODE INCOMPLETE/) { incomplete = $0; exit 0 }
+            if ($0 ~ /safe mode \(/) safe = $0
+            if ($0 ~ /table version/) ref = $0
+        }
+        END {
+            if (incomplete != "") print incomplete
+            else if (safe != "") print safe
+            else if (ref != "") print ref
+        }
+    ')"
+    case "$line" in
+        *"SAFE MODE INCOMPLETE"*)
+            ASV_STATE="incomplete"
+            return 0
+            ;;
+        *"safe mode"*)
+            ASV_STATE="safe"
+            reason="${line#*safe mode (}"
+            ASV_REASON="${reason%%)*}"
+            return 0
+            ;;
+        *table\ version*)
+            ASV_STATE="reference"
+            ASV_LINE="${line#*exynos5433-asv: }"
+            return 0
+            ;;
+    esac
+}
+
+check_asv() {
+    local short
+
+    asv_decide
+
+    case "$ASV_STATE" in
+        reference)
+            short="$(norm_ws "${ASV_LINE:-}")"
+            record_result "asv" "PASS" "reference values (${short})"
+            ;;
+        safe)
+            record_result "asv" "WARN" "safe mode (${ASV_REASON}): no CPU or GPU frequency scaling on purpose; this chip is not the board's reference chip, or exynos5433_asv.safe=1"
+            ;;
+        incomplete)
+            record_result "asv" "FAIL" "SAFE MODE INCOMPLETE: some node(s) keep a voltage table"
+            ;;
+        *)
+            record_result "asv" "WARN" "no ASV guard line in this boot's kernel journal or dmesg (older kernel?)"
+            ;;
+    esac
+}
+
 check_cpufreq() {
+    asv_decide
     local base="${T715_ROOT}/sys/devices/system/cpu/cpufreq"
     local p want_cpus want_range dir cpus drv gov cur mn smx cmx
-    local reasons="" summary=""
+    local reasons="" summary="" safe_policies=""
 
     for p in policy0 policy4; do
         if [ "$p" = "policy0" ]; then
@@ -227,6 +325,13 @@ check_cpufreq() {
             want_range="4-7"
         fi
         dir="${base}/${p}"
+        if [ "$ASV_STATE" = "safe" ]; then
+            # In safe mode the guard took the voltage tables away: no policy must exist.
+            if [ -d "$dir" ]; then
+                safe_policies="${safe_policies}${p} "
+            fi
+            continue
+        fi
         if [ ! -d "$dir" ]; then
             reasons="${reasons}${p} missing; "
             continue
@@ -261,7 +366,13 @@ check_cpufreq() {
         fi
     done
 
-    if [ -z "$reasons" ]; then
+    if [ "$ASV_STATE" = "safe" ]; then
+        if [ -n "$safe_policies" ]; then
+            record_result "cpufreq" "FAIL" "safe mode, but cpufreq has ${safe_policies% }: the guard did not take the table away"
+        else
+            record_result "cpufreq" "WARN" "safe mode: no cpufreq policy (no CPU frequency scaling on purpose; the clusters stay at the bootloader's clock)"
+        fi
+    elif [ -z "$reasons" ]; then
         record_result "cpufreq" "PASS" "${summary% }"
     else
         record_result "cpufreq" "FAIL" "${reasons%; } | ${summary% }"
@@ -269,10 +380,11 @@ check_cpufreq() {
 }
 
 check_thermal() {
+    asv_decide
     local tdir="${T715_ROOT}/sys/class/thermal"
     local req_zone z zn ztype temp temp_c
     local tp_file tp_type tp_idx cdev cbase ctp ctype bound
-    local passive_count bound_count unbound_list
+    local passive_count critical_count bound_count unbound_list
     local status="PASS" detail="" issues="" notes=""
 
     for req_zone in atlas0-thermal atlas1-thermal apollo-thermal; do
@@ -311,11 +423,13 @@ check_thermal() {
         fi
 
         passive_count=0
+        critical_count=0
         bound_count=0
         unbound_list=""
         for tp_file in "${zn}"/trip_point_*_type; do
             [ -r "$tp_file" ] || continue
             tp_type="$(read_line "$tp_file" || true)"
+            [ "$tp_type" = "critical" ] && critical_count=$((critical_count + 1))
             [ "$tp_type" = "passive" ] || continue
             passive_count=$((passive_count + 1))
             tp_idx="${tp_file##*/trip_point_}"
@@ -349,10 +463,23 @@ check_thermal() {
 
         # A passive trip without a cpufreq map can be on purpose: stage 1 deletes the A57
         # 1.2 GHz map (the cap makes it moot), which leaves atlas' 81 C trip unbound. What must
-        # hold is that each zone has at least one passive trip that throttles.
+        # hold is that each zone has at least one passive trip that throttles — except in ASV
+        # safe mode, where the guard takes every cooling device away and the critical trips
+        # (always present) are what remains.
         if [ "$passive_count" -eq 0 ]; then
             status="FAIL"
             issues="${issues}${req_zone} no passive trips; "
+        elif [ "$ASV_STATE" = "safe" ]; then
+            if [ "$critical_count" -eq 0 ]; then
+                status="FAIL"
+                issues="${issues}${req_zone} safe mode, but no critical trip; "
+            elif [ "$bound_count" -eq 0 ]; then
+                [ "$status" = "FAIL" ] || status="WARN"
+                issues="${issues}${req_zone} safe mode: no passive trip bound to cpufreq-cpu* (the guard took the cooling devices away); "
+            fi
+            if [ -n "$unbound_list" ]; then
+                notes="${notes}${req_zone} passive trip(s) ${unbound_list%,} without a map; "
+            fi
         elif [ "$bound_count" -eq 0 ]; then
             status="FAIL"
             issues="${issues}${req_zone} no passive trip bound to cpufreq-cpu*; "
@@ -1089,6 +1216,7 @@ run_check() {
         kernel) check_kernel ;;
         cpus) check_cpus ;;
         cpufreq) check_cpufreq ;;
+        asv) check_asv ;;
         thermal) check_thermal ;;
         rails) check_rails ;;
         display) check_display ;;

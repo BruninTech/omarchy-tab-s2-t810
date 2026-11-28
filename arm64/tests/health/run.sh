@@ -51,8 +51,8 @@ else
     pass "good fixture produced no FAIL lines"
 fi
 
-if printf '%s\n' "$good_out" | grep -q '^SUMMARY pass=23 warn=0 fail=0$'; then
-    pass "good fixture summary is pass=23 warn=0 fail=0"
+if printf '%s\n' "$good_out" | grep -q '^SUMMARY pass=24 warn=0 fail=0$'; then
+    pass "good fixture summary is pass=24 warn=0 fail=0"
 else
     fail "good fixture unexpected summary: $(printf '%s\n' "$good_out" | tail -n 1)"
 fi
@@ -72,6 +72,15 @@ else
     printf '%s\n' "$good_out" | grep ' thermal: ' >&2 || true
 fi
 
+# The good fixture's dmesg carries the guard's reference lines: asv is a PASS that shortens the
+# decoded line, and cpufreq/thermal stay on their normal path.
+if printf '%s\n' "$good_out" | grep -q '^PASS asv: reference values (table version 8, groups fused: a57 1/1/1, a53 1/1/1, g3d 1/1/1; locks 0/0/0; ema 3/3; fused body bias 0, a57 limit 0)$'; then
+    pass "good fixture: asv PASS with the decoded line shortened"
+else
+    fail "good fixture: asv is not the expected reference PASS"
+    printf '%s\n' "$good_out" | grep ' asv: ' >&2 || true
+fi
+
 # 2. Bad fixture (text mode)
 bad_out="$(run_health "$BAD")"
 bad_rc=$?
@@ -89,6 +98,15 @@ for chk in cpus cpufreq thermal systemd kernel-log; do
         printf '%s\n' "$bad_out" | grep " ${chk}: " >&2 || true
     fi
 done
+
+# The bad fixture's dmesg has no guard line: the new check adds one WARN (asv), the other
+# checks are unchanged because ASV_STATE stays empty.
+if printf '%s\n' "$bad_out" | grep -q '^WARN asv: no ASV guard line in'; then
+    pass "bad fixture reported WARN for asv (no guard line)"
+else
+    fail "bad fixture did not report WARN for asv"
+    printf '%s\n' "$bad_out" | grep ' asv: ' >&2 || true
+fi
 
 if printf '%s\n' "$bad_out" | grep -Eq '^(WARN|FAIL) wifi: '; then
     pass "bad fixture reported WARN/FAIL for wifi"
@@ -165,7 +183,150 @@ else
     pass "--only cpus,battery printed exactly cpus, battery, and SUMMARY"
 fi
 
-# 5. Missing external tool handled with WARN (no crash)
+# 5. ASV safe mode: the safe fixture is built from good at run time (no second copy in git):
+# no cpufreq/policy*, no cdev* symlinks in the thermal zones (the guard took the cooling
+# devices away), and a dmesg stub with the safe mode lines.
+# The ring buffer has dropped the guard's lines (an hour or two of uptime): the journal has them.
+ROT="$(mktemp -d "${TMPDIR:-/tmp}/t715-health-rot.XXXXXX")"
+cp -R "$GOOD/." "$ROT/"
+printf '#!/usr/bin/env bash\necho "[ 9000.000000] usb 1-1: new device"\n' > "$ROT/bin/dmesg"
+printf '#!/usr/bin/env bash\ncat <<JEOF\nexynos5433-asv: table version 8, groups fused: a57 1/1/1, a53 1/1/1, g3d 1/1/1; locks 0/0/0; ema 3/3; fused body bias 0, a57 limit 0\nexynos5433-asv: reference values\nKBOOT: up\nJEOF\n' > "$ROT/bin/journalctl"
+chmod +x "$ROT/bin/dmesg" "$ROT/bin/journalctl"
+rot_out="$(run_health "$ROT" --only asv)"
+rm -rf "$ROT"
+if printf '%s\n' "$rot_out" | grep -q '^PASS asv: reference values (table version 8,'; then
+    pass "guard lines only in the journal (ring buffer rotated): asv PASS"
+else
+    fail "guard lines only in the journal: asv is not PASS"
+    printf '%s\n' "$rot_out" >&2
+fi
+
+SAFE="$(mktemp -d "${TMPDIR:-/tmp}/t715-health-safe.XXXXXX")"
+trap 'rm -rf "$SAFE"' EXIT
+cp -R "$GOOD/." "$SAFE/"
+rm -rf "$SAFE/sys/devices/system/cpu/cpufreq/policy0" "$SAFE/sys/devices/system/cpu/cpufreq/policy4"
+rm -f "$SAFE"/sys/class/thermal/thermal_zone*/cdev[0-9]* "$SAFE"/sys/class/thermal/cooling_device*/type
+cat > "$SAFE/bin/dmesg" <<'SEOF'
+#!/usr/bin/env bash
+cat <<DEOF
+[    0.000000] Booting Linux on physical CPU 0x0000000000
+[    0.000000] Kernel command line: console=ttySAC1 panic=5 oops=panic androidboot.serialno=GOODSECRET123
+[    0.512345] exynos5433-asv: safe mode (another chip)
+[    0.512346] exynos5433-asv: took the voltage table from 8 CPU node(s) and 1 GPU node(s)
+[    0.512347] exynos5433-asv: nothing scales: the clusters stay at the bootloader's clock and voltage
+[    0.512348] exynos5433-g3d-abb 105c0000.system-controller:gpu-abb: safe mode: BB_CON4 stays as the bootloader left it
+[    0.512349] exynos5433-atlas-asv 11810000.atlas-asv: safe mode: the A57 keeps the bootloader's body bias and EMA
+[    5.123456] KBOOT: up
+DEOF
+SEOF
+chmod +x "$SAFE/bin/dmesg"
+
+safe_out="$(run_health "$SAFE")"
+safe_rc=$?
+if [ "$safe_rc" -ne 0 ]; then
+    fail "safe fixture exited $safe_rc (expected 0)"
+    printf '%s\n' "$safe_out" >&2
+else
+    pass "safe fixture exited 0"
+fi
+
+if printf '%s\n' "$safe_out" | grep -q '^FAIL '; then
+    fail "safe fixture produced FAIL line(s)"
+    printf '%s\n' "$safe_out" | grep '^FAIL ' >&2
+else
+    pass "safe fixture produced no FAIL lines"
+fi
+
+if printf '%s\n' "$safe_out" | grep -q '^SUMMARY pass=21 warn=3 fail=0$'; then
+    pass "safe fixture summary is pass=21 warn=3 fail=0"
+else
+    fail "safe fixture unexpected summary: $(printf '%s\n' "$safe_out" | tail -n 1)"
+fi
+
+if printf '%s\n' "$safe_out" | grep -q '^WARN asv: safe mode (another chip): no CPU or GPU frequency scaling on purpose; this chip is not the board.s reference chip, or exynos5433_asv.safe=1$'; then
+    pass "safe fixture: asv WARN naming safe mode and the reason"
+else
+    fail "safe fixture: asv is not the expected safe mode WARN"
+    printf '%s\n' "$safe_out" | grep ' asv: ' >&2 || true
+fi
+
+if printf '%s\n' "$safe_out" | grep -q '^WARN cpufreq: safe mode: no cpufreq policy'; then
+    pass "safe fixture: cpufreq WARN naming safe mode"
+else
+    fail "safe fixture: cpufreq is not the expected safe mode WARN"
+    printf '%s\n' "$safe_out" | grep ' cpufreq: ' >&2 || true
+fi
+
+if printf '%s\n' "$safe_out" | grep -q '^WARN thermal: .*safe mode: no passive trip bound to cpufreq-cpu\*'; then
+    pass "safe fixture: thermal WARN naming safe mode"
+else
+    fail "safe fixture: thermal is not the expected safe mode WARN"
+    printf '%s\n' "$safe_out" | grep ' thermal: ' >&2 || true
+fi
+
+# 5a. Safe mode with a policy present: cpufreq FAIL.
+mkdir -p "$SAFE/sys/devices/system/cpu/cpufreq/policy0"
+printf '0 1 2 3\n' > "$SAFE/sys/devices/system/cpu/cpufreq/policy0/related_cpus"
+policy_out="$(run_health "$SAFE" --only asv,cpufreq,thermal)"
+if printf '%s\n' "$policy_out" | grep -q '^FAIL cpufreq: safe mode, but cpufreq has policy0: the guard did not take the table away'; then
+    pass "safe mode with a policy present: cpufreq FAIL"
+else
+    fail "safe mode with a policy present did not FAIL cpufreq"
+    printf '%s\n' "$policy_out" | grep ' cpufreq: ' >&2 || true
+fi
+rm -rf "$SAFE/sys/devices/system/cpu/cpufreq/policy0"
+
+# 5b. Safe mode with a zone without a critical trip: thermal FAIL.
+mv "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type" \
+   "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type.bak"
+printf 'passive\n' > "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type"
+thermal_out="$(run_health "$SAFE" --only asv,cpufreq,thermal)"
+if printf '%s\n' "$thermal_out" | grep -q '^FAIL thermal: .*atlas1-thermal safe mode, but no critical trip'; then
+    pass "safe mode with a zone without a critical trip: thermal FAIL"
+else
+    fail "safe mode without a critical trip did not FAIL thermal"
+    printf '%s\n' "$thermal_out" | grep ' thermal: ' >&2 || true
+fi
+rm -f "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type"
+mv "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type.bak" \
+   "$SAFE/sys/class/thermal/thermal_zone1/trip_point_1_type"
+
+# 5c. SAFE MODE INCOMPLETE: asv FAIL.
+mv "$SAFE/bin/dmesg" "$SAFE/bin/dmesg.bak"
+sed 's/safe mode (another chip)/SAFE MODE INCOMPLETE: 1 node(s) keep a voltage table; safe mode (another chip)/' \
+    "$SAFE/bin/dmesg.bak" > "$SAFE/bin/dmesg"
+chmod +x "$SAFE/bin/dmesg"
+incomplete_out="$(run_health "$SAFE" --only asv,cpufreq,thermal)"
+if printf '%s\n' "$incomplete_out" | grep -q '^FAIL asv: SAFE MODE INCOMPLETE'; then
+    pass "SAFE MODE INCOMPLETE: asv FAIL"
+else
+    fail "SAFE MODE INCOMPLETE did not FAIL asv"
+    printf '%s\n' "$incomplete_out" | grep ' asv: ' >&2 || true
+fi
+
+# 5d. No guard line: asv WARN (already covered by the bad fixture, but assert it here too
+# through --only, on a root whose cpufreq/thermal are healthy otherwise).
+rm -f "$SAFE/bin/dmesg"
+cp "$SAFE/bin/dmesg.bak" "$SAFE/bin/dmesg.ok"
+printf '#!/usr/bin/env bash\ncat <<DEOF\n[    5.123456] KBOOT: up\nDEOF\n' > "$SAFE/bin/dmesg"
+chmod +x "$SAFE/bin/dmesg"
+noguard_out="$(run_health "$SAFE" --only asv,cpufreq,thermal)"
+if printf '%s\n' "$noguard_out" | grep -q '^WARN asv: no ASV guard line in'; then
+    pass "no guard line: asv WARN"
+else
+    fail "no guard line did not WARN asv"
+    printf '%s\n' "$noguard_out" | grep ' asv: ' >&2 || true
+fi
+# and cpufreq/thermal fall back to their normal path: the missing policies FAIL again.
+if printf '%s\n' "$noguard_out" | grep -q '^FAIL cpufreq: .*policy0 missing'; then
+    pass "no guard line: cpufreq back to FAIL on missing policies"
+else
+    fail "no guard line: cpufreq did not keep its normal FAIL on missing policies"
+    printf '%s\n' "$noguard_out" | grep ' cpufreq: ' >&2 || true
+fi
+rm -f "$SAFE/bin/dmesg" "$SAFE/bin/dmesg.bak" "$SAFE/bin/dmesg.ok"
+
+# 6. Missing external tool handled with WARN (no crash)
 missing_out="$(T715_ROOT="$GOOD" T715_BIN="${GOOD}/bin" T715_CMD_DMESG="nonexistent-dmesg-bin" bash "$HEALTH" --only kernel-log)"
 missing_rc=$?
 if [ "$missing_rc" -ne 0 ]; then

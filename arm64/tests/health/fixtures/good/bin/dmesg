@@ -2,5 +2,7 @@
 cat <<DEOF
 [    0.000000] Booting Linux on physical CPU 0x0000000000
 [    0.000000] Kernel command line: console=ttySAC1 panic=5 oops=panic androidboot.serialno=GOODSECRET123
+[    0.512345] exynos5433-asv: table version 8, groups fused: a57 1/1/1, a53 1/1/1, g3d 1/1/1; locks 0/0/0; ema 3/3; fused body bias 0, a57 limit 0
+[    0.512346] exynos5433-asv: reference values
 [    5.123456] KBOOT: up
 DEOF
