@@ -163,4 +163,4 @@ image, then on 2026-11-29 with the 2.4.0 release itself, put on the tablet by it
 
 The standby drain while asleep (not measured in 64 bits yet), the A57 cores above 1.2 GHz, and
 the modem with a SIM tested end to end (registration, data, SMS, calls). File capabilities
-(`EXT4_FS_SECURITY`) and the kernel Image's byte-for-byte rebuild stay on the list above.
+(`EXT4_FS_SECURITY`) and the kernel's byte-for-byte rebuild are done: see "Done in 2.4.0" above.
