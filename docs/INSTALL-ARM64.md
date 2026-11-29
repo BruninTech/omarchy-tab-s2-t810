@@ -304,6 +304,15 @@ yet (the GAPPS system, about 1.3 GB). Once Android has started, `sudo t715-andro
 prints the device's ID: register it at https://www.google.com/android/uncertified, then sign in
 to the Play Store. On the reference tablet the Play Store works (2026-11-26).
 
+**After a reinstall**, set Android up again: its own system does not carry over (section 8), while
+your home folder, the Android apps' data in it included, does. Run `sudo t715-android-setup all`
+(or `all --gapps`). In 2.4.0 and earlier, do not open Waydroid from the app drawer for this: that
+runs Waydroid's own set-up, which skips the tablet's settings (no GPU, and Android's screen
+service restarts every 5 s); `sudo t715-android-setup all` repairs it afterwards. In the releases
+after 2.4.0, the app drawer's Waydroid runs this set-up instead, in a terminal, and asks whether
+you want Google Play; and before each start of the Waydroid service the image points Waydroid at
+the GPU again, since the GPU's device node can change its number from one boot to the next.
+
 ## 10. Sleep and the lock screen
 
 The tablet suspends to RAM a minute after the screen goes dark, on battery only — never on

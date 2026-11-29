@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Waydroid is pointed at the GPU before each start.** After a reinstall, Android set up
+  through Waydroid's own app entry skipped the image's set-up, so Waydroid was never told which
+  device node is the GPU: it took the display controller's, fell back to the CPU, and Android's
+  screen service restarted every 5 s (seen on 2026-11-29). And the image's set-up wrote that node
+  only once, by its number, which can change from one boot to the next. Now `t715-android-setup configure --boot`
+  runs before each start of the Waydroid service and points Waydroid at the GPU again; opening
+  Waydroid from the app drawer on a tablet where Android is not set up runs the image's own
+  set-up, which asks whether you want Google Play; and the Android tile's message says what to
+  do. After a reinstall, set Android up again (section 9 of the guide): its system does not
+  carry over, your apps' data does.
+
 ## 2.4.0, pre-release
 
 The cameras, hardware video decoding, automatic brightness and the headphones in 64 bits; a

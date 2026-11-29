@@ -35,7 +35,24 @@
 # --offline` only when the configuration changed.  It also installs
 # `system/etc/init/t715-charger.rc` into Waydroid's overlay, so that Android
 # still boots when the tablet was started with a cable in (see
-# `install_charger_rc`).  Multi-window stays off on
+# `install_charger_rc`).
+#
+# Why `configure --boot` runs before every start of waydroid-container.service
+# (ExecStartPre= in /etc/systemd/system/waydroid-container.service.d/, and
+# t715-android-firstrun for a set-up that goes through Waydroid's own app
+# entry):
+# `drm_device` names a node by number, and the two render nodes change
+# numbers from one boot to the next: written once, it can name the display
+# controller (exynos-drm, no 3D) on the next boot.  Waydroid then runs on
+# llvmpipe and Android's surfaceflinger aborts every 5 s ("output buffer not
+# gpu writeable"; seen 2026-11-29 after a reinstall, when Android had been
+# set up again without this script, so `configure` had never run either).
+# The drop-in makes the container's start wait for panfrost to probe and run
+# `configure --boot`, which does what `configure` does but never fails the
+# start: without waydroid.cfg it changes nothing, and it exits 0 when there
+# is no panfrost node within T715_ANDROID_GPU_WAIT seconds (default 20),
+# saying so on stderr.  `waydroid upgrade --offline` is safe there: the
+# container is stopped, so it makes no D-Bus call.  Multi-window stays off on
 # purpose:
 # `waydroid app launch` still gives each app its own Wayland window (class
 # `waydroid.<package>`), full size and without Android's caption bar, and
@@ -119,6 +136,13 @@
 #   t715-android-setup configure       set panfrost DRM node and properties
 #                                      in waydroid.cfg; apply offline upgrade
 #                                      when changed
+#   t715-android-setup configure --boot
+#                                      the same before each start of
+#                                      waydroid-container.service: wait up to
+#                                      T715_ANDROID_GPU_WAIT s for panfrost,
+#                                      do nothing without waydroid.cfg, and
+#                                      always exit 0 (a failure is said on
+#                                      stderr)
 #   t715-android-setup firewall        allow waydroid0 DNS/DHCP/routing in
 #                                      ufw when ufw is installed and active
 #   t715-android-setup enable          enable and start
@@ -144,13 +168,15 @@
 # Every subcommand except `status` and `--help` requires root (`id -u` == 0).
 #
 # Exit codes:
-#   0  success (or --help)
+#   0  success (or --help; `configure --boot` exits 0 on a runtime failure too)
 #   1  runtime failure (not root, command failure, missing cfg or panfrost)
 #   2  usage error (missing/unknown subcommand or invalid arguments)
 #   3  running kernel lacks Android binder ($T715_ANDROID_DEV/binder missing)
 #
 # Test hooks (environment variables; all external commands resolve via PATH):
 #   T715_ANDROID_CFG             /var/lib/waydroid/waydroid.cfg
+#   T715_ANDROID_GPU_WAIT        20; seconds `configure --boot` waits for the
+#                                panfrost render node (polling once a second)
 #   T715_ANDROID_VENDOR_IMG      /var/lib/waydroid/images/vendor.img
 #   T715_ANDROID_OVERLAY         /var/lib/waydroid/overlay
 #   T715_ANDROID_SYSFS           /sys
@@ -199,6 +225,10 @@ DENSITY=${T715_ANDROID_DENSITY:-}
 LOW_RAM=${T715_ANDROID_LOW_RAM:-1}
 DISPLAY_SIZE=${T715_ANDROID_SIZE:-744x1000}
 DEFAULT_USER=${T715_ANDROID_USER:-alarm}
+GPU_WAIT=${T715_ANDROID_GPU_WAIT:-20}
+case "$GPU_WAIT" in
+    ""|*[!0-9]*) GPU_WAIT=20 ;;
+esac
 
 # Heavy or unused Google-apps packages disabled by `trim` for user 0.
 # Overridable by $ETC_DIR/trim (one package per line, '#' comments).
@@ -261,7 +291,7 @@ usage() {
     printf 'usage: t715-android-setup packages\n'
     printf '       t715-android-setup init [--gapps]\n'
     printf '       t715-android-setup mesa-fix\n'
-    printf '       t715-android-setup configure\n'
+    printf '       t715-android-setup configure [--boot]\n'
     printf '       t715-android-setup firewall\n'
     printf '       t715-android-setup enable\n'
     printf '       t715-android-setup share [USER]\n'
@@ -707,6 +737,38 @@ PY
         return 1
     fi
 
+    return 0
+}
+
+# cmd_configure_boot: `configure --boot`, the ExecStartPre= of
+# waydroid-container.service (why: the header).  What `configure` does once
+# Waydroid is set up, without ever failing the container's start.  Without
+# waydroid.cfg it changes nothing and says so: there is nothing to point at
+# the GPU yet (the wrapper /usr/local/bin/waydroid and t715-android-firstrun
+# are what keep a set-up from skipping this script).  The panfrost node is
+# waited for because the module may still be probing at boot.  `configure`'s
+# own messages say what failed; one more line says that the start goes on.
+cmd_configure_boot() {
+    local waited=0 rc=0
+
+    if [ ! -f "$CFG_FILE" ]; then
+        printf 'configure --boot: %s does not exist (Waydroid is not set up), nothing to do\n' "$CFG_FILE"
+        return 0
+    fi
+
+    while ! find_panfrost_node >/dev/null; do
+        if [ "$waited" -ge "$GPU_WAIT" ]; then
+            printf 'configure --boot: no panfrost DRM render node found under %s/class/drm after %s s, nothing changed\n' "$SYSFS" "$GPU_WAIT" >&2
+            return 0
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+
+    cmd_configure || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        printf 'configure --boot: the step above failed (exit %d): waydroid-container.service starts anyway\n' "$rc" >&2
+    fi
     return 0
 }
 
@@ -1268,12 +1330,20 @@ case ${1:-} in
         exit $?
         ;;
     configure)
-        if [ $# -ne 1 ]; then
+        if [ $# -gt 2 ]; then
+            usage >&2
+            exit 2
+        fi
+        if [ $# -eq 2 ] && [ "$2" != "--boot" ]; then
             usage >&2
             exit 2
         fi
         require_root || exit 1
-        cmd_configure
+        if [ $# -eq 2 ]; then
+            cmd_configure_boot
+        else
+            cmd_configure
+        fi
         exit $?
         ;;
     firewall)

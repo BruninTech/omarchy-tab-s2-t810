@@ -17,6 +17,9 @@
 #   - SIGTERM removes FIFO and pid file and exits 0
 #   - stopped daemon (stale pid file + FIFO present) and stalled FIFO
 #     (live pid not reading FIFO) fall back cleanly without hanging
+#   - without waydroid.cfg, `waydroid`, `waydroid first-launch` and
+#     `waydroid init --client` go to t715-android-firstrun instead of stock
+#     Waydroid; with the cfg, as root, and for every other form, stock
 #   - static checks of t715-android-launchd.service and configure-omarchy.sh
 #
 # Usage: arm64/tests/android/test_t715_android_launchd.sh
@@ -53,6 +56,7 @@ fail() {
     echo "--- daemon log (tools.main)" >&2; cat "$t/daemon-argv.log" 2>/dev/null || true
     echo "--- daemon stderr" >&2; cat "$t/daemon.err" 2>/dev/null || true
     echo "--- real waydroid log" >&2; cat "$t/real-argv.log" 2>/dev/null || true
+    echo "--- firstrun log" >&2; cat "$t/firstrun-argv.log" 2>/dev/null || true
     exit 1
 }
 
@@ -112,12 +116,28 @@ exit 0
 STUB
 chmod +x "$t/real-waydroid"
 
+# --- stub t715-android-firstrun ---------------------------------------------
+# Records its argv as JSON like the real-waydroid stub, so the two logs can
+# be told apart only by their content.
+cat > "$t/firstrun" <<'STUB'
+#!/bin/sh
+python3 -c '
+import json, os, sys
+with open(os.environ["T715_TEST_FIRSTRUN_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(json.dumps(["firstrun"] + sys.argv[1:]) + "\n")
+' "$@"
+exit 7
+STUB
+chmod +x "$t/firstrun"
+
 export T715_TEST_DAEMON_LOG="$t/daemon-argv.log"
 export T715_TEST_CHILD_PIDS="$t/child-pids.log"
 export T715_TEST_REAL_LOG="$t/real-argv.log"
+export T715_TEST_FIRSTRUN_LOG="$t/firstrun-argv.log"
 : > "$T715_TEST_DAEMON_LOG"
 : > "$T715_TEST_CHILD_PIDS"
 : > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
 
 wait_lines() {
     local file=$1 want=$2 i=0 n=0
@@ -130,9 +150,16 @@ wait_lines() {
     return 1
 }
 
+# Waydroid "set up": a waydroid.cfg the wrapper finds (removed by the
+# not-set-up cases below).
+mkdir -p "$t/waydroid"
+: > "$t/waydroid/waydroid.cfg"
+
 run_wrapper() {
     env XDG_RUNTIME_DIR="$t/rt" \
         T715_ANDROID_REAL_WAYDROID="$t/real-waydroid" \
+        T715_ANDROID_CFG="$t/waydroid/waydroid.cfg" \
+        T715_ANDROID_FIRSTRUN="$t/firstrun" \
         "$WRAPPER" "$@"
 }
 
@@ -243,15 +270,40 @@ grep -q 'dropping unsupported request' "$t/daemon.err" \
     || fail "(e) daemon did not log dropped request"
 echo "ok - direct unsupported FIFO request logged and dropped"
 
+# --- (e2) not set up yet, daemon live: the launcher forms still take the fast path
+# (checked here, with the daemon running: section (j) only reaches the
+# fallback path, its daemon being stopped).  The cfg is taken away for three
+# requests and put back; nothing may go to firstrun meanwhile.
+mv "$t/waydroid/waydroid.cfg" "$t/waydroid/waydroid.cfg.keep"
+: > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
+run_wrapper app launch com.android.deskclock || fail "(e2) app launch without cfg exited nonzero"
+run_wrapper show-full-ui || fail "(e2) show-full-ui without cfg exited nonzero"
+wait_lines "$T715_TEST_DAEMON_LOG" 6 || fail "(e2) the two requests without cfg did not reach the daemon"
+[ ! -s "$T715_TEST_REAL_LOG" ] || fail "(e2) the launcher forms without cfg must not fall back to real waydroid"
+[ ! -s "$T715_TEST_FIRSTRUN_LOG" ] || fail "(e2) the launcher forms without cfg must not go to firstrun"
+python3 - "$T715_TEST_DAEMON_LOG" <<'PY' || fail "(e2) requests without cfg reached the daemon altered"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    got = [json.loads(line) for line in fh]
+# 3 from (c), the barrier of (e), then the two made with no waydroid.cfg.
+assert len(got) == 6, got
+assert got[4] == ["waydroid", "app", "launch", "com.android.deskclock"], got[4]
+assert got[5] == ["waydroid", "show-full-ui"], got[5]
+PY
+mv "$t/waydroid/waydroid.cfg.keep" "$t/waydroid/waydroid.cfg"
+echo "ok - not set up, daemon live: app launch and show-full-ui still take the fast path"
+
 # --- (f) children reaped (no zombies) -------------------------------------------
 # An unreaped zombie still answers kill -0 (it stays in the process table); once
 # the daemon reaps its children with waitpid, every recorded child PID is gone.
+# Six requests reached the daemon so far (three in c, the barrier in e, two in e2).
 python3 - "$T715_TEST_CHILD_PIDS" <<'PY' || fail "(f) unreaped zombie child(ren) found"
 import errno, os, sys, time
 
 with open(sys.argv[1], encoding="utf-8") as fh:
     pids = [int(line.strip()) for line in fh if line.strip()]
-assert len(pids) == 4, f"expected 4 child pids, got {pids!r}"
+assert len(pids) == 6, f"expected 6 child pids (3 from c, 1 from e, 2 from e2), got {pids!r}"
 
 deadline = time.monotonic() + 3.0
 alive = list(pids)
@@ -270,7 +322,7 @@ while alive and time.monotonic() < deadline:
 
 assert not alive, f"child pids still present (zombies): {alive!r}"
 PY
-echo "ok - children reaped (all 4 child PIDs gone, 0 zombies)"
+echo "ok - children reaped (all 6 child PIDs gone, 0 zombies)"
 
 # --- (g) SIGTERM removes FIFO and pid file and exits 0 --------------------------
 DEAD_PID=$DAEMON_PID
@@ -319,6 +371,117 @@ with open(sys.argv[1], encoding="utf-8") as fh:
 assert got == [["app", "launch", "com.android.documentsui"]], got
 PY
 echo "ok - fallback: stale pid (immediate) and stalled FIFO (timeout 2) reach real waydroid without hanging"
+
+# --- (j) not set up yet: the three initialisation forms go to firstrun --------
+firstrun_lines() { python3 -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    print(json.dumps([json.loads(line) for line in fh]))
+' "$T715_TEST_FIRSTRUN_LOG"; }
+
+# The launcher forms must keep working with no waydroid.cfg either: the
+# daemon is stopped here (stale pid, FIFO present), so they fall back to the
+# real waydroid, never to firstrun.
+: > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
+mv "$t/waydroid/waydroid.cfg" "$t/waydroid/waydroid.cfg.keep"
+
+rc=0
+run_wrapper app launch com.android.deskclock || rc=$?
+[ "$rc" = 0 ] || fail "(j) app launch without cfg exits 0 (got $rc)"
+run_wrapper show-full-ui || fail "(j) show-full-ui without cfg exited nonzero"
+[ "$(firstrun_lines)" = '[]' ] || fail "(j) the launcher forms do not go to firstrun (got $(firstrun_lines))"
+python3 - "$T715_TEST_REAL_LOG" <<'PY' || fail "(j) the launcher forms without cfg do not reach real waydroid unchanged"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    got = [json.loads(line) for line in fh]
+assert got == [["app", "launch", "com.android.deskclock"], ["show-full-ui"]], got
+PY
+
+# The three forms that open Waydroid's own initialisation go to firstrun.
+: > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
+rc=0
+run_wrapper || rc=$?
+[ "$rc" = 7 ] || fail "(j) bare waydroid execs firstrun: its exit code comes back (got $rc)"
+[ "$(firstrun_lines)" = '[["firstrun"]]' ] || fail "(j) bare waydroid calls firstrun once with no argument (got $(firstrun_lines))"
+[ ! -s "$T715_TEST_REAL_LOG" ] || fail "(j) bare waydroid without cfg does not reach stock waydroid"
+
+rc=0
+run_wrapper first-launch || rc=$?
+[ "$rc" = 7 ] || fail "(j) first-launch execs firstrun (got $rc)"
+[ "$(firstrun_lines)" = '[["firstrun"], ["firstrun"]]' ] || fail "(j) first-launch calls firstrun with no argument (got $(firstrun_lines))"
+[ ! -s "$T715_TEST_REAL_LOG" ] || fail "(j) first-launch without cfg does not reach stock waydroid"
+
+rc=0
+run_wrapper init --client || rc=$?
+[ "$rc" = 7 ] || fail "(j) init --client execs firstrun (got $rc)"
+[ "$(firstrun_lines)" = '[["firstrun"], ["firstrun"], ["firstrun"]]' ] || fail "(j) init --client calls firstrun with no argument (got $(firstrun_lines))"
+[ ! -s "$T715_TEST_REAL_LOG" ] || fail "(j) init --client without cfg does not reach stock waydroid"
+
+# Near misses stay stock: other init forms and other first-arguments.
+: > "$T715_TEST_FIRSTRUN_LOG"
+run_wrapper init || fail "(j) init without cfg exited nonzero"
+run_wrapper init -s GAPPS || fail "(j) init -s GAPPS without cfg exited nonzero"
+run_wrapper init --client extra || fail "(j) init --client extra without cfg exited nonzero"
+run_wrapper first-launch extra || fail "(j) first-launch extra without cfg exited nonzero"
+run_wrapper FIRST-LAUNCH || fail "(j) FIRST-LAUNCH without cfg exited nonzero"
+run_wrapper status || fail "(j) status without cfg exited nonzero"
+[ "$(firstrun_lines)" = '[]' ] || fail "(j) only the three exact forms go to firstrun (got $(firstrun_lines))"
+python3 - "$T715_TEST_REAL_LOG" <<'PY' || fail "(j) near-miss forms without cfg do not reach real waydroid with the same arguments"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    got = [json.loads(line) for line in fh]
+assert got == [["init"], ["init", "-s", "GAPPS"], ["init", "--client", "extra"],
+               ["first-launch", "extra"], ["FIRST-LAUNCH"], ["status"]], got
+PY
+mv "$t/waydroid/waydroid.cfg.keep" "$t/waydroid/waydroid.cfg"
+
+# With waydroid.cfg the same three forms are stock Waydroid, arguments kept.
+: > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
+run_wrapper || fail "(j) bare waydroid with cfg exited nonzero"
+run_wrapper first-launch || fail "(j) first-launch with cfg exited nonzero"
+run_wrapper init --client || fail "(j) init --client with cfg exited nonzero"
+[ "$(firstrun_lines)" = '[]' ] || fail "(j) with cfg nothing goes to firstrun (got $(firstrun_lines))"
+python3 - "$T715_TEST_REAL_LOG" <<'PY' || fail "(j) with cfg the three forms reach real waydroid with the same arguments"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    got = [json.loads(line) for line in fh]
+assert got == [[], ["first-launch"], ["init", "--client"]], got
+PY
+
+# As root: stock Waydroid even without waydroid.cfg (answered by an `id`
+# stub that says 0; the wrapper resolves it through PATH).
+mkdir -p "$t/root-bin"
+printf '#!/bin/sh\n[ "${1:-}" = -u ] && { printf "0\\n"; exit 0; }\nexec /usr/bin/id "$@"\n' > "$t/root-bin/id"
+chmod +x "$t/root-bin/id"
+[ "$("$t/root-bin/id" -u)" = 0 ] || fail "(j) the id stand-in does not answer 0"
+mv "$t/waydroid/waydroid.cfg" "$t/waydroid/waydroid.cfg.keep"
+: > "$T715_TEST_REAL_LOG"
+: > "$T715_TEST_FIRSTRUN_LOG"
+# shellcheck disable=SC2086
+for form in "" "first-launch" "init --client"; do
+    # A shell function cannot be the command of env: the same variables as
+    # run_wrapper, by hand.
+    # shellcheck disable=SC2086
+    env PATH="$t/root-bin:$PATH" \
+        XDG_RUNTIME_DIR="$t/rt" \
+        T715_ANDROID_REAL_WAYDROID="$t/real-waydroid" \
+        T715_ANDROID_CFG="$t/waydroid/waydroid.cfg" \
+        T715_ANDROID_FIRSTRUN="$t/firstrun" \
+        "$WRAPPER" $form || fail "(j) root: waydroid $form exited nonzero"
+done
+[ "$(firstrun_lines)" = '[]' ] || fail "(j) as root nothing goes to firstrun (got $(firstrun_lines))"
+python3 - "$T715_TEST_REAL_LOG" <<'PY' || fail "(j) as root the three forms reach real waydroid"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    got = [json.loads(line) for line in fh]
+assert got == [[], ["first-launch"], ["init", "--client"]], got
+PY
+mv "$t/waydroid/waydroid.cfg.keep" "$t/waydroid/waydroid.cfg"
+
+echo "ok - not set up: waydroid, first-launch and init --client go to firstrun; other forms, cfg present and root stay stock"
 
 # --- (i) static checks of unit, wrapper mode, and configure-omarchy.sh ----------
 [ -x "$WRAPPER" ] || fail "(i) $WRAPPER must be executable (mode 755)"

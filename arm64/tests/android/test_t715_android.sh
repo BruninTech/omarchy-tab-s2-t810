@@ -446,7 +446,12 @@ esac
 [ -n "${err%RC=1}" ] || fail "(f2) start when not installed writes to stderr"
 nlines "$t/notify" 1 || fail "(f2) one notification when not installed"
 nlines "$t/systemctl" 0 || fail "(f2) no systemctl call when not installed"
-echo "ok - start: timeout and not installed exit 1 with stderr and one notification"
+# The notification names both ways out of it (seen 2026-11-29: a tablet set
+# up through Waydroid's own entry drew on the CPU only, with no way out).
+grep -q 'Android unavailable' "$t/notify" || fail "(f2) notification is titled Android unavailable"
+grep -q 'open Waydroid from the app drawer' "$t/notify" || fail "(f2) notification names the app drawer (got: $(cat "$t/notify"))"
+grep -q 'sudo t715-android-setup all' "$t/notify" || fail "(f2) notification names the set-up command (got: $(cat "$t/notify"))"
+echo "ok - start: timeout and not installed exit 1 with stderr and one notification naming the two ways out"
 
 # --- (g) stop: marker created, systemctl stop, exits 0 also when stopped -------
 setup_installed

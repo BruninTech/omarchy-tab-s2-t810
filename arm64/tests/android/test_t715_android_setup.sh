@@ -14,7 +14,9 @@
 # verified patching, idempotency, mismatch safety, stale overlay removal,
 # foreign overlay preservation and guaranteed umount, configure's panfrost
 # render-node discovery, configparser preservation (including mixed case
-# keys), idempotency and optional density, ufw rule installation, service
+# keys), idempotency and optional density, configure --boot's never-failing
+# form (no cfg, a node that comes late or never, renumbered nodes, a failing
+# upgrade), ufw rule installation, service
 # enablement, shared-storage ACLs and ~/Android symlink handling, all's
 # stage order and stop-on-failure behaviour (without calling share), status
 # output order (including mesa= without mounting), non-root refusal, and
@@ -305,9 +307,25 @@ printf '%s\n' "$*" >> "$T715_TEST_LN_LOG"
 exec "$T715_TEST_REAL_LN" "$@"
 STUB
 
+# `sleep` stand-in for `configure --boot`: returns at once and, once it has
+# been called T715_TEST_SLEEP_APPEAR times, makes a panfrost render node
+# appear (as if the module had finished probing).
+cat > "$t/bin/sleep" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$T715_TEST_SLEEP_LOG"
+n=$(cat "$T715_TEST_SLEEP_COUNT" 2>/dev/null || printf '0\n')
+n=$((n + 1))
+printf '%s\n' "$n" > "$T715_TEST_SLEEP_COUNT"
+if [ -f "$T715_TEST_SLEEP_APPEAR" ] && [ "$n" -ge "$(cat "$T715_TEST_SLEEP_APPEAR")" ]; then
+    mkdir -p "$T715_TEST_SLEEP_SYSFS/class/drm/renderD129/device"
+    ln -sfn ../../../../bus/platform/drivers/panfrost "$T715_TEST_SLEEP_SYSFS/class/drm/renderD129/device/driver"
+fi
+exit 0
+STUB
+
 chmod +x "$t/bin/pacman" "$t/bin/waydroid" "$t/bin/timeout" "$t/bin/mount" "$t/bin/umount" \
          "$t/bin/ufw" "$t/bin/systemctl" "$t/bin/getent" "$t/bin/setfacl" \
-         "$t/bin/chown" "$t/bin/ln"
+         "$t/bin/chown" "$t/bin/ln" "$t/bin/sleep"
 
 export T715_TEST_PACMAN_LOG="$t/pacman.log"
 export T715_TEST_PACMAN_INSTALLED="$t/pacman.installed"
@@ -341,6 +359,10 @@ export T715_TEST_CHOWN_LOG="$t/chown.log"
 export T715_TEST_CHOWN_FAIL="$t/chown.fail"
 export T715_TEST_LN_LOG="$t/ln.log"
 export T715_TEST_REAL_LN="$REAL_LN"
+export T715_TEST_SLEEP_LOG="$t/sleep.log"
+export T715_TEST_SLEEP_COUNT="$t/sleep.count"
+export T715_TEST_SLEEP_APPEAR="$t/sleep.appear"
+export T715_TEST_SLEEP_APPEAR="$t/sleep.appear"
 
 # --- Mesa fixture binaries ------------------------------------------------------
 TEST_MESA_OFFSET="0x20"
@@ -375,6 +397,7 @@ OVERLAY="$t/waydroid/overlay"
 PLOCAL="$t/pacman-local"
 HOMES="$t/homes"
 ETC="$t/etc"
+export T715_TEST_SLEEP_SYSFS="$S"
 
 reset_env() {
     rm -rf "$S" "$D" "$TMP" "$t/waydroid" "$PLOCAL" "$HOMES" "$ETC" \
@@ -387,6 +410,7 @@ reset_env() {
     mkdir -p "$S/class/drm" "$D" "$TMP" "$t/waydroid" "$PLOCAL" "$HOMES/alarm" "$HOMES/alice" "$ETC"
     printf 'ok\n' > "$PLOCAL/sentinel"
     printf 'Status: inactive\n' > "$t/ufw.status"
+    rm -f "$t/sleep.appear" "$t/sleep.count"
     cat > "$t/passwd" <<EOF
 alarm:x:1000:1001:Alarm User:$HOMES/alarm:/bin/bash
 alice:x:1042:1042:Alice:$HOMES/alice:/bin/bash
@@ -407,6 +431,7 @@ clear_logs() {
     : > "$t/setfacl.log"
     : > "$t/chown.log"
     : > "$t/ln.log"
+    : > "$t/sleep.log"
     : > "$t/out"
     : > "$t/err"
 }
@@ -920,6 +945,126 @@ run_as configure
 cmp -s "$t/cfg.before" "$CFG" || fail "(e) cfg untouched when panfrost is absent"
 [ ! -s "$t/waydroid.log" ] || fail "(e) waydroid not called when panfrost is absent"
 echo "ok - configure: panfrost renderD129, preserves keys/case, idempotent, density opt-in, safe on missing panfrost"
+
+# --- (e2) configure --boot ---------------------------------------------------------
+# The ExecStartPre= of waydroid-container.service: what `configure` does, but
+# it never fails the container's start.
+CHARGER_RC="$OVERLAY/system/etc/init/t715-charger.rc"
+cfg_key() { # cfg_key SECTION KEY
+    python3 - "$CFG" "$1" "$2" <<'PY'
+import configparser, sys
+cfg = configparser.ConfigParser(interpolation=None)
+cfg.optionxform = str
+cfg.read(sys.argv[1], encoding="utf-8")
+print(cfg.get(sys.argv[2], sys.argv[3], fallback=""))
+PY
+}
+
+# No cfg: exit 0, one line on stdout, nothing written, no sleep, no upgrade.
+reset_env
+mk_drm_nodes
+run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot without cfg exits 0 (got $RC)"
+[ "$(wc -l < "$t/out" | tr -d ' ')" = 1 ] || fail "(e2) without cfg prints one line on stdout (got: $(cat "$t/out"))"
+[ ! -s "$t/err" ] || fail "(e2) without cfg writes nothing to stderr (got: $(cat "$t/err"))"
+[ ! -e "$CFG" ] && [ ! -e "$OVERLAY" ] || fail "(e2) without cfg writes neither cfg nor overlay"
+[ ! -s "$t/sleep.log" ] && [ ! -s "$t/waydroid.log" ] || fail "(e2) without cfg neither sleeps nor calls waydroid"
+[ "$(tmp_leftovers)" = 0 ] || fail "(e2) without cfg leaves no temp files"
+
+# Node there at once: drm_device written, one upgrade, no sleep.
+reset_env
+mk_drm_nodes
+write_cfg_fixture
+run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot with the node at once exits 0 (got $RC)"
+[ ! -s "$t/sleep.log" ] || fail "(e2) does not sleep when the node is there at once"
+[ "$(cfg_key waydroid drm_device)" = "/dev/dri/renderD129" ] || fail "(e2) writes drm_device"
+[ "$(cfg_key properties ro.opengles.version)" = "196609" ] || fail "(e2) the same properties as configure"
+[ "$(cat "$t/waydroid.log")" = "upgrade --offline" ] || fail "(e2) one waydroid upgrade --offline (got: $(cat "$t/waydroid.log"))"
+[ -f "$CHARGER_RC" ] || fail "(e2) installs the charger rule"
+[ ! -s "$t/err" ] || fail "(e2) nothing on stderr when all goes well (got: $(cat "$t/err"))"
+
+# Node appearing after two polls (T715_ANDROID_GPU_WAIT=4): waited for, then written.
+reset_env
+mkdir -p "$S/class/drm/renderD128/device"
+ln -s ../../../../bus/platform/drivers/exynos-drm "$S/class/drm/renderD128/device/driver"
+write_cfg_fixture
+printf '2\n' > "$t/sleep.appear"
+T715_ANDROID_GPU_WAIT=4 run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot with a late node exits 0 (got $RC)"
+[ "$(cat "$t/sleep.count")" = 2 ] || fail "(e2) polled until the node appeared (2 sleeps, got $(cat "$t/sleep.count"))"
+[ "$(cfg_key waydroid drm_device)" = "/dev/dri/renderD129" ] || fail "(e2) writes drm_device once the node is there"
+[ "$(cat "$t/waydroid.log")" = "upgrade --offline" ] || fail "(e2) one upgrade after the wait"
+
+# No node within the wait (T715_ANDROID_GPU_WAIT=3): exit 0, one line on
+# stderr, cfg untouched, no upgrade.
+reset_env
+write_cfg_fixture
+cp "$CFG" "$t/cfg.before"
+T715_ANDROID_GPU_WAIT=3 run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot without a node exits 0 (got $RC)"
+[ "$(cat "$t/sleep.count")" = 3 ] || fail "(e2) waited T715_ANDROID_GPU_WAIT seconds (got $(cat "$t/sleep.count") sleeps)"
+[ "$(wc -l < "$t/err" | tr -d ' ')" = 1 ] || fail "(e2) without a node prints one line on stderr (got: $(cat "$t/err"))"
+grep -q 'no panfrost' "$t/err" || fail "(e2) the line says there is no panfrost node"
+[ ! -s "$t/out" ] || fail "(e2) without a node writes nothing to stdout"
+cmp -s "$t/cfg.before" "$CFG" || fail "(e2) without a node the cfg is untouched"
+[ ! -s "$t/waydroid.log" ] || fail "(e2) without a node no upgrade"
+[ ! -e "$CHARGER_RC" ] || fail "(e2) without a node the charger rule is not installed"
+[ "$(tmp_leftovers)" = 0 ] || fail "(e2) without a node leaves no temp files"
+
+# Nodes renumbered: drm_device said renderD128, panfrost is renderD129 now.
+reset_env
+mk_drm_nodes
+write_cfg_fixture
+run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot after renumbering exits 0 (got $RC)"
+[ "$(cfg_key waydroid drm_device)" = "/dev/dri/renderD129" ] || fail "(e2) rewrites drm_device to the new node"
+[ "$(cat "$t/waydroid.log")" = "upgrade --offline" ] || fail "(e2) one upgrade after renumbering"
+
+# Unchanged: no upgrade.
+run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) second configure --boot exits 0 (got $RC)"
+[ "$(cat "$t/out")" = "nothing to change" ] || fail "(e2) second run says nothing to change (got: $(cat "$t/out"))"
+[ ! -s "$t/waydroid.log" ] || fail "(e2) no upgrade when nothing changed"
+
+# Upgrade failing: exit 0, and stderr says what failed.  The upgrade only
+# runs when something changed, so panfrost moves to renderD128 first (the
+# renumbering the other way round).
+rm -rf "$S/class/drm"
+mkdir -p "$S/class/drm/renderD128/device" "$S/class/drm/renderD129/device"
+ln -s ../../../../bus/platform/drivers/panfrost "$S/class/drm/renderD128/device/driver"
+ln -s ../../../../bus/platform/drivers/exynos-drm "$S/class/drm/renderD129/device/driver"
+cp "$CFG" "$t/cfg.before"
+: > "$t/waydroid.fail"
+run_as configure --boot
+[ "$RC" = 0 ] || fail "(e2) configure --boot exits 0 when the upgrade fails (got $RC)"
+[ -s "$t/err" ] || fail "(e2) the failed upgrade is said on stderr"
+grep -q 'upgrade --offline failed' "$t/err" || fail "(e2) stderr names the failed upgrade (got: $(cat "$t/err"))"
+[ "$(cfg_key waydroid drm_device)" = "/dev/dri/renderD128" ] || fail "(e2) the cfg edit stays in place"
+[ "$(cat "$t/waydroid.log")" = "upgrade --offline" ] || fail "(e2) the upgrade was attempted once"
+rm -f "$t/waydroid.fail"
+
+# Plain `configure` on the same state: still exit 1 (its behaviour is
+# unchanged).  The cfg is put back to what it was before, so this call too
+# finds something to change and reaches the failing upgrade.
+cp "$CFG" "$t/cfg.after_boot"
+cp "$t/cfg.before" "$CFG"
+: > "$t/waydroid.fail"
+run_as configure
+[ "$RC" = 1 ] || fail "(e2) plain configure still exits 1 when the upgrade fails (got $RC)"
+grep -q 'upgrade --offline failed' "$t/err" || fail "(e2) plain configure reports the failed upgrade"
+cmp -s "$CFG" "$t/cfg.after_boot" || fail "(e2) plain configure makes the same edit as configure --boot"
+rm -f "$t/waydroid.fail"
+
+# Usage: --boot is the only second argument.
+reset_env
+run_as configure --bogus
+[ "$RC" = 2 ] || fail "(e2) configure --bogus exits 2 (got $RC)"
+run_as configure --boot extra
+[ "$RC" = 2 ] || fail "(e2) configure --boot extra exits 2 (got $RC)"
+run_as --help
+grep -q 'configure \[--boot\]' "$t/out" || fail "(e2) usage lists configure [--boot]"
+echo "ok - configure --boot: no cfg, node at once, late node, no node, renumbered, unchanged, failing upgrade, usage"
 
 # --- (f) firewall ---------------------------------------------------------------
 reset_env
@@ -1654,6 +1799,20 @@ if [ "$(id -u)" -ne 0 ]; then
             && [ ! -s "$t/chown.log" ] && [ ! -s "$t/ln.log" ] \
             || fail "(j) non-root $sub called an external command"
     done
+    # configure --boot requires root like configure (its always-0 exit is for
+    # what runs after the root check, not for a non-root caller).
+    clear_logs
+    RC=0
+    env T715_ANDROID_CFG="$CFG" \
+        T715_ANDROID_SYSFS="$S" \
+        T715_ANDROID_TMP="$TMP" \
+        T715_ANDROID_OVERLAY="$OVERLAY" \
+        PATH="$t/bin:$PATH" \
+        "$AS" configure --boot > "$t/out" 2> "$t/err" || RC=$?
+    [ "$RC" = 1 ] || fail "(j) non-root configure --boot exits 1 (got $RC)"
+    grep -qi 'root' "$t/err" || fail "(j) non-root configure --boot error mentions root"
+    [ ! -s "$t/sleep.log" ] && [ ! -s "$t/waydroid.log" ] \
+        || fail "(j) non-root configure --boot neither sleeps nor calls waydroid"
     # status and --help still work without root
     clear_logs
     RC=0

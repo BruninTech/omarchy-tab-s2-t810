@@ -613,7 +613,7 @@ do_start() {
     if ! is_installed; then
         printf 't715-android: Waydroid is not installed or not initialised\n' >&2
         notify_android -u normal -g "$GLYPH_ANDROID" "Android unavailable" \
-            "Waydroid is not installed or not initialised on this system."
+            "Waydroid is not installed or not initialised on this system. To set it up, open Waydroid from the app drawer, or run: sudo t715-android-setup all"
         return 1
     fi
     parse_status

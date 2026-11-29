@@ -20,13 +20,38 @@
 # never hang) and exits 0. In every other case, and when the write fails, it
 # execs /usr/bin/waydroid directly and never loops onto itself.
 #
+# Before Waydroid is set up (no waydroid.cfg), `waydroid` with no argument,
+# `waydroid first-launch` and `waydroid init --client` (the app entry's
+# "Initialize Waydroid") would open Waydroid's own initialisation, which
+# skips t715-android-setup: no drm_device, so Waydroid takes the first render
+# node, exynos-drm (no 3D), and Android's surfaceflinger aborts every 5 s
+# (seen 2026-11-29). For a user (not root) those three go to
+# t715-android-firstrun, the image's own set-up, instead. Everything else is
+# unchanged.
+#
 # Removing /usr/local/bin/waydroid restores stock Waydroid behaviour.
-# Test hook: T715_ANDROID_REAL_WAYDROID (default: /usr/bin/waydroid).
+# Test hooks: T715_ANDROID_REAL_WAYDROID (default: /usr/bin/waydroid),
+# T715_ANDROID_CFG (default: /var/lib/waydroid/waydroid.cfg) and
+# T715_ANDROID_FIRSTRUN (default: /usr/local/bin/t715-android-firstrun).
 
 REAL_WAYDROID=${T715_ANDROID_REAL_WAYDROID:-/usr/bin/waydroid}
+CFG_FILE=${T715_ANDROID_CFG:-/var/lib/waydroid/waydroid.cfg}
+FIRSTRUN=${T715_ANDROID_FIRSTRUN:-/usr/local/bin/t715-android-firstrun}
 
 if [ "$(id -u)" -eq 0 ]; then
     exec "$REAL_WAYDROID" "$@"
+fi
+
+# Not set up yet, and asked for Waydroid's own initialisation: the image's
+# set-up instead (it needs a terminal for sudo's question).
+if [ ! -f "$CFG_FILE" ]; then
+    first_run=0
+    case "$#" in
+        0) first_run=1 ;;
+        1) [ "$1" = "first-launch" ] && first_run=1 ;;
+        2) [ "$1" = "init" ] && [ "$2" = "--client" ] && first_run=1 ;;
+    esac
+    [ "$first_run" -eq 0 ] || exec "$FIRSTRUN"
 fi
 
 accepted=0
