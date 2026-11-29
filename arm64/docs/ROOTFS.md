@@ -251,8 +251,10 @@ What differs:
 | `alarm` = ALARM's default user, default password | `alarm` renamed to a placeholder user with a placeholder password; root locked | no owner account details in this build |
 | Debian's Chromium in a root of its own (`t715-chromium`) | ALARM's own `chromium` | it exists for aarch64 |
 | the watchdog: the kernel feeds it; `wdt_guard` in the initramfs | the kernel never feeds it; two units in the image feed it and mark the boot | the design decided on 2026-11-24 |
-| `t715-power-profile`, `t715-power-guard`, A57 hot-unplug, Waydroid | not ported | section 4 |
-| suspend (`t715-sleep`), `t715-wifi-guard` | ported on 2026-11-26, the guard's A57 boost off by default; the kernel side tested, the user space not yet | below, and `docs/image/ROOTFS.md`, "Sleep" |
+| `t715-power-profile`, `t715-power-guard` | not ported: they scale the CPU and GPU frequencies, the kernel's business under the owner's rules, and power-profiles-daemon is not installed | section 4, and `configure-omarchy.sh`'s header |
+| A57 hot-unplug (`60-t715-big-cores.rules`) | ported on 2026-11-27 (2.2.0): `t715-keys` takes the A57 cores offline while the screen is dark, with the kernel's `smp_exynos5433.hotplug=1` | `arm64/docs/ROADMAP.md`, "Done in 2.2.0" |
+| Waydroid | ported in 2.1.0 (2026-11-26): ALARM's `waydroid` 1.6.3, the `waydroid_arm64` images downloaded on the tablet by `t715-android-setup all` | `arm64/docs/ROADMAP.md`, "Done in 2.1.0" |
+| suspend (`t715-sleep`), `t715-wifi-guard` | ported on 2026-11-26, the guard's A57 boost off by default; five real sleeps and five clean wakes on the tablet the same day (2.1.0) | below, and `docs/image/ROOTFS.md`, "Sleep" |
 
 **The overlay.** Of the owner's 66 files under `image/rootfs/overlay/`:
 **61 are in these images byte for byte**, 2 are changed, 26 are not ported.

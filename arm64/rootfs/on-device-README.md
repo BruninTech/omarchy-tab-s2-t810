@@ -1,14 +1,15 @@
 # T715 arm64 image: what is on this system
 
 An Arch Linux ARM **aarch64** system for the Samsung Galaxy Tab S2 8.0 LTE
-(SM-T715, Exynos 5433), built in Docker on the Mac by
-`arm64/rootfs/build.sh`. It has **not been tested on the tablet**
-at the time of its build (2026-11-24): it was checked only in its own
-container on the Mac (the smoke check below). The full story, the kernel
-requirements and what is unverified:
-`arm64/docs/ROOTFS.md`.
+(SM-T715, Exynos 5433): Omarchy 4.5 with the Omarchy Mobile touch shell,
+built in arm64 containers by omarchy-tab-s2's `arm64/rootfs/build.sh`. It is
+the image of omarchy-tab-s2's releases since 2.0.0, and the daily system of
+the reference tablet since 2026-11-25. Each build is checked in its own
+container before it is packed (the smoke check below), and each release on
+the reference tablet. The full story and the kernel requirements:
+`arm64/docs/ROOTFS.md` in https://github.com/elkir0/omarchy-tab-s2.
 
-* Which image this is: `/usr/share/t715-arm64/IMAGE`.
+* Which image this is, and when it was built: `/usr/share/t715-arm64/IMAGE`.
 * What is inside: `/usr/share/t715-arm64/MANIFEST.image`.
 * The smoke check, to run again here: `/usr/lib/t715-arm64/smoke-check`.
 
@@ -46,13 +47,14 @@ never feeds it (`s3c2410_wdt.tmr_atboot=1 watchdog.handle_boot_enabled=0`).
 
 ## Bring-up knobs (kernel command line)
 
-* `t715.kbootmark=0`: the mark never runs. Every next boot goes back to the
-  arm32 system, whatever this one did.
+* `t715.kbootmark=0`: the mark never runs. Every next boot goes back to
+  S-Boot, which starts BOOT (the installer's rescue on a tablet installed
+  from a release), whatever this one did.
 * `t715.return=MIN`: `t715-return.timer` (enabled at each boot by
   `/etc/systemd/system-generators/t715-return-generator`, only with the
   knob) reboots the tablet MIN minutes (1 to 1440; anything else: 10) after
   the boot, unless `/run/t715-stay` exists then: `touch /run/t715-stay` keeps
-  this boot. With `t715.kbootmark=0` that reboot lands in the arm32 system.
+  this boot. With `t715.kbootmark=0` that reboot lands in BOOT.
   Without the knob nothing happens.
 
 To look at a broken boot without being reset: boot the kernel **without**
@@ -95,7 +97,17 @@ takes the gadget in place down and builds the one the file asks for, whose
 single interface is `usb0` again (the host sees the tablet disconnect and
 connect again); at boot nothing is taken down.
 
-## Not here yet (their kernel side is not on arm64)
+## Not here yet
 
-Suspend, the modem, the cameras, GPS, Waydroid, the Wi-Fi and power guards
-that the armv7h image has: see the build's documentation.
+What the armv7h image (the 32-bit releases, up to 1.0.5) has and this one
+does not have yet:
+
+* the GPS: its kernel side is not on arm64;
+* the A57 cores above 1.2 GHz;
+* the Battery saver tile's caps (`t715-power-profile`) and their guard,
+  which holds the A57 cores and the GPU below their top frequencies on a hot
+  or low battery (a critical battery does power this system off);
+* the modem with a SIM: its processor is online, but registration, data,
+  SMS and calls are not tested in 64 bits yet.
+
+See the build's documentation, `arm64/docs/ROOTFS.md`.
