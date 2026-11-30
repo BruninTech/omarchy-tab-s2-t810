@@ -127,11 +127,11 @@ models are not covered.
 - Bus and memory clocks, for less power while awake.
 - Telephony features: MMS, USSD, call hold, SIM PIN, network choice.
 
-**Studies first:** the grip sensors, MHL video out, the fingerprint reader, calls without 2G and
-3G (VoLTE).
+**Studies first:** the grip sensors, MHL video out, calls without 2G and 3G (VoLTE).
 
 **Not planned:** hibernation, WPA3 (the Wi-Fi firmware has none), VP9, AV1 and HEVC in
-hardware, the camera's hardware ISP, emergency calls.
+hardware, the camera's hardware ISP, emergency calls, the fingerprint reader (its bus is locked
+to the secure world in hardware: [FINGERPRINT](docs/hardware/FINGERPRINT.md) section 7).
 
 The details: [the 64-bit roadmap](arm64/docs/ROADMAP.md), [the boot's](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/ROADMAP.md)
 and [every function of the tablet](docs/ROADMAP.md).

@@ -1,20 +1,21 @@
 # Fingerprint sensor (SM-T715)
 
-**Verdict: feasible under condition.** Raw image capture from mainline Linux is
-possible only with a kernel that takes the sensor's SPI bus back from the secure
-world, plus a sensor driver and a matcher written from scratch. Reusing the
-fingerprints enrolled on the device, or the stock matcher, is **impossible**: the
-templates are sealed by a Kinibi trustlet and the matcher runs only inside TrustZone.
+**Verdict: not feasible on this tablet** (settled 2026-11-29). The sensor's SPI bus is
+locked to the secure world in hardware: a read from the normal world ends in a bus error
+(§7). The condition of the earlier verdict, a kernel that takes the bus back, cannot be
+met without the secure world, and the arm64 port makes no secure call. Reusing the
+fingerprints enrolled on the device, or the stock matcher, was already **impossible**:
+the templates are sealed by a Kinibi trustlet and the matcher runs only inside TrustZone.
 
 Offline study of 2026-10-30. Nothing here
-ran a blob, called SMC or touched the secure world. The result of the one test made on
-the device is in §7.
+ran a blob, called SMC or touched the secure world. The one test on the device, a
+normal-world read run on the arm64 port on 2026-11-29, is §7.
 
 ## 1. Summary
 
 | Question | Answer | Strongest evidence |
 |---|---|---|
-| SPI reachable from the normal world? | Not in the stock configuration: the bus is reserved for the secure world by software. Whether a hardware lock exists as well is §7 | source, stock `Image.stock` strings, trustlet decompile |
+| SPI reachable from the normal world? | **No.** Reserved for the secure world by software in the stock configuration, and locked in hardware: a normal-world read of SPI2 ends in a bus error, while SPI0, SPI1 and SPI3 read cleanly (§7) | source, stock `Image.stock` strings, trustlet decompile, on-device read 2026-11-29 |
 | Which sensor? | Synaptics/Validity **VFS7xxx "Viper"**, revision Viper2 A0, not Egis | device tree, `dmesg` `type: viper`, driver constants, `libsynaFpSensorTestNwd.so` `vip2A0_*` |
 | Trustlet role | Capture control, matching, template sealing, auth tokens | strings and decompile of `ffffffff…0e.tlbin` and of the secure SPI driver `ffffffffd0…0e.tlbin` |
 | libfprint under Linux? | No driver exists. Raw capture needs a new SPI client, reverse engineering of the protocol and a new matcher | libfprint survey, kernel and DT state |
@@ -91,6 +92,8 @@ kernel declines to touch port 2, so nothing above shows that a different kernel 
 One argument the other way: the factory build (`CONFIG_SEC_FACTORY`) compiles the
 non-secure path, with `spi_sync` from the normal world, against the same bootloader and
 secure OS. That only makes sense if SPI2 is open to the normal world at boot. **[inf]**
+§7 refutes it for this firmware: SPI2 is locked in hardware. A factory device presumably
+runs another secure configuration. **[dump, inf]**
 
 ## 4. Which sensor is it?
 
@@ -129,6 +132,10 @@ Call chain: `fingerprintd` → HAL `lib/hw/fingerprint.default.so` (`ss_fingerpr
 
 ## 6. Can we capture an image and match under Linux without the secure world?
 
+**Closed by §7 (2026-11-29).** The first step below cannot be taken: SPI2 is locked in
+hardware, and only the secure world could open it. The rest of this section stays as the
+record of what the route would have needed.
+
 Raw capture is possible only with new code. "Unlock with the existing prints" is not.
 
 - **The bus has to come back.** The stock driver has no data path under the flag (§3.2).
@@ -151,20 +158,104 @@ a large project, with no end in sight.
 
 ## 7. Test on the device
 
-Not run. The rule allows a read of the bus only once it is established that the bus is
-not reserved, and §3 establishes that it is, by software, in the stock configuration.
-§3.4 argues against a hardware lock but does not prove it, and the read has a second
-danger: on this SoC an unclocked register block can hang the bus.
+Run on 2026-11-29 on the arm64 port. **Result: a hardware lock**,
+details at the end of this section.
 
-What the test would be: one read of `CH_CFG` at `0x14d40000`, no write to the controller,
-with `pclk_spi2` on, from a RECOVERY test kernel (`docs/hardware/CPUFREQ.md` §8.3), CP off.
-A clean read would mean software reservation only. An abort would mean a hardware lock,
-and the route of §6 stops there.
+**Why it can run now.** The study's rule allows a read of the bus only once it is established
+that the bus is not reserved. The reservation of §3 lives in the stock kernel's drivers
+and in the Kinibi trustlet. Under the arm64 port neither exists: no `vfs7xxx` driver, no
+trustlet loaded, every TEE driver off (bnuuyloader `t715/docs/SMP-MONITOR.md` §7.8),
+`spi@14d40000` disabled in the device tree. What is left is the hardware question of §3.4.
+
+**What changed from the 32-bit plan** (a read of `CH_CFG` from a RECOVERY test kernel,
+`docs/hardware/CPUFREQ.md` §8.3). No test kernel: the reads come from userspace, on the
+daily kernel, through `/dev/mem` (`CONFIG_DEVMEM=y`, `STRICT_DEVMEM` off in the 2.4.0
+config). **[src]**
+
+- An external abort on a load from EL0 reaches Linux as a SIGBUS to that process alone
+  (`arch/arm64/mm/fault.c`, `do_sea`). `SCR_EL3.EA` is 0 after the switch, so the abort
+  stays in the normal world and never reaches the monitor's panic loop
+  (`SMP-MONITOR.md` §7.6). **[src]**
+- If the abort arrives as an SError instead, arm64 Linux panics (the A53 and A57 have no
+  RAS extension): one reboot, `kernel.panic=10`. **[inf]**
+- The unclocked-bus hang: the clock framework reads `pclk_spi2` and `aclk_peric_66` on,
+  left as the bootloader set them (`clk_ignore_unused`). The script checks again right
+  before the run. **[dump]**
+
+**Files.**
+- `research/fingerprint/peek32.c`: one volatile 32-bit load through an `O_RDONLY`,
+  `PROT_READ` mapping. A SIGBUS prints `BUSERR`. Built with
+  `zig cc -target aarch64-linux-musl -static`; the load is a single `ldr w`.
+- `research/fingerprint/spi2-read.sh`: `--check` (preconditions, nothing read), `--run`,
+  and `--after` (after an unexpected reboot).
+
+**Procedure.**
+1. Calibration on SPI0, SPI1 and SPI3: disabled, no driver, clocked. This shows what an
+   open controller reads in its reset state. The script reads eight registers on each:
+   `CH_CFG`, `MODE_CFG`, `CS_REG`, `INT_EN`, `STATUS`, `PACKET_CNT`, `SWAP_CFG`,
+   `FB_CLK`.
+   - Left out: `CLK_CFG` (unused on this IP), `TX_DATA` (write-only), `RX_DATA` (a read
+     pops the FIFO), `PENDING_CLR` (write-to-clear).
+   - Never SPI4: it has a driver, and while runtime-suspended its clock is off.
+2. SPI2: `CH_CFG` alone, then the other seven registers.
+
+Every read runs in its own process, pinned to CPU 0, with a log line synced before it. For
+the run, `kernel.panic_on_rcu_stall`, `softlockup_panic` and `hung_task_panic` are set to
+1, so that a core stuck on the bus ends in a reset. They are restored on exit.
+`systemd-inhibit` holds off sleep.
+
+**Reading the result.**
+
+| Outcome | Meaning | §6 |
+|---|---|---|
+| SPI2 equals a calibration block, non-zero registers included | readable: the reservation was software only | open |
+| `BUSERR` on SPI2 | hardware lock, error response | stops |
+| SPI2 reads zero where the calibration does not | read-as-zero lock | stops |
+| A reboot, with a `TRY` line last in the log | SError panic or hang: hardware lock | stops |
+| Every controller reads zero | inconclusive: needs a write and a read-back, a separate decision | — |
+
+**Preconditions, 2026-11-29** (`--check`, nothing read; the verdict logic was exercised on
+four simulated outcomes):
+- arm64 2.4.0, CP off;
+- the four controllers disabled, with no driver;
+- `aclk_peric_66` and `pclk_spi0`–`3` on;
+- watchdog active, 30 s;
+- cable in.
+
+**Cost.** At worst, one reboot of the daily system, whose persistent root is synced before
+each read. Nothing is written to a controller, no SMC is made, and the sensor's pins are
+not touched.
+
+**Result, 2026-11-29.** Log: `research/fingerprint/spi2-read-20261129.log`.
+**[dump]**
+
+| Block | `CH_CFG` | `MODE_CFG` | `CS_REG` | `INT_EN` | `STATUS` | `PACKET_CNT` | `SWAP_CFG` | `FB_CLK` |
+|---|---|---|---|---|---|---|---|---|
+| SPI0 `0x14d20000` | 0 | 0 | `0x1` | 0 | 0 | 0 | 0 | 0 |
+| SPI1 `0x14d30000` | 0 | 0 | `0x1` | 0 | 0 | 0 | 0 | 0 |
+| SPI3 `0x14d50000` | 0 | 0 | `0x1` | 0 | 0 | 0 | 0 | 0 |
+| SPI2 `0x14d40000` | **bus error** | not read | not read | not read | not read | not read | not read | not read |
+
+- **The calibration could tell a zero lock apart.** The three open controllers read their
+  reset state, with `CS_REG` at 1 (chip select inactive).
+- **SPI2 gave a bus error.** Its `CH_CFG` read ends in SIGBUS, `si_code` 3 (`BUS_OBJERR`).
+  That is a synchronous external abort, taken by `do_sea`, which also sets the kernel's
+  `M` taint (`arch/arm64/mm/fault.c:799`).
+- **Only this block failed.** The calibration blocks share its clock state, bus and CMU, so
+  the bus answered with an error for this block alone.
+- **The tablet kept running.** No oops, no reboot; the sysctls came back to 0 and the sleep
+  inhibitor was released. The `M` taint stays until the next boot.
+
+**Conclusion.** SPI2 is secure-only in hardware, most likely through a TZPC decode set
+during the secure boot **[inf]**. The normal world cannot reach the sensor's bus, and only
+the secure world could open it. The arm64 port makes no secure call (`SMP-MONITOR.md`
+§7.8). The route of §6 stops here: no fingerprint reader under Omarchy on this tablet.
 
 ## 8. Not established
 
-1. Whether the SPI2 block has a hardware lock (TZPC), or is only avoided in software.
+1. Which hardware locks SPI2. §7 shows a lock; a TZPC decode is the likely mechanism.
+   It has not been read: the TZPC is itself out of the normal world's reach.
 2. The Viper capture protocol: register map, capture mode, frame format. It is in no
-   source or dump here and needs live work on a non-secure kernel.
+   source or dump here, and with the bus locked (§7) it cannot be studied live.
 3. The sealing key's derivation, and whether a stock template could ever be migrated: the
    trustlet keeps this in TrustZone.

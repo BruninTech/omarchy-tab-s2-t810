@@ -163,8 +163,9 @@ In short:
   headphones and headsets (4) and hardware video decoding (9) are done in 64 bits, not
   released yet (2026-11-28); USB host (5) and deep CPU idle states (7) are done in 64 bits
   (2.3.0 and 2.2.0).
-- **Studies first:** the grip sensors (10), MHL video out (11), the fingerprint reader (12),
-  calls without 2G and 3G (13).
+- **Studies first:** the grip sensors (10), MHL video out (11), calls without 2G and 3G (13).
+- **Closed:** the fingerprint reader (12): its bus is locked to the secure world in hardware
+  (2026-11-29).
 - **Alongside:** the fixes and the system below.
 
 Every function of the tablet that this port does not drive yet, or drives only in part, with what
@@ -186,7 +187,7 @@ place.
 | 9 | Hardware video decoding | H.264 in mpv and GStreamer on less CPU and battery | small kernel side | in 64 bits since 2.4.0: `s5p-mfc` as a module (the fork's patch 0016), the firmware, mpv's `hwdec=v4l2m2m-copy`, GStreamer's `v4l2h264dec` and `h264parse` |
 | 10 | Grip sensors | the radios' transmit power back-off, as on Android | study first | not started |
 | 11 | MHL video out | a screen or a TV on the USB port | study first: is the chip there? | not started |
-| 12 | Fingerprint reader | unlocking with a finger | one test decides; then very large | studied |
+| 12 | Fingerprint reader | unlocking with a finger | out of reach: the sensor's bus is locked to the secure world in hardware | closed (2026-11-29): one read of SPI2 ends in a bus error |
 | 13 | Calls without 2G and 3G (VoLTE) | calls once those networks are switched off | study; likely out of reach | not started |
 
 ### 1. Sleep (daily on the reference tablet since 2026-11-10, in 1.0.4)
@@ -370,11 +371,14 @@ on its bus; mainline has no SiI8240 driver, and the 5433's HDMI block would feed
 
 ### 12. Fingerprint reader
 
-A Synaptics Viper sensor on SPI2, which stock's setup leaves to the secure world
-(`docs/hardware/FINGERPRINT.md`). One read of SPI2's `CH_CFG` from a RECOVERY test kernel, CP
-off, decides (section 7): an abort means a hardware lock, and the end of it; a clean read opens a
-large project: an SPI client, the Viper protocol by reverse engineering with no specification, a
-libfprint driver and a matcher. The read can ride along with a sleep test session.
+**Closed on 2026-11-29.** A Synaptics Viper sensor on SPI2, which stock's setup leaves to the
+secure world (`docs/hardware/FINGERPRINT.md`). One read of SPI2's `CH_CFG` decided (section 7). It
+ran from userspace on the 64-bit system, through `/dev/mem`, after a calibration on SPI0, SPI1
+and SPI3. Those three read their reset state; SPI2 ends in a bus error, a synchronous external
+abort. SPI2 is locked to the secure world in hardware, and the 64-bit port makes no secure call,
+so the large project a clean read would have opened (an SPI client, the Viper protocol by reverse
+engineering, a libfprint driver and a matcher) cannot start. The tools and the log are in
+`research/fingerprint/`.
 
 ### 13. Calls without 2G and 3G
 

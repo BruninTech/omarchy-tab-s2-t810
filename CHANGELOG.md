@@ -13,6 +13,12 @@
   do. After a reinstall, set Android up again (section 9 of the guide): its system does not
   carry over, your apps' data does.
 
+- **The fingerprint reader is out of reach.** The study's one test ran on 2026-11-29: a
+  read of the sensor's SPI controller from the 64-bit system ends in a bus error, while three
+  other SPI controllers read cleanly. The bus is locked to the secure world in hardware, so the
+  reader cannot be driven from Linux (`docs/hardware/FINGERPRINT.md` section 7, the tools in
+  `research/fingerprint/`). Roadmap item 12 is closed.
+
 ## 2.4.0, pre-release
 
 The cameras, hardware video decoding, automatic brightness and the headphones in 64 bits; a
