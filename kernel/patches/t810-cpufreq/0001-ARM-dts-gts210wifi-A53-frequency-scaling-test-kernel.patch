@@ -137,7 +137,7 @@ index 000000000..847b9532b
 +		};
 +	};
 +
-+	cluster_a57_t715_opp_table: opp-table-t810-a57 {
++	cluster_a57_t810_opp_table: opp-table-t810-a57 {
 +		compatible = "operating-points-v2";
 +		opp-shared;
 +
@@ -159,12 +159,12 @@ index 000000000..847b9532b
 +&cpu3 { operating-points-v2 = <&cluster_a53_t715_opp_table>; };
 +
 +&cpu4 {
-+	operating-points-v2 = <&cluster_a57_t715_opp_table>;
++	operating-points-v2 = <&cluster_a57_t810_opp_table>;
 +	cpu-supply = <&buck2_reg>;
 +};
-+&cpu5 { operating-points-v2 = <&cluster_a57_t715_opp_table>; };
-+&cpu6 { operating-points-v2 = <&cluster_a57_t715_opp_table>; };
-+&cpu7 { operating-points-v2 = <&cluster_a57_t715_opp_table>; };
++&cpu5 { operating-points-v2 = <&cluster_a57_t810_opp_table>; };
++&cpu6 { operating-points-v2 = <&cluster_a57_t810_opp_table>; };
++&cpu7 { operating-points-v2 = <&cluster_a57_t810_opp_table>; };
 +
 +/*
 + * The rails cannot leave this stage's range, whatever a table says

@@ -117,7 +117,7 @@ new file mode 100644
 index 000000000..dbec75873
 --- /dev/null
 +++ b/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m3.dtsi
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,165 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Samsung Galaxy Tab S2 9.7 Wi-Fi (SM-T810), Exynos5433 - milestone 3:
@@ -270,6 +270,17 @@ index 000000000..dbec75873
 +		reg = <0>;
 +		power-supply = <&panel_pwr_reg>;
 +		reset-gpios = <&gpb0 4 GPIO_ACTIVE_LOW>;
++	};
++};
++
++/ {
++	panel_pwr_reg: regulator-panel-pwr {
++		compatible = "regulator-fixed";
++		regulator-name = "PANEL_PWR_EN";
++		gpio = <&gpf1 5 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++		startup-delay-us = <16000>;
++		regulator-boot-on;
 +	};
 +};
 diff --git a/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi b/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi

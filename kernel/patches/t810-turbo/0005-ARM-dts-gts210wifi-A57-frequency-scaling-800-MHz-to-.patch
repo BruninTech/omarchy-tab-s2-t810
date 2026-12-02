@@ -57,7 +57,7 @@ index 4379d9baa..2528186a9 100644
   *
   * cpu-supply comes with the tables: without it the OPP core changes the
   * clock and never the voltage (CPUFREQ.md section 2.3). cpu1-3 and cpu5-7
-@@ -100,12 +103,48 @@ cluster_a57_t715_opp_table: opp-table-t810-a57 {
+@@ -100,12 +103,48 @@ cluster_a57_t810_opp_table: opp-table-t810-a57 {
  		compatible = "operating-points-v2";
  		opp-shared;
  
@@ -107,8 +107,8 @@ index 4379d9baa..2528186a9 100644
  };
  
 @@ -125,16 +164,35 @@ &cpu4 {
- &cpu6 { operating-points-v2 = <&cluster_a57_t715_opp_table>; };
- &cpu7 { operating-points-v2 = <&cluster_a57_t715_opp_table>; };
+ &cpu6 { operating-points-v2 = <&cluster_a57_t810_opp_table>; };
+ &cpu7 { operating-points-v2 = <&cluster_a57_t810_opp_table>; };
  
 +/*
 + * The A57 cluster in the vendor kernel's state (decision D7,
