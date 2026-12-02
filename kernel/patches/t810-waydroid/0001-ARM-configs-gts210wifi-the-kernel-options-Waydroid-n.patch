@@ -31,7 +31,7 @@ index 2c7d892c2..5d04c41a9 100644
  CONFIG_NR_CPUS=8
  CONFIG_HIGHMEM=y
  CONFIG_CMDLINE="console=tty0 loglevel=8 clk_ignore_unused pd_ignore_unused panic=5 oops=panic s3c2410_wdt.tmr_atboot=1 exynos5433_sleep=dryrun"
-@@ -367,3 +367,21 @@ CONFIG_SND_SOC_SAMSUNG_GTS210_WM1814=m
+@@ -364,3 +364,21 @@ CONFIG_SND_SOC_SAMSUNG_GTS210_WM1814=m
  CONFIG_SECURITY=y
  CONFIG_SECURITY_LANDLOCK=y
  CONFIG_LSM="landlock"

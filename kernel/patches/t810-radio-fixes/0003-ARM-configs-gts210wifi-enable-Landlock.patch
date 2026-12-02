@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: elkir0 <elkir0@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 12:00:00 +0000
+Subject: [PATCH 3/3] ARM: configs: gts210wifi: enable Landlock
+
+pacman's download sandbox needs it: without it pacman stops with "Landlock
+is not supported by the kernel" and nothing can be installed on the device.
+Landlock is the only LSM enabled.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/configs/gts210wifi_defconfig | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm/configs/gts210wifi_defconfig b/arch/arm/configs/gts210wifi_defconfig
+index 000000000..000000000 100644
+--- a/arch/arm/configs/gts210wifi_defconfig
++++ b/arch/arm/configs/gts210wifi_defconfig
+@@ -358,3 +358,9 @@ CONFIG_GPIO_ARIZONA=m
+ CONFIG_DMADEVICES=y
+ CONFIG_PL330_DMA=m
+ CONFIG_SND_SOC_SAMSUNG_GTS210_WM1814=m
++
++# pacman's download sandbox restricts itself with Landlock, and refuses to run
++# without it. Landlock alone: this kernel has no other LSM.
++CONFIG_SECURITY=y
++CONFIG_SECURITY_LANDLOCK=y
++CONFIG_LSM="landlock"
+-- 
+2.52.0

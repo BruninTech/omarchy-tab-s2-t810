@@ -677,7 +677,7 @@ diff --git a/include/linux/soc/samsung/exynos-regs-pmu.h b/include/linux/soc/sam
 index c0fb498b0..4aeebd794 100644
 --- a/include/linux/soc/samsung/exynos-regs-pmu.h
 +++ b/include/linux/soc/samsung/exynos-regs-pmu.h
-@@ -640,10 +640,21 @@
+@@ -640,9 +640,20 @@
  					 | EXYNOS5420_KFC_USE_STANDBY_WFI3)
  
  /* For Exynos5433 */
@@ -687,7 +687,6 @@ index c0fb498b0..4aeebd794 100644
 +#define EXYNOS5433_WAKEUP_MASK1					(0x0614)
 +#define EXYNOS5433_WAKEUP_MASK2					(0x0618)
 +#define EXYNOS5433_EINT_WAKEUP_MASK1				(0x062C)
- #define EXYNOS5433_LLI_PHY_CONTROL				(0x0720)
  #define EXYNOS5433_USBHOST30_PHY_CONTROL			(0x0728)
 +#define EXYNOS5433_PMU_SPARE0					(0x0900)
 +#define EXYNOS5433_PMU_DEBUG					(0x0A00)
@@ -699,7 +698,7 @@ index c0fb498b0..4aeebd794 100644
  #define EXYNOS5433_PAD_RETENTION_MMC2_OPTION			(0x30C8)
  #define EXYNOS5433_PAD_RETENTION_TOP_OPTION			(0x3108)
  #define EXYNOS5433_PAD_RETENTION_UART_OPTION			(0x3128)
-@@ -657,6 +668,8 @@
+@@ -656,6 +667,8 @@
  #define EXYNOS5433_PAD_RETENTION_BOOTLDO_OPTION			(0x3248)
  #define EXYNOS5433_PAD_RETENTION_UFS_OPTION			(0x3268)
  #define EXYNOS5433_PAD_RETENTION_FSYSGENIO_OPTION		(0x32A8)

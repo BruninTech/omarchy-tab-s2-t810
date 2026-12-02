@@ -22,7 +22,7 @@ diff --git a/arch/arm/configs/gts210wifi_defconfig b/arch/arm/configs/gts210wifi
 index 5d04c41a9..e2fd6b9ae 100644
 --- a/arch/arm/configs/gts210wifi_defconfig
 +++ b/arch/arm/configs/gts210wifi_defconfig
-@@ -385,3 +385,74 @@ CONFIG_SQUASHFS_XZ=y
+@@ -382,3 +382,74 @@ CONFIG_SQUASHFS_XZ=y
  CONFIG_TUN=y
  CONFIG_VLAN_8021Q=y
  CONFIG_BRIDGE_VLAN_FILTERING=y
