@@ -144,6 +144,7 @@ arm32_build() {
     fi
     docker volume create "$VOLUME" >/dev/null
     mkdir -p "$OUT_DIR"
+    OUT_DIR="$(cd "$OUT_DIR" && pwd -P)"
 
     echo ">>> [arm32] Configuring ($DEFCONFIG_NAME${FRAGMENT_NAME:+ + $FRAGMENT_NAME})"
     run_make "$DEFCONFIG_NAME"
