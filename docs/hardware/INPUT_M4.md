@@ -1,6 +1,8 @@
-# Milestone 4 — Input devices (touchscreen + GPIO keys)
+# Milestone 4 — Input devices (touchscreen + touchkeys + GPIO keys)
 
-**Board file:** `arch/arm/boot/dts/samsung/exynos5433-gts28ltexx-m4.dts`
+> **SM-T810 (`gts210wifi`) port note (`stage1_tp.img` carry-over):** Touchkey configuration carries over from `stage1_tp.img` and `T810XXS2DTK2` (`tc350k_gts210_swap.fw` touchkey firmware mapping / swapped key layout on `SM-T810`), alongside Synaptics RMI4 touchscreen and GPIO keys (`t810-keys`). Physical touch/key verification on `SM-T810` awaits first boot.
+
+**Board file:** `exynos5433-gts210wifi.dts` (`exynos5433-gts28ltexx-m4.dts` in upstream 32-bit notes).
 → `exynos5433-gts28ltexx-m2.dts` + `exynos5433-gts28ltexx-m4.dtsi`.
 **Config fragment:** `arch/arm/configs/gts28ltexx_m4.config` (superset of
 `gts28ltexx_m2.config`, see below). **Mainline tree:** Linux 6.12,

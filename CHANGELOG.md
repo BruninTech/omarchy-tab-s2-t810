@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## SM-T810 (`gts210wifi` / `T810XXS2DTK2`) Port
+
+Ported [elkir0/omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2) (`SM-T715` / `gts28ltexx`) to **Samsung Galaxy Tab S2 9.7 Exynos Wi-Fi (`SM-T810` / `gts210wifi`)**, paired with [`BruninTech/bnuuyloader-t810`](https://github.com/BruninTech/bnuuyloader-t810):
+
+- **Boot & Installer (`boot/`, `boot/golden/`):**
+  - Ported DTBH board metadata (`gts210`, `0x347e`, `0x88668650`, `hw_rev=6:255`), `T8K1` (`0x314B3854`) slot magic, and `T810XXS2DTK2` `PARAM` SHA-256 verification (`check-param.py` + `boot/tests` 83 tests verified off-device).
+- **Mainline Linux 6.12 Kernel Patches (`kernel/patches/t810-*`):**
+  - Added `gts210wifi` board DTS (`SM-T810` rev06), `ANA38401` 9.7" `2048x1536` MIPI DSI panel driver (`t810-bringup/0005`), `CS5032` light sensor DTS/driver hook, `SM5703` charger policy updated for the 5870 mAh battery (`48`-point thermistor table, `4350/4300 mV` verified via `sm5703_charger_policy_test`), Wi-Fi-only `WM1814` audio routing without AIF2 baseband DAI (`t810-bringup/0015`), and `tc350k_gts210_swap.fw` touchkeys + hardware confirmations carried over from `stage1_tp.img`.
+  - **Removed LTE / Shannon modem stack completely:** Deleted `modem/`, `research/modem/`, `kernel/patches/t715-{modem,linkpm}/`, `device/modem-*.sh`, `arm64/rootfs/pkg/{t715-modem,omatel-agent,omaphone,omamessages}/`, `VoiceCall.conf` UCM profiles, cellular quick-settings/onboarding patches (`0010`–`0013` and `omamobile.call`), and the `modem` health check.
+- **ARM64 Rootfs, Tooling & Off-Device Tests (`arm64/`, `device/`):**
+  - Updated `t810-arm64-health` (23 checks, `2048x1536` DSI mode), `t810-autobrightness` (`cs5032`), `t810-sleep` (Wi-Fi/BT only), `install-wifi.sh` (`nvram_net.txt` + `bcm4358A3_V0096.0163.hcd`), Linux x86_64 host fallbacks (`sha256sum`, `md5sum`, `stat -c`, `df -BG`), and offline test suites.
+  - **Verification boundary:** Off-device test suites, `PARAM` checks, `sm5703_charger_policy_test`, and `bnuuyloader-t810` Unicorn loader tests are verified; physical first-boot testing on the target `SM-T810` unit is pending.
+
+---
+
+## Upstream SM-T715 Release History (by `elkir0`)
+
+The entries below preserve upstream `elkir0/omarchy-tab-s2` history (`2.4.0` and earlier on `SM-T715`):
 
 - **Waydroid is pointed at the GPU before each start.** After a reinstall, Android set up
   through Waydroid's own app entry skipped the image's set-up, so Waydroid was never told which

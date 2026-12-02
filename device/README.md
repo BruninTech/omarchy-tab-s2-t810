@@ -1,18 +1,15 @@
-# Device scripts (SM-T715)
+# Device scripts (SM-T810)
 
-Scripts that drive the tablet from the Mac. They were written during the
-2026-10-28/29 sessions, and every one ran on the tablet. They assume:
+Scripts that drive the tablet from the host, ported to **`SM-T810` (`gts210wifi`)** (with `SM-T715` / modem / Mac assumptions removed or adapted for Linux hosts; physical on-device test runs on `SM-T810` are still pending). They assume:
 
-* the tablet on USB, which they find by its ADB model, `SM_T715` (other
-  Android devices may be plugged in; scripts never pick them);
+* the tablet on USB, which they find by its ADB model (`SM_T810` / `gts210wifi`);
 * Linux reachable over the USB gadget at `172.16.42.1` (`tssh`);
 * heimdall built in `src/heimdall/build/bin/`;
-* raw logs go to `$T715_PRIVATE/boottests` (default
-  `$T715_PRIVATE/boottests`), never into the repo.
+* raw logs go to `$T810_PRIVATE/boottests` (never into the repo).
 
 Safety rules they follow (see `docs/`):
 
-* heimdall writes **RECOVERY only**. Never BOOTLOADER, EFS, RADIO or PARAM.
+* heimdall writes **RECOVERY only**. Never BOOTLOADER, EFS, or PARAM (`SM-T810` `t810.pit` has no RADIO/CDMA-RADIO/m9kefs partitions).
 * USERDATA is changed from Android only (`/sdcard/linux`), followed by
   `sync; sleep 45; sync`. Linux mounts it read-only.
 * Leave Linux with `systemctl reboot` (a software reset), never a watchdog.

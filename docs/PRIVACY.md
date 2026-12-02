@@ -26,8 +26,8 @@ git config core.hooksPath .githooks
 - `pre-push` refuses a push that would send a commit with another identity, a time of day, or
   something the checks above refuse, in its message or its diff.
 
-The private lists live outside the repository, in `$T715_PRIVATE_DIR/privacy/`
-(`~/dev/sm-t715-private/privacy/` by default): `identifiers.txt`, `wifi-addr`,
+The private lists live outside the repository, in `$T810_PRIVATE_DIR/privacy/`
+(`~/dev/sm-t810-private/privacy/` by default): `identifiers.txt`, `wifi-addr`,
 `blacklist.tsv` (category, tab, value) and `known-public.sha256`, the hashes of the matches
 the published tree already carries (common words and synthetic test values), which are not
 checked again. Without the lists the hooks run the generic checks only, and say so. A match

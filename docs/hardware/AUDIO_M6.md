@@ -1,4 +1,6 @@
-# Milestone 6a — audio hardware description (WM1814)
+# Milestone 6a — audio hardware description (WM1814, Wi-Fi-only `SM-T810`)
+
+> **SM-T810 (`gts210wifi`) port note:** Ported from `T810XXS2DTK2` / LineageOS 18.1 `mixer_paths*.xml` and cross-checked with `stage1_tp.img`: `SM-T810` uses the same **WM1814 (`samsung,gts210-wm1814`, `gts210_wm1814.c`)** codec, with **AIF2 cellular baseband DAI links and `VoiceCall.conf` completely removed** (`bnuuyloader-t810/t810/kernel/patches/0015*`, `0018*`; `patch --dry-run` verified). Physical audio playback/jack runtime test on `SM-T810` is pending first boot. Upstream study follows below.
 
 **Scope.** This milestone describes the audio hardware of the Galaxy Tab S2
 8.0 LTE (SM-T715, `gts28ltexx`) in the mainline 6.12 device tree: the Cirrus/

@@ -1,4 +1,6 @@
-# GPU (Mali-T760 MP6, panfrost) — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# GPU (Mali-T760 MP6, panfrost) — Exynos 5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Both models use the Exynos 5433 Mali-T760 MP6 (`gpu@14ac0000`, `BUCK6`, G3D PLL/ABB) carried over into `exynos5433-gts210wifi.dts`; `bnuuyloader-t810/t810/kernel/patches/0019*` adds ASV fuse guarding. Runtime GPU/DVFS verification on physical `SM-T810` hardware is pending first boot. Upstream study follows below.
 
 Build-tested only (no device interaction). This milestone turns on the
 SoC's Mali-T760 with the mainline `panfrost` driver so that Mesa (panfrost +

@@ -1,6 +1,8 @@
-# Board device tree and defconfig — SM-T715 (gts28ltexx)
+# Board device tree and defconfig — `SM-T810` (`gts210wifi`) / upstream `SM-T715` (`gts28ltexx`)
 
-The validated base of the mainline 6.12 arm32 port is two files in
+> **SM-T810 (`gts210wifi`) port note:** On `SM-T810`, the active 64-bit DTS/defconfig live in `bnuuyloader-t810/t810/kernel/` (`exynos5433-gts210wifi.dts` / `gts210wifi_daily_defconfig`, derived from `T810XXS2DTK2` DTB + `stage1_tp.img` + LineageOS 18.1), with 9.7" `ANA38401`, `CS5032`, 5870 mAh `SM5703`, Wi-Fi-only `WM1814`, and no modem nodes. Historical 32-bit `gts28ltexx` validation notes follow below.
+
+The validated base of the upstream mainline 6.12 arm32 port is two files in
 `src/linux-6.12`:
 
 - `arch/arm/boot/dts/samsung/exynos5433-gts28ltexx.dts` (board file,

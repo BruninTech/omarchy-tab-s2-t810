@@ -1,8 +1,6 @@
-# Installing Omarchy on the Samsung Galaxy Tab S2
+# Installing Omarchy on the Samsung Galaxy Tab S2 (legacy 32-bit notes)
 
-> **Legacy.** This guide installs the 32-bit release (1.0.5), which is no longer developed. It is
-> also the starting point of the 64-bit port's long route today; the 64-bit system and how to
-> install it: [the README](../README.md) and [ARM64.md](ARM64.md).
+> **Legacy & SM-T810 (`gts210wifi`) note:** This guide documents upstream `elkir0/omarchy-tab-s2`'s legacy 32-bit `SM-T715` (`1.0.5`) release (including cellular LTE). It has been superseded by the **64-bit `SM-T810` (`gts210wifi` / `T810XXS2DTK2`)** Wi-Fi-only port in [INSTALL-ARM64.md](INSTALL-ARM64.md) and [ARM64.md](ARM64.md). Note that `SM-T810` has no cellular modem (`RADIO`/`CDMA-RADIO`/`m9kefs` partitions do not exist in `t810.pit`).
 
 
 The install guide for the 1.0 releases, 1.0 Beta 1, then 1.0.1, then 1.0.2,

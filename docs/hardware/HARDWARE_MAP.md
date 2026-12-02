@@ -1,6 +1,24 @@
-# SM-T715 (Galaxy Tab S2 9.7, GTS2) hardware map — stock 3.10 DT → mainline 6.12
+# SM-T810 (`gts210wifi`) & upstream SM-T715 (`gts28ltexx`) hardware map — stock 3.10 DT → mainline 6.12
 
-Source of truth: `dumps/live_fdt.dts` (decompiled stock DTB, Samsung 3.10
+## SM-T810 (`gts210wifi`) vs SM-T715 (`gts28ltexx`) Verified Hardware Diff
+
+Derived directly from `T810XXS2DTK2` (`sboot.bin`, `param.bin`, stock DTB), `t810.pit`, LineageOS 18.1 (`gts210wifi`), and prior `stage1_tp.img` Linux bring-up on this unit:
+
+| Subsystem | SM-T715 (`gts28ltexx`) | SM-T810 (`gts210wifi`) | Verification Status |
+|---|---|---|---|
+| SoC / RAM | Exynos 5433 (A57/A53), 3 GB | **Same Exynos 5433**, 3 GB | Build & Unicorn loader verified |
+| Cellular Modem | Shannon SS333 / MIPI-LLI / `sec_modem_v1` | **ABSENT (Wi-Fi-only; no CP firmware, no `RADIO`/`CDMA-RADIO`/`m9kefs`)** | Modem stack stripped completely |
+| Display Panel | 8.0" `S6E3HA2` (`1536x2048` portrait) | **9.7" `ANA38401` (`ana38401_qxga`, `2048x1536` landscape FB `0x23E68CD8`, scale 2 -> `1024x768`)** | DT/driver ported, `kboot-t810-splash` tested in Unicorn; panel runtime pending boot |
+| Light Sensor | Capella `CM36652` | **Dyna Image `CS5032` (`dyna,cs5032` @ `0x1c` on `hsi2c_10` `0x14de0000`)** | Lux math Unicorn-verified (`patch 0017`); hardware probe pending boot |
+| Battery / Charger | 4000 mAh `SM5703`, 48-pt thermistor | **5870 mAh `SM5703`, 48-pt thermistor (`429..3504` / `900..-200`), `4350/4300 mV`** | `sm5703_charger_policy_test` PASS; hardware read pending boot |
+| Audio | `WM1814` + cellular AIF2 / `VoiceCall.conf` | **`WM1814` (`gts210_wm1814.c`), AIF2 baseband DAI & `VoiceCall.conf` removed** | `patch --dry-run` on `0018*` PASS, `stage1_tp.img` codec confirmed; runtime pending boot |
+| Wi-Fi / BT | `BCM4358` PCIe/UART3 | **`BCM4358` (`nvram_net.txt` + `bcm4358A3_V0096.0163.hcd`)** | Offline checks + `stage1_tp.img` confirmed; runtime pending boot |
+| Touch / Touchkeys | Synaptics RMI4 + `tc300k` | **Synaptics RMI4 + `tc350k_gts210_swap.fw` (`stage1_tp.img` carry-over)** | Offline tests PASS; runtime pending boot |
+| Cameras | `S5K4H5` + `S5K6B2` | **`S5K4H5` + `S5K6B2` (`stage1_tp.img` + `T810XXS2DTK2` DTB confirmed)** | Offline package tests PASS; runtime pending boot |
+
+> **Historical upstream table below:** Retains upstream `SM-T715` (`live_fdt.dts`, 211 nodes) parse notes for Exynos 5433 SoC block reference; board-specific differences for `SM-T810` above supersede it.
+
+Source of truth (upstream reference): `dumps/live_fdt.dts` (decompiled stock DTB, Samsung 3.10
 `kernel_universal5433`, board `exynos5433-GTS2`), parsed with
 [`hwmap_extract.py`](hwmap_extract.py) (211 enabled `compatible` nodes).
 Mainline references: `src/linux-6.12` (driver `file:line` = the line of

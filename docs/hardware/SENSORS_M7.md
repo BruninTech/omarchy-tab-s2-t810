@@ -1,6 +1,8 @@
-# Milestone 7 — Motion sensors (LSM6DS3 + YAS537) and cover Hall switch
+# Milestone 7 — Motion sensors (LSM6DS3 + YAS537 + CS5032 ALS) and cover Hall switch
 
-**Board file:** `arch/arm/boot/dts/samsung/exynos5433-gts28ltexx-m7.dts`
+> **SM-T810 (`gts210wifi`) port note:** `LSM6DS3` IMU, `YAS537` magnetometer, and Hall switch carry over (cross-checked with `T810XXS2DTK2` DTB and `stage1_tp.img`), while the **ambient light sensor differs**: `SM-T810` uses **Dyna Image `CS5032` (`dyna,cs5032` at `0x1c` on `hsi2c_10` `0x14de0000`)** instead of `SM-T715`'s `CM36652` (`bnuuyloader-t810/t810/kernel/patches/0017*`, lux math Unicorn-verified; `arm64/tests/autobrightness/run.sh` 28/28 PASS). On-device sensor probe is pending first boot. Upstream study follows below.
+
+**Board file:** `exynos5433-gts210wifi.dts` (`exynos5433-gts28ltexx-m7.dts` in upstream 32-bit notes).
 → `exynos5433-gts28ltexx-m2.dts` + `exynos5433-gts28ltexx-m7.dtsi`.
 **Config fragment:** `arch/arm/configs/gts28ltexx_m7.config` (superset of
 `gts28ltexx_m2.config`, see §5). **Mainline tree:** Linux 6.12,

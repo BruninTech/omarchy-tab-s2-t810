@@ -1,6 +1,8 @@
 # Milestone 5 — Wi-Fi (BCM4358 / PCIe / brcmfmac) and Bluetooth (BCM4358 / UART3 / hci_bcm)
 
-SM-T715 (gts28ltexx), mainline 6.12 arm32. Deliverables:
+> **SM-T810 (`gts210wifi`) port note:** Cross-checked against `T810XXS2DTK2`, LineageOS 18.1, and `stage1_tp.img`: `SM-T810` uses the same `BCM4358` PCIe/UART3 combo with **`nvram_net.txt`** and Bluetooth patch RAM **`bcm4358A3_V0096.0163.hcd`**, and `t810-wifi-guard` drops all cellular modem coexistence references. Offline `sleep`/`usb-link` checks pass; runtime association on `SM-T810` awaits first boot.
+
+SM-T715 (upstream notes; ported to `SM-T810` `gts210wifi`), mainline 6.12 arm32. Deliverables:
 `arch/arm/boot/dts/samsung/exynos5433-gts28ltexx-m5.dtsi` (+ `-m5.dts`
 wrapper), one `Makefile` line, `arch/arm/configs/gts28ltexx_m5.config`
 (this document). Sources used: `dumps/live_fdt.dts` (the device's

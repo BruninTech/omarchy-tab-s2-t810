@@ -108,9 +108,8 @@ cost.
 
 ## In the 64-bit image
 
-2026-11-28: the user space half of §4's steps 2 and 4, in `arm64/rootfs/`. Step 1 (the
-`s5p-mfc` module and the board's `&cmu_mfc` clock parent) is the kernel build's. Not yet run on
-the tablet.
+User space configuration (ported from upstream's `t715` 2026-11-28 tree to `t810`, offline-verified via `arm64/tests/video/run.sh`; physical playback on SM-T810 awaits first boot). Step 1 (the
+`s5p-mfc` module and the board's `&cmu_mfc` clock parent) is in the `t810` kernel patch series.
 
 - **Firmware.** `install-mfc.sh` (Dockerfile step 4, so in both images) takes `s5p-mfc-v8.fw`
   from Arch Linux ARM's signed `linux-firmware-other` (20261124-1), as `install-wifi.sh` takes
@@ -121,12 +120,12 @@ the tablet.
   `/usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc`. The MANIFEST records both, the
   smoke check checks the pin.
 - **mpv**, with ffmpeg, v4l-utils (`v4l2-ctl`) and yt-dlp, comes with Omarchy's base list.
-  `/etc/mpv/t715-video.conf` (overlay) sets `hwdec=v4l2m2m-copy`,
+  `/etc/mpv/t810-video.conf` (overlay) sets `hwdec=v4l2m2m-copy`,
   `hwdec-codecs=h264,vp8,mpeg2video,mpeg4`,
   `ytdl-format=bestvideo[vcodec^=avc1][height<=1080]+bestaudio/best` and
   `vd-lavc-o=num_output_buffers=6`. mpv 0.42 reads one system-wide file, `/etc/mpv/mpv.conf`,
   which omarchy-settings ships with `hwdec=auto-safe` (a list without V4L2 decoders):
-  `configure-omarchy.sh` ends it with `include=/etc/mpv/t715-video.conf`. omarchy-settings is
+  `configure-omarchy.sh` ends it with `include=/etc/mpv/t810-video.conf`. omarchy-settings is
   held by IgnorePkg, so no upgrade drops the line; `~/.config/mpv/mpv.conf` still overrides it.
 - **Buffers.** Of the two caps in the risks above, only the bitstream one is set. FFmpeg's
   `h264_v4l2m2m` asks for 16 output buffers of width x height x 3/4 bytes, about 1.5 MiB at
@@ -154,12 +153,12 @@ the tablet.
 
 **On the tablet**, as the user (the video group, no root):
 
-1. `t715-video-check` prints whether `s5p_mfc` is loaded and the driver bound, the firmware's
+1. `t810-video-check` prints whether `s5p_mfc` is loaded and the driver bound, the firmware's
    size and sha256 against the pin, the V4L2 nodes named `s5p-mfc` (`s5p-mfc-dec`,
    `s5p-mfc-enc`), `v4l2-ctl --list-formats-out` of the decoder, `CmaFree` and `CmaTotal`,
    FFmpeg's V4L2 decoders, mpv's include and GStreamer's `v4l2h264dec` and `h264parse`. A
    missing part or tool is a "not present" line, and the exit status stays 0.
-2. `t715-video-check --bench 1080p.mp4` decodes the file with FFmpeg twice, `-c:v h264_v4l2m2m`
+2. `t810-video-check --bench 1080p.mp4` decodes the file with FFmpeg twice, `-c:v h264_v4l2m2m`
    and software (video only, `-f null -`), and prints frames, wall time, fps and CPU seconds of
    each; with GStreamer's elements present it also runs the MP4 pipeline
    `filesrc ! qtdemux ! h264parse ! v4l2h264dec ! fakesink` and prints the same figures

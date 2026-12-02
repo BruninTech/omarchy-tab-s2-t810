@@ -5,7 +5,7 @@ camera app, shown as **Camera** (Rust, GTK 4 and libadwaita, on libcamera
 directly): a full-screen viewfinder, tap to focus, full-resolution photos,
 video with sound, lens switching by zoom. This package (the 64-bit image's
 `arm64/rootfs/pkg/omacam`; the armv7h original is `image/pkg/omacam`) makes
-it the finger-friendly camera of the SM-T715 image, next to `t715-camera`'s
+it the finger-friendly camera of the SM-T810 image, next to `t810-camera`'s
 one-shot Photo and Selfie entries.
 
 ## Differences from upstream's package
@@ -24,11 +24,11 @@ one-shot Photo and Selfie entries.
   `~/.config/omacam/lenses.toml`, before the built-in Pixel 7 Pro table),
   an optional per-lens `preview_fps` that caps the preview's frame rate,
   and an optional table-level `merge_threads` that caps the Night/HDR
-  burst merge's thread pool. The SM-T715 debayers its camera image on the
+  burst merge's thread pool. The SM-T810 debayers its camera image on the
   CPU, which costs about 1.2 cores at 15 fps for a 1640x1228 preview — at
   the default 30 fps the tablet heats for nothing the eye can see — and a
   7-thread merge (8 cores less one) took the CPU to 82 °C in 17 s. The
-  tablet's own table (`t715-camera`'s `/etc/omacam/lenses.toml`) sets
+  tablet's own table (`t810-camera`'s `/etc/omacam/lenses.toml`) sets
   `preview_fps = 15` and `merge_threads = 2`; without the keys the
   behaviour is exactly upstream's.
 
@@ -42,7 +42,7 @@ one-shot Photo and Selfie entries.
 - **libcamera** for the Galaxy Tab S2's cameras: the version constraint
   (`libcamera>=0.7, libcamera<0.8`) is satisfied by this repository's own
   `libcamera 0.7.2-4.3` package for the Tab S2 (the sensor support the
-  stock one lacks), built into `[t715-omarchy]`, which the image declares
+  stock one lacks), built into `[t810-omarchy]`, which the image declares
   before ALARM's repositories, so it takes precedence for omacam too.
 - **PipeWire** for video sound: `gst-plugin-pipewire` is a runtime depend
   (the microphone), served by ALARM.

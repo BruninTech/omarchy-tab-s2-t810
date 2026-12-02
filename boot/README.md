@@ -2,8 +2,8 @@
 
 | Path | What |
 |---|---|
-| `initramfs/init` | the initramfs's `/init` (busybox sh, PID 1): image mode, persistent root, knobs, debug shell; the installer of the 64-bit system and its rescue (`t715.golden`) |
-| `golden/` | what the installer writes into PARAM: the loader's logo (`logo.jpg`), the sha256 of PARAM's first `extent` bytes before (`stock.sha256`) and after (`loader.sha256`), one line each per stock PARAM the installer knows, paired by line number, the members of a stock archive (`stock.members`: sha256, size and name of each picture, to say on screen how an unknown PARAM differs), the one `bootloader` it is made for, the `release`; `check-param.py` checks a PARAM dump against them on a computer (`--members` lists a dump's members) |
+| `initramfs/init` | the initramfs's `/init` (busybox sh, PID 1): image mode, persistent root, knobs, debug shell; the installer of the 64-bit system and its rescue (`t810.golden`) |
+| `golden/` | what the installer writes into PARAM: the loader's logo (`logo.jpg`), the sha256 of PARAM's first `extent` bytes before (`stock.sha256`) and after (`loader.sha256`), one line each per stock PARAM the installer knows (`T810XXS2DTK2`), paired by line number, the members of a stock archive (`stock.members`: sha256, size and name of each picture, to say on screen how an unknown PARAM differs), the one `bootloader` (`T810XXS2DTK2`) it is made for, the `release`; `check-param.py` checks a PARAM dump against them (`--members` lists a dump's members) |
 | `build-initramfs.sh` | builds the initramfs (busybox, static e2fsck, the kernel's modules, knobs; with `--paramrescue`, the loader the rescue puts back), reproducibly, in Docker |
 | `pack-test-recovery.sh` | packs kernel, DTB and initramfs into a RECOVERY image, or a BOOT image with `--boot` |
 | `samsung_bootimg.py` | Samsung boot image and DTBH reader/writer |
@@ -59,6 +59,8 @@ journal replay, so after an unclean Android shutdown a freshly copied
 file can look stale. The initramfs logs a warning in that case.
 
 ### Knobs (kernel command line, or `--knobs` at build time; the command line wins)
+
+> **SM-T810 (`gts210wifi`) port note:** Upstream 32-bit tables below used `t715.*` / `gts28ltexx*`; on `SM-T810`, all initramfs knobs, paths, and slot/golden logic use `t810.*` (`t810.rootimg`, `t810.shell`, `t810.failwait`, `t810.paramrescue`, `t810.golden`, `/run/t810/`, `/var/lib/t810/`, `T8K1` CACHE slot magic, `T810XXS2DTK2` PARAM extent `7340032`), and `SM-T810` has no cellular modem or `EFS-backup` telephony dependency (stock `PARAM` and `EFS` backups stay read-only safety dumps). Note also Linux host builds replace Docker/macOS `shasum` assumptions.
 
 | Knob | Default | Effect |
 |------|---------|--------|
@@ -267,12 +269,15 @@ Rules:
   partition find no name for it after a fallback boot, since S-Boot's data
   has changed: they must look at the loader's part, as the rescue does.
 
-### The installer of the 64-bit system (`t715.golden`)
+### The installer of the 64-bit system (`t810.golden`)
 
-Built with `--golden boot/golden` (which turns the knob on), this initramfs is the 2.4.0
-release's installer (2.0.0's, plus the reinstall below), in BOOT and RECOVERY:
+Built with `--golden boot/golden` (which turns the `t810.golden` knob on), this initramfs is the `SM-T810` installer, in BOOT and RECOVERY:
 [docs/INSTALL-ARM64.md](../docs/INSTALL-ARM64.md) is
-the user's guide, and its section 7 the short account. The code is the part of `initramfs/init`
+the user's guide, and its section 7 the short account. Notice that for `SM-T810` (`gts210wifi`):
+- `boot/golden/bootloader` is `T810XXS2DTK2`; `boot/golden/extent` is `7340032` (`7 MiB` inside `8 MiB` `mmcblk0p8`);
+- `boot/golden/logo.jpg` is `bnuuyloader-t810`'s `kboot-t810-splash-logo.jpg` (`2048x1536`);
+- `stock.sha256` / `loader.sha256` / `stock.members` match `T810XXS2DTK2`'s `param.bin` (tested by `boot/golden/check-param.py` and `boot/tests/`).
+The code is the part of `initramfs/init`
 headed "Golden"; in order:
 
 | Step | Function | What |

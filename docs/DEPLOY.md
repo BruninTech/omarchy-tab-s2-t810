@@ -1,6 +1,8 @@
-# Deploying Omarchy on a new SM-T715
+# Deploying Omarchy on a new SM-T810 (`gts210wifi`) — legacy 32-bit notes
 
-This guide takes a fresh Samsung Galaxy Tab S2 8.0 LTE (SM-T715,
+> **SM-T810 (`gts210wifi`) port note:** This document preserves upstream `SM-T715` 32-bit bring-up instructions for historical reference. For the active **64-bit `SM-T810` (`T810XXS2DTK2`)** deployment flow, see [INSTALL-ARM64.md](INSTALL-ARM64.md), [ARM64.md](ARM64.md), and [arm64/README.md](../arm64/README.md). On `SM-T810` (`t810.pit`): `SM-T810` is Wi-Fi-only (`RADIO`/`CDMA-RADIO`/`m9kefs` do not exist), `BOOT` is p9 (14 MiB), `RECOVERY` is p10 (16 MiB), `PARAM` is p8 (8 MiB), `CACHE` is p20, `USERDATA` is p21, and Linux host builds replace macOS `hdiutil`/`md5`.
+
+This guide originally took a fresh Samsung Galaxy Tab S2 8.0 LTE (SM-T715,
 `gts28lte`) to Omarchy (Hyprland and the Omarchy shell with the
 omarchy-mobile touch layer) on a mainline 6.12 kernel. Two setups: Android
 kept as the normal boot with Omarchy one `adb reboot recovery` away

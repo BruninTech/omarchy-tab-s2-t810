@@ -1,4 +1,6 @@
-# GPS: from the BCM4752 to GeoClue
+# GPS: from the BCM4752 to GeoClue (`SM-T810` / upstream `SM-T715` notes)
+
+> **SM-T810 (`gts210wifi`) port note:** Legacy 32-bit `BCM4752` study (note `T810XXS2DTK2` / `gts210wifi` GNSS GPIO/sensor hub config also remains unported on arm64 — see `arm64/rootfs/on-device-README.md`). Upstream `SM-T715` notes follow below.
 
 Study and results of 2026-10-31, on branch `t715-gps`. No coordinates here, nor any raw NMEA.
 

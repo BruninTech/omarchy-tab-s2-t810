@@ -1,4 +1,6 @@
-# Thermal protection — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# Thermal protection — Exynos 5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Exynos 5433 5-zone TMU configuration (`tmu_atlas0/atlas1/g3d/apollo/isp`, 110 °C / 115 °C trips) carries over directly to `exynos5433-gts210wifi.dts`; physical thermal soak on `SM-T810` awaits first boot. Upstream study follows below.
 
 Build-tested only (no device interaction). Until now the mainline kernel
 ran with no thermal management at all: no TMU driver bound, no thermal

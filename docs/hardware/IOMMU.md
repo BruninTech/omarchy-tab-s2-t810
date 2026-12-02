@@ -1,4 +1,6 @@
-# DECON System MMU — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# DECON System MMU — Exynos 5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Same Exynos 5433 DECON/Panfrost System MMU behavior carries over; `arm64/rootfs/` ships the `t810-dmabuf-check-shim.c` preload shim and `bnuuyloader-t810/t810/kernel/patches/0008*` disables System MMUs cleanly on arm64 (`pending physical SM-T810 first boot`). Upstream study follows below.
 
 Build-tested only; no device was touched. Goal: let exynos-drm import the
 non-contiguous dma-bufs that panfrost allocates (today rejected with "buffer

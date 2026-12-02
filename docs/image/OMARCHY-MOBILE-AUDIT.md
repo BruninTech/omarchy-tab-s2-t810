@@ -1,5 +1,7 @@
 # What we took from omarchy-mobile, and what we did not
 
+> **SM-T810 (`gts210wifi`) port note:** Upstream audit (`2026-10-30`) targeted `SM-T715` 32-bit with telephony/modem plans. In this `SM-T810` port, the entire telephony/modem stack (`omatel-agent`, `omaphone`, `omamessages`, `t715-modem`, cellular UI tiles) is omitted because `SM-T810` has no cellular modem, and active packages live under `arm64/rootfs/pkg/`.
+
 Audit of 2026-10-30. It compares this image with omarchy-mobile at `5f7ba48`, the
 commit we integrated, and at `9332a78`, 47 commits later: every package, the touch
 shell, the Omarchy patches and the telephony plan. Nothing was changed by it.

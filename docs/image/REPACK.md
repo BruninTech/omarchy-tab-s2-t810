@@ -1,6 +1,8 @@
-# Repacking Omarchy's packages for armv7h
+# Repacking Omarchy's packages (legacy `armv7h` notes)
 
-The SM-T715 runs a 32-bit Arch Linux ARM userland (`armv7h`). Omarchy's
+> **SM-T810 (`gts210wifi`) note:** Legacy 32-bit repack notes for `SM-T715` (`armv7h`). On 64-bit `SM-T810` (`aarch64`), native Arch/Omarchy `aarch64` packages are used directly (`arm64/rootfs/`).
+
+The SM-T715 ran a 32-bit Arch Linux ARM userland (`armv7h`). Omarchy's
 repository (`https://pkgs.omarchy.org/stable/<arch>/`) only publishes `x86_64`
 and `aarch64`, but most of its packages contain no compiled code:
 

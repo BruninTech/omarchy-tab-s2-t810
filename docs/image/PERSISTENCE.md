@@ -1,4 +1,6 @@
-# Persistence: keeping settings across reboots (decided: persistent root)
+# Persistence: keeping settings across reboots (legacy 32-bit note)
+
+> **SM-T810 (`gts210wifi`) note:** Historical design note for legacy 32-bit image/persistent mode (`t715.persist`). On 64-bit `SM-T810`, persistent root is managed by `boot/initramfs/init` (`t810.persist` / `omarchy-arm64`) as documented in [docs/INSTALL-ARM64.md](../INSTALL-ARM64.md).
 
 Today nothing survives a reboot. The root image is read-only on USERDATA
 (`/sdcard/linux/rootfs-omarchy.img`) with a RAM overlay, so each boot asks

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0
 #
-# /init of the SM-T810 (Galaxy Tab S2 8.0 LTE) initramfs: busybox sh, PID 1.
+# /init of the SM-T810 (Galaxy Tab S2 9.7 Wi-Fi) initramfs: busybox sh, PID 1.
 #
 # Boots the Arch Linux ARM image stored as a FILE on Android's USERDATA
 # partition, without ever writing to that partition (image mode; for the

@@ -1,4 +1,6 @@
-# CPU frequency scaling — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# CPU frequency scaling — Exynos 5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** `SM-T810` shares the Exynos 5433 A53/A57 clusters and `S2MPS13` rails (`BUCK2`/`BUCK3`); `bnuuyloader-t810/t810/kernel/patches/0019*` enforces the 5-word ASV fuse check and keeps A57 > 1.2 GHz gated until physical `SM-T810` validation. (`SM-T810` has no cellular modem CP to trigger modem eFuse risks.) Upstream `SM-T715` study follows below.
 
 Paper study, 2026-10-30. **No device was touched and nothing was built.** No
 kernel file changed; this document is the only file added. Every step below

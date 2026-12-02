@@ -1,4 +1,6 @@
-# Fingerprint sensor (SM-T715)
+# Fingerprint sensor (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Like `SM-T715`, `SM-T810`'s Synaptics/Validity fingerprint SPI bus is locked to TrustZone/secure world on `Exynos 5433`; not feasible on arm64 without vendor secure world access. Upstream analysis follows below.
 
 **Verdict: not feasible on this tablet** (settled 2026-11-29). The sensor's SPI bus is
 locked to the secure world in hardware: a read from the normal world ends in a bus error

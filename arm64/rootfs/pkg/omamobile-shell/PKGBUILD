@@ -79,7 +79,7 @@
 #   0017 tablet-autobrightness-tile  the Auto brightness tile over
 #        t810-autobrightness.service: on while the unit is active; a tap
 #        enables+starts or stops+disables it through polkit
-#        (t810-autobrightness@on|off.service); shown only with the CM36652
+#        (t810-autobrightness@on|off.service); shown only with the CS5032
 #        light sensor, so a kernel without the driver has no tile
 # Not carried forward from the SM-T810's 0.2.94 series, for the arm64 image
 # (the commands they drive are not in it): 0010 tablet-location-tile (no
@@ -87,7 +87,7 @@
 # by name): 0008 keeps upstream's fix as its fallback.
 #
 # The profiles: profile/shell.json is tablet-shell.json (only the plugins
-# shipped here, the call card and the voice bar among them, the drawer at 6
+# shipped here, the voice bar among them — no cellular/call card on Wi-Fi-only SM-T810, the drawer at 6
 # columns, Omarchy's idle timers at 0 (off; t810-idle turns the screen off),
 # the modem and call watchers on (the modem runs on arm64 now), the 18
 # bar-widget-only Omarchy plugins and omarchy.remote-session in

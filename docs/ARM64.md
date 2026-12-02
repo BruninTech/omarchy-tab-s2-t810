@@ -1,43 +1,37 @@
-# The 64-bit port: arm64 Omarchy on the Galaxy Tab S2
+# The 64-bit port: arm64 Omarchy on the Galaxy Tab S2 9.7 Wi-Fi (`SM-T810`)
 
 The tablet's SoC, the Exynos 5433, is a 64-bit one that Samsung's signed bootloader starts in
-32 bits. Since 2.0.0 this repository's main line is the 64-bit Omarchy, with its eight cores; the
-32-bit Omarchy (1.0.x) is [legacy](LEGACY-ARM32.md). The 64-bit system is the daily system of the
-reference tablet since 2026-11-25.
+32 bits. Ported from elkir0's `SM-T715` 64-bit stack to **`SM-T810` (`gts210wifi` / `T810XXS2DTK2`)**
+with no cellular modem; the legacy 32-bit notes are in [LEGACY-ARM32.md](LEGACY-ARM32.md).
 
 It comes as two bricks, in two repositories. This page says where each part is, for two kinds of
 readers.
 
 | Brick | Where | What it holds |
 |---|---|---|
-| **The boot** | [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader), a fork of [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) | what makes the tablet start a 64-bit kernel: a loader placed in PARAM through the boot logo vulnerability CVE-2026-21155; the kernel patches for 64 bits; what was found about this tablet's bootloader |
-| **The system** | this repository: [arm64/](../arm64/README.md), the installer in [boot/](../boot/README.md), and the releases | Omarchy 4.5 for 64 bits: the build, the packages patched for the tablet, the AI integrations, the tools and the tests; the installer, which is also the rescue |
+| **The boot** | [BruninTech/bnuuyloader-t810](https://github.com/BruninTech/bnuuyloader-t810), ported from [elkir0/bnuuyloader](https://github.com/elkir0/bnuuyloader) and [bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) | what makes `T810XXS2DTK2` start a 64-bit kernel: a loader placed in `PARAM` through CVE-2026-21155 (`t810/loader/`); the `SM-T810` arm64 kernel patches (`t810/kernel/`); bootloader findings (`t810/docs/FINDINGS.md`) |
+| **The system** | this repository (`BruninTech/omarchy-tab-s2-t810`): [arm64/](../arm64/README.md), the installer in [boot/](../boot/README.md), `kernel/` | Omarchy 4.5 for 64 bits on `gts210wifi` (Wi-Fi-only, no cellular modem): image build, packages, hardware DTS, installer (`T8K1` / `T810XXS2DTK2` `PARAM`), and off-device test suites |
 
 ## 1. For whoever wants arm64 and nothing else
 
-**Open since 2.0.0**: [the install guide](INSTALL-ARM64.md).
+[the install guide](INSTALL-ARM64.md).
 
 | Step | What you do |
 |---|---|
-| 1 | Download the image and the installer from [the release](https://github.com/elkir0/omarchy-tab-s2/releases); check the checksums |
-| 2 | Copy the image and its checksum file into a folder `linux` on a microSD card (or the internal storage) |
-| 3 | Flash the installer to BOOT and RECOVERY in download mode, with Odin or Heimdall. The tablet installs itself and starts Omarchy's first-run setup |
+| 1 | Build or obtain the image (`arm64/rootfs/build.sh`) and installer (`arm64/release/make-release.sh`); check checksums |
+| 2 | Copy the image and its `.sha256` into a folder `linux` on a microSD card (or internal storage) |
+| 3 | Flash the installer to `BOOT` and `RECOVERY` in download mode, with Odin or Heimdall. On boot the installer verifies `T810XXS2DTK2` `PARAM`, builds `kboot-t810-splash` on-device, writes `CACHE` slots (`T8K1`), and installs the root image |
 
 Why there has to be an installer, and why the loader cannot be shipped as a file: it lives in
-PARAM, and a PARAM image is Samsung's firmware holding the data of one tablet. The forged boot
-logo must be built from each tablet's **own** PARAM. So the installer reads the tablet's PARAM,
-builds the loader there, checks it against the one sha256 it was made for, and writes it: the
-one exception, decided by the owner on 2026-11-24, to this repository's rule "never write PARAM".
+`PARAM`, and a `PARAM` image is Samsung's firmware holding the data of one tablet. The forged boot
+logo must be built from each tablet's **own** `PARAM`. So the installer reads the tablet's `PARAM`,
+builds the loader there, checks it against the one sha256 it was made for (`boot/golden/`), and writes it.
 What it does, step by step: [INSTALL-ARM64.md](INSTALL-ARM64.md), section 7.
 
 ## 2. For power users: the long route
 
-Every step by hand, from a computer: it is how the reference tablet got there first. It takes the
-tablet running the 32-bit Omarchy (1.0.5), a computer with Docker, the USB cable, and the
-readiness to recover a tablet from download mode.
-
-The whole route, in order, with a way back at every step, is in the fork:
-[Passing a Galaxy Tab S2 to arm64 Omarchy: the two routes](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/GO-ARM64.md).
+The whole route, in order, with a way back at every step, is in the boot fork:
+[Passing a Galaxy Tab S2 to arm64 Omarchy: the two routes](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/GO-ARM64.md).
 In short:
 
 | # | Step |
@@ -54,63 +48,34 @@ In short:
 
 The same warnings as the 32-bit install, and one more: the 64-bit port writes **PARAM**,
 **CACHE**, **BOOT** and **RECOVERY**, where the 32-bit install writes BOOT and RECOVERY only.
-The Knox warranty bit is blown for good; back up EFS first. Everything was tried on one tablet:
-SM-T715, bootloader `T715XXU2CRH1`, hardware revision 9. Another firmware needs the whole method
-made again.
+The Knox warranty bit is blown for good; back up EFS first. `SM-T810` uses bootloader
+`T810XXS2DTK2` (hardware revision 6).
 
-The research behind it, for whoever wants to understand: [what was found about this tablet's
-bootloader and about arm64 Linux on it](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/FINDINGS.md),
-[the boot screen](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/SPLASH.md) and
-[the rescue](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/RESCUE.md), in the fork.
+The research behind it: [what was found about S-Boot and arm64 Linux](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/FINDINGS.md),
+[the boot screen](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/SPLASH.md) and
+[the rescue](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/RESCUE.md), in `bnuuyloader-t810`.
 
 ## 3. What this repository holds for the 64-bit port
 
-- **The 64-bit Omarchy image**, [arm64/](../arm64/README.md): its build (`arm64/rootfs/build.sh`,
-  in arm64 containers), the packages patched for the tablet, the health check and the CPU audit
-  of the tablet, their tests, and [everything about the image](../arm64/docs/ROOTFS.md). Its
-  builds are released since 2.0.0, with the installer; the reference tablet runs 2.4.0.
-- **The loader's rescue (`t715.paramrescue`).** The initramfs of this repository boots with one
-  more knob, off by default: with it, a boot looks at PARAM first and, when the loader it finds
-  there is not one known to work, writes the one that is and restarts. It is what makes BOOT and
-  RECOVERY a way back for a tablet whose only system is started by a loader in PARAM: a loader
-  that is lost is put back, and the tablet goes back to 64 bits by itself. An initramfs is built
-  with it by `boot/build-initramfs.sh --paramrescue`; the release's own images do not have it.
-  [boot/README.md](../boot/README.md), "The loader's rescue".
-- **The starting point and the first way back**: the 32-bit system itself, and its tools
-  (`device/tssh`, `device/write-part.sh`), which reach the tablet over the USB cable and write
-  BOOT and RECOVERY.
-- **The kernel sources**: the 64-bit kernel is this repository's kernel (the 1.0.5 release's
-  patch series) with the fork's nineteen arm64 patches. A release's kernel rebuilds byte for byte
-  from the two repositories and Linux from kernel.org:
-  [the fork's kernel README](https://github.com/elkir0/bnuuyloader/blob/main/t715/kernel/README.md#rebuilding-the-kernel-of-a-release).
+- **The 64-bit Omarchy image**, [arm64/](../arm64/README.md): its build (`arm64/rootfs/build.sh`),
+  the packages patched for Wi-Fi-only `SM-T810`, the health check (`23` checks, no modem check)
+  and CPU ISA audit, their off-device test suites, and [everything about the image](../arm64/docs/ROOTFS.md).
+- **The loader's rescue (`t810.paramrescue`).** Built with `boot/build-initramfs.sh --paramrescue`
+  ([boot/README.md](../boot/README.md)).
+- **Tools**: `device/tssh`, `device/write-part.sh`.
+- **The kernel sources**: the 64-bit kernel is `kernel/patches/t810-*` plus the 18 arm64 patches in
+  [bnuuyloader-t810 `t810/kernel/`](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/kernel/README.md).
 
-## 4. What the 64-bit system does, and does not do
+## 4. What the 64-bit system does, and verification status
 
-On 2026-11-29, on the reference tablet, with 2.4.0.
+Upstream `2.4.0` ran on `SM-T715`; on **`SM-T810` (`gts210wifi`)**, the loader (`27/27` Unicorn
+`kboot_cases.py`), `boot/golden/check-param.py`, `boot/tests` (`83` tests), `sm5703_charger_policy_test`,
+`cs5032` Unicorn lux verification, and the `arm64/tests/` off-device suites are verified. Physical
+first boot on `SM-T810` hardware (panel init, touch, cameras, MFC, CS5032 ALS, WM1814 audio, sleep,
+USB OTG, Waydroid, ASV fuses) awaits testing on the physical tablet. Cellular LTE modem support is
+permanently omitted (`SM-T810` has no modem hardware or firmware).
 
-**Works**: Omarchy 4.5 on arm64 as a daily system, user space in about 13 s, a soak of three hours
-with eight busy cores; a boot screen drawn by the bootloader itself; display, touch, GPU, Wi-Fi,
-Bluetooth, sound, sensors, battery and the microSD card as far as the health check sees; the LTE
-modem's processor online; **suspend to RAM**: a minute after the screen goes dark on battery, the
-modem's processor and the Wi-Fi/Bluetooth chip powered down around the sleep, wake on the Power and
-Home keys, the cover, a cable or the RTC alarm; **deeper CPU idle** (C2 per core), **energy-aware
-scheduling** and the A57 cores offline while the screen is dark (2.2.0: about 110 mW less); **USB
-host** through an OTG adapter (2.3.0: USB keys and disks, with the 5 V from the charger); **the
-cameras** (both, through libcamera's software ISP), **hardware video decoding** (H.264, VP8, MPEG-2
-and MPEG-4), **automatic brightness** from the light sensor and **the headphone jack** (2.4.0); the
-USB cable's network link for **Windows**, macOS and Linux (2.4.0); **a reinstall that keeps your
-files and settings** (2.4.0); **a check of the chip's voltage fuses** (2.4.0: on a chip other than
-the reference one, no frequency scaling, the CPUs at the bootloader's 1.2 GHz on that chip's own
-voltages); **Android apps** through Waydroid (LineageOS 20, 64-bit and 32-bit apps, an Android tile
-in quick settings). **AI**: dictation and Omarchy Mobile's voice bar, in the user's language
-(Voxtype rebuilt for the tablet's ARMv8.0 CPU); a first-run onboarding that offers Claude Desktop,
-ChatGPT Desktop and a default coding agent; Claude Desktop, ChatGPT Desktop, Claude Code, mise,
-Ollama, OpenCode and Grok start on the tablet, and none of the AI menu's apps fails on the tablet's
-ARMv8.0 CPU ([ISA-AUDIT-AI-APPS.md](../arm64/docs/ISA-AUDIT-AI-APPS.md)).
-
-**Not yet**, where the 32-bit release has it: **the A57 cores above 1.2 GHz**, **the modem with a
-SIM** (registration, mobile data, SMS, calls), **the GPS** (its kernel side is not on arm64 yet).
-**Not tried yet**: the USB link from Windows, a headset's microphone, the chip check on a chip other
-than the reference one (only its safe mode, forced). The 64-bit port's roadmaps: the system's,
-[arm64/docs/ROADMAP.md](../arm64/docs/ROADMAP.md); the boot side's,
-[ROADMAP.md](https://github.com/elkir0/bnuuyloader/blob/main/t715/docs/ROADMAP.md) in the fork.
+Pending first physical hardware boot on `SM-T810`: A57 cores above 1.2 GHz, non-reference ASV
+silicon tables, GPS, Windows RNDIS verification, headset microphone, and 5870 mAh wall charging
+curves. Roadmaps: [arm64/docs/ROADMAP.md](../arm64/docs/ROADMAP.md) and
+[`t810/docs/ROADMAP.md`](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/docs/ROADMAP.md).

@@ -1,6 +1,8 @@
 # Cameras: from Linux to an image
 
-Study of 2026-10-30, then results on the tablet of 2026-10-31.
+> **SM-T810 (`gts210wifi`) port note (`stage1_tp.img` carry-over):** Rear (`S5K4H5`) and front (`S5K6B2`) camera sensors, MIPI CSIS routing, DW9807 VCM, and `fimc_is_fw2_4h5.bin` mode-table generation carry over to `SM-T810` as confirmed by `T810XXS2DTK2` DTB and `stage1_tp.img` (`t810-camera` / `pkg/libcamera` / `pkg/omacam`, `arm64/tests/camera-pkgs/run.sh` 24/24 PASS; physical capture on `SM-T810` awaits first boot).
+
+Study of 2026-10-30, then results on the upstream SM-T715 tablet of 2026-10-31.
 
 **Both cameras work under Linux, with no ISP and no A5 firmware running** (section 11): one
 V4L2 node each (`t715-camera.ko`, in the daily kernel), raw Bayer through MIPI CSIS and

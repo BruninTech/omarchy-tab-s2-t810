@@ -966,12 +966,10 @@ start. `configure-system.sh` enables the two units for every user;
 
 ## Sleep
 
-`t715-sleep` (`/usr/local/sbin/`, the overlay) suspends the tablet to RAM
+`t810-sleep` (`/usr/local/sbin/`, the overlay) suspends the tablet to RAM
 once its screen has been dark for 60 s (the panel's DPMS file reading
-`Off`), on battery, and brings the radios back on the wake. It needs a
-kernel with the Exynos5433's system sleep (the `t715-sleep` series, in
-the daily kernel from `#16` on 2026-11-10 — the daily `#11` tree plus the
-series, tested from RECOVERY first; `kernel/README.md`): booted with
+`Off`), on battery, and brings Wi-Fi and Bluetooth back on the wake. It needs a
+kernel with the Exynos5433's system sleep (the `t810-sleep` series, `kernel/README.md`): booted with
 `exynos5433_sleep=dryrun`, such a kernel
 runs the whole sleep path but sleeps for real only when
 `/sys/module/exynos5433_sleep/parameters/arm` was written just before —
@@ -979,94 +977,71 @@ the sleep hook's own act — and the kernel clears that switch after every
 attempt, so a suspend nothing prepared stays a harmless dry run. On a
 kernel without the system sleep the service masks `sleep.target` and
 `suspend.target` until the next boot, says so once and exits: a suspend
-would freeze the system with the radios up. The image itself masks only
+would freeze the system with the wireless chip up. The image itself masks only
 the three hibernation targets now.
 
 Three units, `configure-system.sh` enabling the first two:
 
-- `t715-sleep.service` (after the Wi-Fi guard, restarted on failure) runs
+- `t810-sleep.service` (after the Wi-Fi guard, restarted on failure) runs
   the policy loop: every 5 s the dark screen counts up, and the tablet
   suspends unless a reason holds — external power, ALSA or Bluetooth audio
   playing, Omarchy's stay-awake, a pacman transaction, a Wi-Fi recovery, a
-  remote login, a block-mode sleep inhibitor, the CP between states, a
-  call, the hotspot — each reason one fixed line, logged when it changes
-  and judged again after another minute. A battery at 5 % or below powers
+  remote login, a block-mode sleep inhibitor, the hotspot — each reason one fixed line, logged when it changes
+  and judged again after another minute (on the Wi-Fi-only `SM-T810` there is no cellular CP or voice call state to inhibit sleep). A battery at 5 % or below powers
   the tablet off instead of sleeping it.
-- `t715-sleep-prepare.service` (`Before=sleep.target`,
+- `t810-sleep-prepare.service` (`Before=sleep.target`,
   `RemainAfterExit=yes`) carries the work around the sleep. Its ExecStart,
-  `prepare`: the CP powered down through the modem's own units (never
-  `t715-modem-power on`/`off`, the user's persistent choice), the
-  Wi-Fi/Bluetooth chip powered down (`t715-wifi-guard off`), a 12-hour RTC
+  `prepare`: the Wi-Fi/Bluetooth chip powered down (`t810-wifi-guard off`; no cellular CP exists on `SM-T810`), a 12-hour RTC
   alarm for a battery check when the RTC is free, and only then the arm
-  switch, on battery only — on external power the radios go down all the
+  switch, on battery only — on external power the wireless chip goes down all the
   same and the suspend stays a dry run. Its ExecStop, `resume`, runs once
   systemd brings the system back: it disarms, times the sleep and starts
   the restore unit — unless it was the battery check, whose wake leaves
-  the radios off and the still-dark screen judged again within 10 s.
-- `t715-sleep-restore.service` (no Install section; started `--no-block`)
-  brings the radios back: the CP started again, then `t715-wifi-guard
-  recover` for the chip. A lit screen starts it too.
+  the wireless chip off and the still-dark screen judged again within 10 s.
+- `t810-sleep-restore.service` (no Install section; started `--no-block`)
+  brings Wi-Fi and Bluetooth back (`t810-wifi-guard recover`). A lit screen starts it too.
 
 What wakes the tablet: the Power key, the Home key, opening the cover, a
-cable plugged in, the RTC alarm; after a key wake `t715-keys` lights the
-screen by itself, and a lit screen is what brings the radios back. While
-it sleeps there is no Wi-Fi, no Bluetooth, no calls and no SMS (the CP is
-off) and no notifications; the Wi-Fi still cannot wake it. Measured on the
-reference tablet, 2026-11-10: about 80 real sleeps, woken by the RTC,
-Power, Home and the cover, all clean; the CP comes back in about 13 s and
-the Wi-Fi in 20 to 120 s (median about 40 s, before 2026-11-11 — the
-BCM4358's start fails about one try in two after a long power-off, and
-the guard's `recover` retries, up to 6 then, ten since). With the
-2026-11-11 recovery and its A57 boost, 40 dry-run restores on the
-cable: 36 came up on the first try, the Wi-Fi up 7.1 to 7.7 s after the
-wake, the other four after one to three failed tries, in 23 to 40 s;
-Bluetooth, bound once after the Wi-Fi's judgment, about 19 s after the
-wake (13 s before) (`docs/hardware/WIFI_BT_M5.md` §7.10). The power
-drawn asleep is not measured yet.
+cable plugged in, the RTC alarm; after a key wake `t810-keys` lights the
+screen by itself, and a lit screen is what brings Wi-Fi and Bluetooth back. While
+it sleeps there is no Wi-Fi, no Bluetooth,
+and no notifications; Wi-Fi still cannot wake it. (On upstream `SM-T715`
+hardware measurements, `BCM4358` resume recovery handled intermittent power-on
+retries via `t715-wifi-guard recover`; physical `SM-T810` `t810-sleep` soak and
+idle-power measurement remain pending first boot.)
 
-`t715-sleep off` and `t715-sleep on` (root) switch it
-(`/var/lib/t715-sleep/mode`, read at every poll); `t715-sleep status`
-reports, and the logs are `journalctl -t t715-sleep`.
-`image/tests/test_t715_sleep.sh` runs the script off the device on a fake
-root with stub commands, and `verify-rootfs.sh` checks the script, its
-three units, their enabling and the targets. On the tablet,
-`image/tests/ondevice/sleep-soak.sh` runs real sleeps woken by the RTC,
-each timed and checked (20 sleeps of 60 s on 2026-11-10, all real), and
-`image/tests/ondevice/sleep-display.sh` lights the screen the moment the
-system resumes — the reproducer of the black screen at a key wake, fixed
-by the kernel series' DSI changes: 5 wakes in 6 failed on the first test
-kernel and 3 in 6 on the next, then none in 28 (the failure came in runs,
-so the count alone does not prove the fix).
+`t810-sleep off` and `t810-sleep on` (root) switch it
+(`/var/lib/t810-sleep/mode`, read at every poll); `t810-sleep status`
+reports, and the logs are `journalctl -t t810-sleep`.
 
 **In 64 bits.** The 64-bit image build carries the same sleep:
-`t715-sleep`, its three units and `t715-wifi-guard` with its unit are in
+`t810-sleep`, its three units and `t810-wifi-guard` with its unit are in
 `arm64/rootfs/overlay/`, and `arm64/rootfs/configure-omarchy.sh` enables
-them as `configure-system.sh` does here and unmasks `suspend.target` and
-`sleep.target`, which the 64-bit base image masks. `t715-sleep` and the
-four units are this image's byte for byte: the 64-bit kernel has the same
-arm switch and the same dry-run default, its PMIC RTC is `rtc0` too, and
-the panel's DPMS file and the Wi-Fi interface (`wlp1s0` there) are found
+them and unmasks `suspend.target` and
+`sleep.target`, which the 64-bit base image masks. `t810-sleep` and the
+four units are carried in the `SM-T810` port without any cellular modem dependencies: the 64-bit kernel uses the same
+arm switch and the same dry-run default, its PMIC RTC is `rtc0`, and
+the panel's DPMS file and the Wi-Fi interface (`wlp1s0` under PCIe `brcmfmac`) are found
 by what they are, not by name. One thing differs: the Wi-Fi guard's A57
 boost is off by default on arm64, where the image leaves the cores and
-their frequencies to the kernel (`T715_WG_BOOST_CPUS` turns it back on).
+their frequencies to the kernel (`T810_WG_BOOST_CPUS` turns it back on).
 The on-device tests are in `arm64/tests/sleep/ondevice/`; there the Wi-Fi
-test feeds no watchdog (`t715-watchdog-keeper` does), and the soak judges
-a sleep by the clock when the kernel's sleep line is missing. Status: in
-the 64-bit image build; tested on the tablet on 2026-11-26: four real
-sleeps with the CP off and the chip down, four clean wakes on the RTC
-alarm, then the whole chain on battery (60 s of dark screen, a real sleep
-of 165 s, a power-key wake, the CP and the Wi-Fi back in 5 s).
+test feeds no watchdog (`t810-watchdog-keeper` does), and the soak judges
+a sleep by the clock when the kernel's sleep line is missing. Status: ported into
+the 64-bit `SM-T810` image build (upstream `SM-T715` reference tested on the tablet on 2026-11-26: four real
+sleeps with the chip down, four clean wakes on the RTC
+alarm, then the whole chain on battery; physical first-boot sleep verification on `SM-T810` is pending).
 `arm64/tests/sleep/run.sh` runs the off-device suites.
 
 Omarchy 4.5 locks the session before every suspend: its
 `omarchy-sleep-lock.service` (a user unit) locks, exits to release its
 delay inhibitor, and is restarted. Here logind stays in its sleep
-preparation for the seconds `t715-sleep prepare` takes, and each restart in
+preparation for the seconds `t810-sleep prepare` takes, and each restart in
 that window failed ("already running"): five in ten seconds would leave the
 unit failed and later sleeps unlocked. The drop-in
-`overlay-omarchy/etc/systemd/user/omarchy-sleep-lock.service.d/t715-sleep.conf`
+`overlay-omarchy/etc/systemd/user/omarchy-sleep-lock.service.d/t810-sleep.conf`
 makes the restart wait until logind's `PreparingForSleep` is false and
-lifts the start limit (tested: one restart, no failure).
+lifts the start limit.
 
 ## microSD card
 

@@ -1,4 +1,6 @@
-# Milestone 3 — Native display (DECON + MIC + MIPI-DSI + S6E3HA2)
+# Milestone 3 — Native display (DECON + MIC + MIPI-DSI + panel)
+
+> **SM-T810 (`gts210wifi`) port note:** Upstream `SM-T715` used the 8.0" **S6E3HA2 (`1536x2048` portrait)** panel. On **`SM-T810` (`gts210wifi`)**, `T810XXS2DTK2` and LineageOS 18.1 use the 9.7" **Samsung `ANA38401` (`ana38401_qxga`, `2048x1536` landscape framebuffer `0x23E68CD8`, desktop `scale 2` -> `1024x768`)** panel. The `bnuuyloader-t810` `t810/kernel/` patch series (`0002`, `0011`) and `t810/loader/` splash renderer (`decode_and_draw` verified against `T810XXS2DTK2` `sboot.bin`) are updated for `ANA38401` and `2048x1536`; physical on-device display bring-up is pending first boot. Upstream `S6E3HA2` milestone notes follow below.
 
 SM-T715 (Galaxy Tab S2 8.0 LTE, Exynos5433, board `gts28`) — mainline
 Linux 6.12, arm32 (LPAE).  This milestone replaces the bootloader

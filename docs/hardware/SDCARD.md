@@ -1,4 +1,6 @@
-# microSD card (dwmmc2@15560000) — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# microSD card (dwmmc2@15560000) — `SM-T810` (`gts210wifi`) / upstream `SM-T715`
+
+> **SM-T810 (`gts210wifi`) port note:** Same Exynos 5433 `mshc_2` (`dwmmc2@15560000`), `gpa2-4` CD, and `LDO17`/`LDO2` rails verified in `T810XXS2DTK2` DTB and carried into `exynos5433-gts210wifi.dts` (`t810-sdcard` overlay scripts under `arm64/rootfs/overlay-omarchy/`, `pending physical SM-T810 boot`). Upstream derivation notes follow below.
 
 The microSD slot, enabled by the series `kernel/patches/t715-sdcard/`
 (2 patches, section 6). Measured on the reference tablet on 2026-11-08,

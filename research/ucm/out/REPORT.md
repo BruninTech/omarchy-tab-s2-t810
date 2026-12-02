@@ -1,4 +1,6 @@
-# UCM2 generation report - Samsung gts28lte
+# UCM2 generation report - Samsung Tab S2 (`gts28lte` upstream -> `gts210wifi` SM-T810 port)
+
+> **SM-T810 (`gts210wifi`) port note:** Upstream generated UCM2 profiles from `gts28ltexx` `mixer_paths_0.xml`, including `VoiceCall.conf` and `VoiceCallNB.conf`. Because `SM-T810` (`gts210wifi`) is **Wi-Fi-only with no cellular modem**, the shipped UCM2 configuration under `arm64/rootfs/overlay-omarchy/` and `image/rootfs/overlay-omarchy/` retains **HiFi** (speaker, headphones, mic, headset mic) and **removes `VoiceCall.conf` and all baseband cellular voice routes** (verified against LineageOS 18.1 `gts210wifi` `mixer_paths*.xml`).
 
 - Source XML: `../../src/device_gts28ltexx/configs/audio/mixer_paths_0.xml`
 - Converter command: `mixer2ucm.py --xml ../../src/device_gts28ltexx/configs/audio/mixer_paths_0.xml --card gts28lte --out <DIR> --band wb`

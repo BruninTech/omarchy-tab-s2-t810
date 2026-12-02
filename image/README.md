@@ -1,7 +1,6 @@
-# image/: the Omarchy root image
+# image/: the legacy 32-bit Omarchy root image (ported refs to `SM-T810`)
 
-> **Legacy.** The 32-bit release's root image (1.0.x), no longer developed. The 64-bit image is
-> built from [arm64/](../arm64/README.md).
+> **Legacy & SM-T810 (`gts210wifi`) note:** The active 64-bit `SM-T810` image is built from [arm64/](../arm64/README.md). This directory retains upstream's 32-bit builder/scripts for reference and cross-checks (note `verify-rootfs.sh` targets the legacy 32-bit rootfs contract, not arm64). Cellular modem packages/scripts (`t715-modem`, `omatel-agent`, `omaphone`, `omamessages`, `VoiceCall.conf`) were removed in the `SM-T810` port, and `$T810_DUMPS_DIR` replaces `$T715_DUMPS_DIR`.
 
 
 Builds `image/out/rootfs-omarchy.img` (raw ext4, `armv7h`) in Docker; the

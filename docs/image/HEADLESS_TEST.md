@@ -1,4 +1,6 @@
-# Headless Hyprland test: not possible on this Mac
+# Headless Hyprland test (upstream macOS Docker note)
+
+> **SM-T810 (`gts210wifi`) note:** Upstream host note for macOS Docker Desktop; this port adapts host build/test tooling to Linux while preserving container rootfs workflows under `arm64/`.
 
 Goal (2026-10-28): start Hyprland 0.56 and the Omarchy shell in an armv7h
 container, with an aarch64 run as the control, to catch 32-bit crashes

@@ -1,7 +1,6 @@
-# Roadmap
+# Roadmap (legacy 32-bit upstream reference)
 
-> **Legacy.** This is the roadmap of the 32-bit release (1.0.x), which is no longer developed. The
-> project's main line is the 64-bit system: its roadmap is [arm64/docs/ROADMAP.md](../arm64/docs/ROADMAP.md).
+> **Legacy & SM-T810 (`gts210wifi`) port note:** This is the upstream 32-bit `SM-T715` roadmap (`1.0.x`), preserved for reference. For the active **64-bit `SM-T810` (`gts210wifi` / `T810XXS2DTK2`)** roadmap and pending physical first-boot checklist, see [arm64/docs/ROADMAP.md](../arm64/docs/ROADMAP.md). Note that `SM-T810` is Wi-Fi-only and has no cellular modem.
 
 
 Where the port stands and what comes next. The dated working journals behind it are not

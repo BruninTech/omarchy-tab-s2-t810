@@ -1,13 +1,13 @@
 # Automatic screen brightness from the light sensor (arm64 image)
 
-`t715-autobrightness` sets the panel's backlight from the Galaxy Tab S2's
-ambient light sensor, a Capella CM36652. It is in the 64-bit image at
-`/usr/local/bin/t715-autobrightness`, run by the system service
-`t715-autobrightness.service`, with its settings in
-`/etc/t715/autobrightness.conf`. Off-device tests:
+`t810-autobrightness` sets the panel's backlight from the Galaxy Tab S2 9.7 (`SM-T810`)'s
+ambient light sensor, a Dyna Image `CS5032`. It is in the 64-bit image at
+`/usr/local/bin/t810-autobrightness`, run by the system service
+`t810-autobrightness.service`, with its settings in
+`/etc/t810/autobrightness.conf`. Off-device tests:
 `arm64/tests/autobrightness/run.sh`.
 
-**It needs the CM36652's mainline IIO driver in the kernel.** The service is
+**It needs the `CS5032`'s IIO driver in the kernel (`t810/kernel/patches/0017`).** The service is
 installed **disabled** and the image does not enable it. On a kernel without
 the driver the daemon finds no sensor, logs one line and exits 0 — the
 service does not fail. With the sensor present, turn it on from the touch
@@ -16,16 +16,16 @@ light sensor exists; a tap enables and starts the unit, another tap stops
 and disables it. By hand:
 
 ```
-systemctl enable --now t715-autobrightness.service     # or: t715-autobrightness on
+systemctl enable --now t810-autobrightness.service     # or: t810-autobrightness on
 ```
 
 ## What it does
 
 - Finds the sensor by its IIO `name`: the `iio:deviceN` under
-  `/sys/bus/iio/devices/` named `cm36652`, and reads
+  `/sys/bus/iio/devices/` named `cs5032`, and reads
   `in_illuminance_raw` × `in_illuminance_scale` as the lux.
 - Finds the backlight the way the image's other tools do:
-  `omarchy-hw-display`'s answer under `/sys/class/backlight/` (as `t715-keys`
+  `omarchy-hw-display`'s answer under `/sys/class/backlight/` (as `t810-keys`
   and the `omarchy-brightness-display` patch), or the only entry there.
 - Once a second (`interval`) it reads the lux, smooths it with an
   exponential average that rises faster than it falls (`smooth_up` >
@@ -44,14 +44,14 @@ systemctl enable --now t715-autobrightness.service     # or: t715-autobrightness
 ## Commands
 
 ```
-t715-autobrightness run       the daemon (what the unit runs)
-t715-autobrightness status    sensor, lux, target, backlight
-t715-autobrightness on|off    enable/disable --now the service (root, or the
+t810-autobrightness run       the daemon (what the unit runs)
+t810-autobrightness status    sensor, lux, target, backlight
+t810-autobrightness on|off    enable/disable --now the service (root, or the
                               active local user through polkit: the quick
-                              settings tile, via t715-autobrightness@on|off.service)
+                              settings tile, via t810-autobrightness@on|off.service)
 ```
 
-## Config keys (`/etc/t715/autobrightness.conf`, key=value, `#` comments)
+## Config keys (`/etc/t810/autobrightness.conf`, key=value, `#` comments)
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -73,6 +73,6 @@ indoors (200 lux) 40%, an overcast day (1000 lux) 65%, sun (≥20000 lux)
 over several.
 
 For the tests, every path is overridable by the environment:
-`T715_AB_SYS` (sysfs root, default `/sys`), `T715_AB_CONFIG` (default
-`/etc/t715/autobrightness.conf`), `T715_AB_BACKLIGHT` (backlight device
-directory), `T715_AB_SYSTEMCTL` (the `systemctl` `on`/`off` call).
+`T810_AB_SYS` (sysfs root, default `/sys`), `T810_AB_CONFIG` (default
+`/etc/t810/autobrightness.conf`), `T810_AB_BACKLIGHT` (backlight device
+directory), `T810_AB_SYSTEMCTL` (the `systemctl` `on`/`off` call).

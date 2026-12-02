@@ -1,4 +1,6 @@
-# Deep CPU idle states on the SM-T715 (Exynos 5433) under 32-bit mainline
+# Deep CPU idle states on Exynos 5433 (`SM-T715` / `SM-T810` notes)
+
+> **SM-T810 (`gts210wifi`) port note:** Because `SM-T810` shares the same **Exynos 5433** SoC, these secure-monitor (`SMC_CMD_SAVE`/`SMC_CMD_SHUTDOWN`) and MCT findings carry over; `exynos5433-gts210wifi.dts` likewise uses MCT. See `bnuuyloader-t810/t810/docs/CPUIDLE.md`.
 
 Source study, 2026-11-03. Trees read:
 `stock/` = `src/kernel_universal5433/` (Samsung 3.10.9),

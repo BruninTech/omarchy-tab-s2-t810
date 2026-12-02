@@ -1,8 +1,10 @@
-# Screen rotation (P3)
+# Screen rotation (`SM-T810` / legacy P3 study)
 
-Status: implemented 2026-10-30 and validated by the owner by hand, image and touch
+> **SM-T810 (`gts210wifi`) port note:** Unlike the portrait-native 8.0" `SM-T715` (`1536x2048`), the 9.7" `SM-T810` panel (`ANA38401`) uses a **native `2048x1536` landscape** framebuffer (`scale 2` -> `1024x768` logical, `transform 0` default landscape). Overlay scripts and rotation configs (`t810-rotate`, `omamobile-autorotate`) are ported under `arm64/rootfs/overlay-omarchy/`, while physical tilt validation on `SM-T810` hardware is pending.
+
+Upstream `SM-T715` status: implemented 2026-10-30 and validated by the owner by hand, image and touch
 in all four positions, see section 9. It ships **off by default**: the Rotation tile
-turns it on. The rest of this document is the design it follows.
+turns it on. The rest of this document is the upstream design it follows.
 
 ## 1. What exists
 

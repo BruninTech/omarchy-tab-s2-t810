@@ -1,12 +1,6 @@
-# Legacy: the 32-bit release (Omarchy on the Galaxy Tab S2, 1.0.x)
+# Legacy: the 32-bit release (`SM-T715` 1.0.x historical reference)
 
-> **Legacy.** This is the 32-bit (ARMv7, AArch32) release of the project, 1.0.0 to 1.0.5, kept for
-> reference. It is no longer developed: the project's main line is now the **64-bit system**
-> (Omarchy 4.5 on arm64, all eight cores), presented in [the README](../README.md). The 32-bit
-> release stays downloadable ([1.0.5](https://github.com/elkir0/omarchy-tab-s2/releases/tag/v1.0.5))
-> and its sources stay in this repository (`image/`, `boot/`, `kernel/`), which the 64-bit system
-> still uses for its rescue, its modem stack and its kernel tree. What follows is this release's
-> README as it stood at 1.0.5.
+> **Legacy & SM-T810 (`gts210wifi`) port note:** This document preserves upstream `elkir0/omarchy-tab-s2`'s 32-bit (`ARMv7` / `SM-T715`) 1.0.5 README for historical reference. The active target of this fork (`BruninTech/omarchy-tab-s2-t810`) is the **64-bit `SM-T810` (`gts210wifi`, Wi-Fi-only)** system in [the README](../README.md) and [ARM64.md](ARM64.md), where all cellular modem components were removed (`SM-T810` has no LTE modem), the display is the 9.7" `ANA38401` (`2048x1536`), and physical `SM-T810` first-boot runtime testing is still pending.
 
 [Omarchy](https://omarchy.org) (Hyprland and the Omarchy shell) with the
 [omarchy-mobile](https://github.com/derekross/omarchy-mobile) touch layer, as a full tablet

@@ -1,13 +1,13 @@
-# libcamera
+# libcamera (legacy 32-bit package notes)
 
-[libcamera](https://libcamera.org/) 0.7.2 for the SM-T715, armv7h: Arch's
+[libcamera](https://libcamera.org/) 0.7.2 for the legacy armv7h image (for the active aarch64 `SM-T810` package, see [arm64/rootfs/pkg/libcamera/README.md](../../../arm64/rootfs/pkg/libcamera/README.md)): Arch's
 `0.7.2-4` (which ALARM builds unchanged) rebuilt with
 [omarchy-mobile](https://github.com/derekross/omarchy-mobile)'s software-ISP
-patch series and three patches of our own for the Galaxy Tab S2's cameras.
-`pkgrel=4.2` sorts above ALARM's `0.7.2-4` in `[t715-omarchy]`, which the
+patch series and three patches for the Galaxy Tab S2's cameras (`s5k4h5` / `s5k6b2`, carried over for `SM-T810` from `stage1_tp.img` and `T810XXS2DTK2`).
+`pkgrel=4.2` sorts above ALARM's `0.7.2-4` in `[t810-omarchy]`, which the
 image declares before `[core]`.
 
-The tablet's cameras have no ISP: the `t715-camera` kernel driver captures
+The tablet's cameras have no ISP: the `t810-camera` kernel driver captures
 raw Bayer through CSIS and FIMC-LITE straight to memory, which the simple
 pipeline handler with the software ISP turns into pictures. Stock libcamera
 ignores the receiver — the simple handler matches only a fixed table of

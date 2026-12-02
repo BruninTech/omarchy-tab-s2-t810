@@ -1,4 +1,6 @@
-# Battery — SM5703 fuel gauge (read-only) and charger
+# Battery — SM5703 fuel gauge and charger (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Derived from `T810XXS2DTK2` stock DTB and LineageOS 18.1: `SM-T810` uses a **5870 mAh** battery (vs. `SM-T715` 4000 mAh) with `SM5703`, **48-point thermistor table (`429..3504` / `900..-200`)**, and **`4350/4300 mV`** float voltage (`exynos5433-gts210wifi.dts` + `t810/kernel/` charger/fuel-gauge patches). Host charger policy unit test (`sm5703_charger_policy_test`) passes; on-device battery/charging readings are pending first boot.
 
 The charger, the battery thermistor and what they changed for USB are in §8.
 

@@ -1,15 +1,15 @@
 # libcamera
 
-[libcamera](https://libcamera.org/) 0.7.2 for the SM-T715, aarch64 (the
+[libcamera](https://libcamera.org/) 0.7.2 for the SM-T810 (`gts210wifi`), aarch64 (the
 64-bit image's `arm64/rootfs/pkg/libcamera`; the armv7h original is
 `image/pkg/libcamera`): Arch's
 `0.7.2-4` (which ALARM builds unchanged) rebuilt with
 [omarchy-mobile](https://github.com/derekross/omarchy-mobile)'s software-ISP
 patch series and three patches of our own for the Galaxy Tab S2's cameras.
-`pkgrel=4.3` sorts above ALARM's `0.7.2-4` in `[t715-omarchy]`, which the
+`pkgrel=4.3` sorts above ALARM's `0.7.2-4` in `[t810-omarchy]`, which the
 image declares before `[core]`.
 
-The tablet's cameras have no ISP: the `t715-camera` kernel driver captures
+The tablet's cameras have no ISP: the `t810-camera` kernel driver captures
 raw Bayer through CSIS and FIMC-LITE straight to memory, which the simple
 pipeline handler with the software ISP turns into pictures. Stock libcamera
 ignores the receiver — the simple handler matches only a fixed table of
@@ -28,7 +28,7 @@ Hence this package (`docs/hardware/CAMERA.md`; `docs/image/PACKAGES.md`).
   `coarseSteps`, `fineSteps`, `range: [min, max]`; `Detail`; contrast and
   saturation defaults) and how sensors are added (0004, 0013).
 - **`0057-pipeline-simple-Add-the-Galaxy-Tab-S2-camera-receive.patch`** —
-  one entry, `{ "t715-camera", {}, true }`, in `supportedDevices`, in
+  one entry, `{ "t810-camera", {}, true }`, in `supportedDevices`, in
   alphabetical position. Ours: the driver is this repository's own, so the
   patch will not be sent upstream.
 - **`0058-libcamera-Add-the-Samsung-S5K4H5-and-S5K6B2-sensors.patch`** —
@@ -80,7 +80,7 @@ ls arm64/rootfs/out/repo/aarch64/ | grep -E '^libcamera'
 Build log: `arm64/rootfs/cache/build-pkg/libcamera/build.log`. Five packages
 come out (`libcamera`, `libcamera-ipa`, `libcamera-tools`,
 `gst-plugin-libcamera`, `python-libcamera`); on the tablet `pacman -Syu`
-picks `libcamera*` from `[t715-omarchy]`. To check the series applies to a
+picks `libcamera*` from `[t810-omarchy]`. To check the series applies to a
 clean `v0.7.2`:
 
 ```bash

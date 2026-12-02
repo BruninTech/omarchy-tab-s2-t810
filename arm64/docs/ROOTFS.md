@@ -1,15 +1,11 @@
-# The aarch64 userland for the Galaxy Tab S2 8.0 LTE (SM-T715)
+# The aarch64 userland for the Galaxy Tab S2 9.7 Wi-Fi (SM-T810 / gts210wifi)
 
-Root images, packages, units and an initramfs skeleton for the arm64 port
-(the design decided on 2026-11-24). Work directory: `../rootfs/` (`arm64/rootfs/` of
-omarchy-tab-s2; until 2026-11-25 it was published in the fork elkir0/bnuuyloader, under
-`t715/rootfs/`).
-Everything here was built and checked **in Docker on the Mac**: on 2026-11-24
-**nothing had been run on the tablet.** What is proven on the tablet, what is
-built or rehearsed only, and what is open is in "State on 2026-11-25" at the
-end; every section says what it rests on.
+Root images, packages, units and an initramfs skeleton for the arm64 `SM-T810` port
+(ported from `elkir0/omarchy-tab-s2` `SM-T715`; upstream docs originated 2026-11-24). Work directory: `../rootfs/` (`arm64/rootfs/` of
+`omarchy-tab-s2-t810`).
+Everything here is built in arm64 rootfs tooling; **on `SM-T810` physical hardware, first-boot runtime testing is still pending** (only offline rootfs/initramfs/sleep/health/package/installer test suites and Unicorn loader checks have run on the host).
 
-Contents: [0. Omarchy 4.5 (2026-11-24)](#0-omarchy-45-2026-11-24) · [1. Artefacts](#1-artefacts) · [2. Building](#2-building) ·
+Contents: [0. Omarchy 4.5 & SM-T810 Port](#0-omarchy-45--sm-t810-port) · [1. Artefacts](#1-artefacts) · [2. Building](#2-building) ·
 [3. Kept, changed, left out](#3-kept-changed-left-out) · [4. What the images
 contain](#4-what-the-images-contain) · [5. The boot mark and the watchdog
 keeper](#5-the-boot-mark-and-the-watchdog-keeper) · [6. Packages for
@@ -19,118 +15,62 @@ provide](#7-what-the-kernel-must-provide) · [8. Boot arguments](#8-boot-argumen
 [10. The initramfs skeleton](#10-the-initramfs-skeleton) · [11. Placeholders to
 fill](#11-placeholders-to-fill) · [12. Untested, risks,
 incidents](#12-untested-risks-incidents) · [13. Disk and
-Docker](#13-disk-and-docker) · [Results](#results) · [State on 2026-11-25](#state-on-2026-11-25)
+Docker](#13-disk-and-docker) · [Results](#results) · [State](#state)
 
 ---
 
-## 0. Omarchy 4.5 (2026-11-24)
+## 0. Omarchy 4.5 & SM-T810 Port
 
-On 2026-11-24 the owner asked for Omarchy 4.5 on the arm64 tablet. The
-Omarchy image is now
-**`out/rootfs-aarch64-omarchy45.img`** (it was `rootfs-aarch64-omarchy.img`,
-Omarchy 4.0.6): Omarchy 4.5.0-3 with Omarchy Mobile's touch layer, built the
-way the owner's other tablet port does it (Lenovomarchy, the Yoga Tab 11,
-which runs Omarchy 4.5.0-3 since 2026-11-17: its `image/` and
-`docs/research/omamobile/STATUS-20261117.md`, `M1`-`M4`), with every
-SM-T715 part of the 4.0.6 build kept. What changed, file by file:
+Upstream moved to Omarchy 4.5 on 2026-11-24 (`out/rootfs-aarch64-omarchy45.img`) with Omarchy Mobile's touch layer. For `SM-T810` (`gts210wifi`), all cellular modem components (`omatel-agent`, `t715-modem`, `omaphone`, `omamessages`, modem UI patches, UCM `VoiceCall.conf`) are stripped because `SM-T810` is a Wi-Fi-only tablet with no LTE modem, and all `t715-*` units/scripts/paths are renamed to `t810-*`:
 
 | What | Before (4.0.6) | Now (4.5) |
 |---|---|---|
 | Omarchy | `omarchy`, `omarchy-settings` 4.0.6-1 | **4.5.0-3**, and `omarchy-speedtest` 0.2.1-1 (a new hard dependency of omarchy 4.5; it ships an aarch64 ELF). `omarchy-pins` holds Lenovomarchy's pins; every file downloaded again from `pkgs.omarchy.org` and checked against them and its signature (`tools/fetch-omarchy`, which can also take a pinned file from Lenovomarchy's cache, read-only). `omarchy-settings` provides `omarchy-security-functions`, which `omarchy` 4.5 depends on: both go in one transaction (Dockerfile step 7) |
 | Omarchy Mobile's own packages | none | **`wlrctl` 0.2.2-1** (and, until 2026-11-25, `omamobile-settings` and `omamobile-remote` 0.1.2-1) from Omarchy Mobile's signed repository (`https://pkgs.omamobile.org/stable/aarch64`): new `tools/fetch-omamobile`, `omamobile-pins`, `omamobile-trusted.fpr` (Lenovomarchy's pins and key list). The keyring package is pinned; every key in it (primaries and the signing subkey) must be listed; the keyring's, the index's (`omamobile.db`) and each package's signatures must be good and made by a listed key; each pin must be the digest the signed index carries. `omamobile-remote` (with `wlrctl`) drives the session over ssh: screenshots, taps, keys, for the bring-up. Not taken: `omacam` (no camera driver on arm64) and the phone's packages. Since 2026-11-25 `omamobile-settings` 0.1.4-1.1 and `omamobile-remote` 0.1.3-1.1 are built here (`pkg/`) from upstream's own recipes at 8991845, the signed channel being behind (0.1.2) |
-| `omamobile-omarchy` | 0.1.32-1.2 (upstream b746f5a), 25 upstream patches + 3 of ours, for 4.0.6 | **0.1.51-1.1** (upstream 8991845, 2026-11-25; 0.1.48-2.1 before): the trim redone on 0.1.51 (`patches/` for 4.5: 24 of upstream's 31, with its new 0032 idle re-arm and 0033 narrow network card, and 9000/9001; `legacy-4.0.6/`), and **9002-t715-lock-blank-through-keys** (ours, rebased on 4.5.0-3). See below |
-| `omamobile-shell` | 0.2.94-6 (upstream 87b8395), 13 patches of ours | **0.2.147-2.1** (upstream 8991845, 2026-11-25; 0.2.133-3.1, -4.1, 0.2.147-1.1 before): Lenovomarchy's recipe and patches 0001-0004 (reworded), ours 0005-0014 (0010-0013 the modem UI, 0014 the voice bar's languages), all on 0.2.147; `omamobile-browser-setup` and the voice bar (`omamobile.voice`, `omamobile-voice`, `omamobile-voice-preview`) shipped. See below |
-| AI (Golden, 2026-11-25) | none | **`voxtype-bin` 1.3.1-1.1** built from source for ARMv8.0 (`pkg/voxtype-bin`: Omarchy's prebuilt has inline ARMv8.1 atomics and dies with SIGILL on the A53/A57; held by IgnorePkg), **`omamobile-voice` 0.1.1-1.1** (Whisper's multilingual base, `pkg/omamobile-voice`), **`mise-bin`** and **`ollama`** pinned from Omarchy's channel (`omarchy-pins`; no model shipped). Omarchy's dictation default set to Voxtype for the user. Claude Desktop, ChatGPT Desktop and the other Install > AI apps are not in the image (their licences): installed on the device from Omarchy's channel, all checked to start on the tablet (`tools/t715-isa-audit --run`) |
-| The user | `t715user` (ALARM's `alarm` renamed), placeholder password `changeme` | **`alarm`** (uid 1000, ALARM's own user, as on the owner's armv7h tablet), password the documented placeholder **`changeme`** (not ALARM's `alarm`); SDDM autologin `User=alarm`, `Session=omarchy.desktop`; root and `alarm` take the build's SSH key only (`--ssh-pubkey`), no password over ssh |
-| The user's SSH key | lost when step 12 made the home anew from Omarchy's skel (step 12 had no `ssh/` mount) | step 12 mounts `ssh/`: the key is installed for root and the user, and the smoke check now fails unless both have it |
-| Migrations | 4.0.6's, all marked done | 4.5's (218 in `/usr/share/omarchy/migrations`): all marked done for the user (as Omarchy's installer does for a new user: `omarchy-provision-user --first-install`, then again by the build), checked with `omarchy-migrate --pending`: **no pending migration, no login notice**. Lenovomarchy's 25-migration hold list is installed for an in-place upgrade later (`/usr/share/t715-omarchy/omarchy-migrations.hold`, `/usr/local/bin/t715-omarchy-migrations-hold`) |
-| mako | not installed | still not: Omarchy 4.5's shell is the notification server and mako would take its D-Bus name (Lenovomarchy's finding); `install-packages.sh` removes it should anything pull it in, the smoke check fails if it is there |
-| Omarchy's new 4.5 list | | `packages.omarchy-skip` also leaves out `base-devel`, `dotnet-runtime` and the five CJK `fcitx5-*` engines (about 1.3 GiB; squeekboard is the input method) |
-| Omarchy's new 4.5 setup leaves | | the hardware leaves for other machines (GB10, N1x, Snapdragon laptops, Cam Link, ProArt, XPS sidecar amps), `hardware/platform-setup.sh`, `user/platform-setup.sh`, `user/hardware/vm-no-animations.sh` (systemd-detect-virt would see the Mac's Docker VM and turn the tablet's animations off) and the two Snapdragon user leaves are skipped, each with its reason in the MANIFEST |
-| `Hyprland --verify-config` | the user's `hyprland.lua` directly | through a two-line wrapper (`hl.timer` stubbed, `HYPRLAND_INSTANCE_SIGNATURE` set): 4.5's `startup-cursor.lua` makes Hyprland 0.57 segfault in that mode (Lenovomarchy's finding, M4) |
-| Build orphans | | marked explicit by `finalize.sh` (`omarchy update` removes orphans: Lenovomarchy lost its Wi-Fi firmware that way) |
-| `IgnorePkg` | `hypr* aquamarine xdg-desktop-portal-hyprland omarchy omarchy-settings` | the same, and `omarchy-speedtest omarchy-keyring omamobile-omarchy omamobile-shell omamobile-settings omamobile-remote wlrctl omatel-agent` |
-| Unchanged | | Mesa from Arch Linux ARM (panfrost), `hyprgraphics` from Arch Linux ARM (0.7.0 since 2.1.0, which has the lost-wakeup fix upstream; the 0.6.0-2.1 rebuild was for the earlier builds), `omatel-agent` 0.2.4-1.1, the dmabuf-check shim, `overlay/` and `overlay-omarchy/` (one file added, `t715-omarchy-migrations-hold`), the named ALARM mirrors first, no kernel, no module, no firmware package |
+| `omamobile-omarchy` | 0.1.32-1.2 (upstream b746f5a) | **0.1.51-1.1** (`patches/` for 4.5: 24 of upstream's 31, plus 9000/9001, and **9002-t810-lock-blank-through-keys**) |
+| `omamobile-shell` | 0.2.94-6 (upstream 87b8395) | **0.2.147-2.1** (`pkg/omamobile-shell`: Lenovomarchy's recipe and patches 0001-0004, `t810` patches 0005-0009, 0014-0018 — **modem/call UI patches 0010-0013 removed for Wi-Fi-only `SM-T810`**) |
+| AI | none | **`voxtype-bin` 1.3.1-1.1** built from source for ARMv8.0 (`pkg/voxtype-bin`), **`omamobile-voice` 0.1.1-1.1** (`pkg/omamobile-voice`), **`mise-bin`** and **`ollama`** pinned from Omarchy's channel (`omarchy-pins`) |
+| The user | `t715user` (early upstream draft) | **`alarm`** (uid 1000, ALARM's own user), password placeholder **`changeme`**; SDDM autologin `User=alarm`, `Session=omarchy.desktop`; root and `alarm` take the build's SSH key only (`--ssh-pubkey`) |
+| The user's SSH key | lost when step 12 made home anew | step 12 mounts `ssh/`: the key is installed for root and the user, and the smoke check fails unless both have it |
+| Migrations | 4.0.6's | 4.5's (218 in `/usr/share/omarchy/migrations`): marked done via `omarchy-provision-user --first-install`; 25-migration hold list at `/usr/share/t810-omarchy/omarchy-migrations.hold`, `/usr/local/bin/t810-omarchy-migrations-hold` |
+| mako | not installed | still not: Omarchy 4.5's shell is the notification server |
+| Omarchy's new 4.5 list | | `packages.omarchy-skip` also leaves out `base-devel`, `dotnet-runtime` and the five CJK `fcitx5-*` engines (squeekboard is the input method) |
+| Omarchy's new 4.5 setup leaves | | non-tablet hardware setup leaves are skipped in the MANIFEST |
+| `Hyprland --verify-config` | `hyprland.lua` directly | two-line wrapper (`hl.timer` stubbed, `HYPRLAND_INSTANCE_SIGNATURE` set) for 4.5's `startup-cursor.lua` |
+| Build orphans | | marked explicit by `finalize.sh` |
+| `IgnorePkg` | `hypr* aquamarine xdg-desktop-portal-hyprland omarchy omarchy-settings` | the same, plus `omarchy-speedtest omarchy-keyring omamobile-omarchy omamobile-shell omamobile-settings omamobile-remote wlrctl` (no `omatel-agent`) |
+| Unchanged | | Mesa from Arch Linux ARM (`panfrost`), `hyprgraphics` 0.7.0, the dmabuf-check shim, `overlay/` and `overlay-omarchy/`, ALARM mirrors first, no kernel/module/firmware package |
 
-**The bring-up knobs (new, `overlay/`):**
+**The bring-up knobs (`overlay/`):**
 
-* `t715.kbootmark=0`: `t715-kboot-mark.service` does not run
-  (`ConditionKernelCommandLine=!t715.kbootmark=0`). Without the knob it runs
-  as before (its `--check`, the watchdog device), but now **only once
-  `sshd.service` and `usb-rndis.service` are active** (`Requires=` and
-  `After=` both, and the keeper): the "up" mark is written only when the
-  system can be reached. That moved it out of the early boot, so
-  `t715-watchdog-keeper.service` no longer requires the mark (it would have
-  made an ordering cycle with `sshd.service` through `basic.target`, and it
-  would have fed the watchdog far too late): the keeper starts before
-  `basic.target` on its own, and the mark requires the keeper. Section 5 has
-  the consequences.
-* `t715.return=MIN`: `t715-return.timer` and `t715-return.service`, and
-  `/etc/systemd/system-generators/t715-return-generator`, which enables the
+* `t810.kbootmark=0`: `t810-kboot-mark.service` does not run
+  (`ConditionKernelCommandLine=!t810.kbootmark=0`). Without the knob it runs
+  **only once `sshd.service` and `usb-rndis.service` are active**
+  (`Requires=` and `After=` both, and `t810-watchdog-keeper.service`),
+  writing `KBOOT: up` only when the system is reachable. Section 5 has the details.
+* `t810.return=MIN`: `t810-return.timer`, `t810-return.service`, and
+  `/etc/systemd/system-generators/t810-return-generator`, which enables the
   timer at each boot only when the command line has the knob and sets its
-  `OnBootSec` to MIN minutes (1 to 1440; another value keeps the timer's own
-  10 minutes, fail safe, said in the kernel log). When it fires,
-  `/usr/local/sbin/t715-return` runs `systemctl reboot` unless
-  `/run/t715-stay` exists at that moment (then the boot stays; the timer
-  fires once). Both units have `ConditionKernelCommandLine=t715.return`;
-  nothing is enabled in the image itself. With `t715.kbootmark=0` the boot
-  was never marked, so that reboot lands in the arm32 system.
+  `OnBootSec` to MIN minutes (1 to 1440; default fallback 10 min). When it fires,
+  `/usr/local/sbin/t810-return` runs `systemctl reboot` unless
+  `/run/t810-stay` exists. Both units have `ConditionKernelCommandLine=t810.return`.
 
-**The initramfs** (`initramfs/init`): in persistent mode a `USERDATA/NAME`
-that exists but was not seeded by the initramfs (no `.t715-persist` marker:
-our own copy of the image, its modules added) is now used as the root
-when it is an aarch64 system (its `/usr/lib/systemd/systemd` is a 64-bit
-AArch64 ELF, read byte by byte); anything else there (the armv7h root
-`USERDATA/omarchy`, a stray directory) is never touched, as before: image
-mode. Nothing is written into such a root. `tests/test-initramfs.sh` has
-eight checks more for it (43 in all).
+**The initramfs** (`boot/initramfs/init`): in persistent mode a `USERDATA/NAME`
+that exists without `.t810-persist` is used directly when `/usr/lib/systemd/systemd`
+is an AArch64 ELF.
 
-**The SM-T715 patches on the newer packages.**
+**`SM-T810` patches on the newer packages:**
 
-`omamobile-omarchy` (Omarchy's own files, 4.5 series):
+`omamobile-omarchy` (4.5 series):
+- `9000-tablet-pacman-keeps-alarm.patch`
+- `9001-tablet-update-without-kernel-package.patch`
+- `9002-t810-lock-blank-through-keys.patch`
 
-| The 0.1.32 build's | Now |
-|---|---|
-| `t715-update-without-kernel-package.patch` | Lenovomarchy's `9001-tablet-update-without-kernel-package` does it for 4.5 (and keeps `omarchy-keyring`'s update from failing without a sync repository); its comments reworded |
-| `t715-pacman-keeps-alarm.patch` | Lenovomarchy's `9000-tablet-pacman-keeps-alarm`, the same guard rebased on 4.5; reworded |
-| `t715-lock-blank-through-keys.patch` | **ported**: `9002-t715-lock-blank-through-keys.patch`, the lock's `blankProcess` in 4.5's `shell/plugins/lock/Service.qml` after the series (0003, 0009, 0013, 0023 touch the file). 4.5 family only |
-| upstream's 0020, 0021, 0022 (kept by the 0.1.32 build) | **not in the series**: Lenovomarchy's 4.5 trim drops them (0020 is inert without `omamobile-update`, 0021 is the phone's suspend path, 0022 the fingerprint reader's); 0014 and 0029 too (emergency call, double tap) |
+`omarchy-settings` (`patches-omarchy-settings/`):
+- `0001-keyboard-layouts-without-fcitx5`
 
-`omarchy-settings` (`patches-omarchy-settings/`): `omamobile-omarchy`'s applier patches only the
-`omarchy` package's files, so `configure-omarchy.sh` applies these once, at build time, with
-`patch --fuzz=0` (a patch that does not apply stops the build); `omarchy-settings` is held by
-`IgnorePkg`, so no upgrade overwrites them, and the smoke check looks for each one.
-`0001-keyboard-layouts-without-fcitx5`: Omarchy's keyboard layout picker (Setup > Keyboard) asked
-fcitx5 for its input group before saving anything; fcitx5 stays off here (the on-screen keyboard
-holds the input-method slot), so it failed with `fcitx5-remote -q` and saved nothing (found
-2026-11-26). With no fcitx5 running it now saves the layout, reloads and checks as before, and
-stops there. `tests/test_keyboard_picker.py` runs it against the pinned package's file with
-stand-in commands.
-
-`omamobile-shell` (the 0.2.94 build's patches):
-
-| The 0.2.94 build's | Now (0.2.133) |
-|---|---|
-| 0001 tablet-quick-settings-tiles | **ported** into 0001 (Lenovomarchy's, with the SM-T715's catalogue: no mobile data, torch, location, NFC, fingerprint; Hotspot under "Add tiles"; Rotation in the default layout) |
-| 0002 wifi-wpa2-without-sae | Lenovomarchy's 0002, the same change, comments reworded for the BCM4358 |
-| 0003 tablet-quiet-pollers | Lenovomarchy's 0003 (it also keeps the idle timers off), reworded |
-| 0005 tablet-rotation | **ported**: 0005-tablet-rotate-tile (the Rotate tile; the rotation lock is upstream's tile, kept by 0001). Lenovomarchy's 0004 guard read `tile.id` and `"rotationLock"` and would have kept the Rotation tile from ever reading its state: fixed in our 0004 |
-| 0007 tablet-tiles-that-work | **ported**: 0006-tablet-airplane-and-hotspot (Airplane mode through `nmcli radio` for Wi-Fi and the modem, LC_ALL=C; Hotspot shows its password); its call-card part is moot (no call plugin in this build) |
-| 0008 tablet-set-pin | **ported** unchanged as 0007, the placeholder named (`changeme`, not the armv7h image's `alarm`) |
-| 0009 tablet-back-gesture | **ported** as 0008: the swipe asks `t715-keys` (SIGHUP), and runs upstream's new Escape (wtype, key codes) when `t715-keys` is not running |
-| 0012 tablet-sdcard-tile | **ported** as 0009 |
-| 0004 tablet-modem, 0006 tablet-mobile-settings, 0011 tablet-modem-tile, 0007's call card | **ported** (2026-11-25) as 0010-0013, with the call plugin and the cell and call watchers back (0.2.133-4.1) |
-| 0010 tablet-location-tile | **not ported**: no `t715-gps` on arm64 |
-| 0013 tablet-android-tile | **not ported**: no Waydroid on the arm64 kernel yet |
-
-The shell's profile (`tablet-shell.json`) lost the call plugin and turned
-the modem and call watchers off while the modem did not run on arm64; since
-0.2.133-4.1 it has them back. `omarchy.remote-session` (new in
-4.5, a bar indicator's service) is disabled, `omarchy.idle` stays enabled as
-before. The home grid is Lenovomarchy's (the 0.2.94 one without the Phone
-and Messages apps). Upstream's own tests run in `check()` (108 of them pass
-in the container), with `test/tile-scripts.sh`, `test/back-model.js`,
-`test/tiles-model.js` following our changes.
+`omamobile-shell` (`pkg/omamobile-shell/`, 0.2.147):
+- `0001-tablet-quick-settings-tiles`..`0009-tablet-sdcard-tile` (no modem/call patches `0010-0013`), plus `0014`..`0018` (`t810-keys` back gesture, `t810-autobrightness`, landscape `SM-T810` layout). Note that cellular modem and call UI tiles/watch services are stripped cleanly for Wi-Fi-only `SM-T810`.
 
 ## 1. Artefacts
 
@@ -254,7 +194,7 @@ What differs:
 | `t715-power-profile`, `t715-power-guard` | not ported: they scale the CPU and GPU frequencies, the kernel's business under the owner's rules, and power-profiles-daemon is not installed | section 4, and `configure-omarchy.sh`'s header |
 | A57 hot-unplug (`60-t715-big-cores.rules`) | ported on 2026-11-27 (2.2.0): `t715-keys` takes the A57 cores offline while the screen is dark, with the kernel's `smp_exynos5433.hotplug=1` | `arm64/docs/ROADMAP.md`, "Done in 2.2.0" |
 | Waydroid | ported in 2.1.0 (2026-11-26): ALARM's `waydroid` 1.6.3, the `waydroid_arm64` images downloaded on the tablet by `t715-android-setup all` | `arm64/docs/ROADMAP.md`, "Done in 2.1.0" |
-| suspend (`t715-sleep`), `t715-wifi-guard` | ported on 2026-11-26, the guard's A57 boost off by default; five real sleeps and five clean wakes on the tablet the same day (2.1.0) | below, and `docs/image/ROOTFS.md`, "Sleep" |
+| suspend (`t810-sleep`), `t810-wifi-guard` | ported (`arm64/rootfs/overlay/` + `arm64/tests/sleep/`, A57 boost off by default) | below, and `docs/image/ROOTFS.md`, "Sleep" |
 
 **The overlay.** Of the owner's 66 files under `image/rootfs/overlay/`:
 **61 are in these images byte for byte**, 2 are changed, 26 are not ported.
@@ -290,13 +230,10 @@ What differs:
   `t715-kboot-mark.service`, `t715-kboot-mark`,
   `t715-watchdog-keeper.service`, `t715-vendor-firmware.service`,
   `t715-vendor-firmware`.
-* **Ported later** (2026-11-26, the sleep; the counts above are the first
-  port's): in `overlay/`, `t715-sleep` and its three units and
-  `t715-wifi-guard.service` byte for byte, and `t715-wifi-guard` changed
-  (its A57 boost off by default on aarch64: the cores and their frequencies
-  are the kernel's). `configure-omarchy.sh` enables them and unmasks
-  `suspend.target` and `sleep.target` in the Omarchy image; the base image
-  keeps them masked. Off-device tests: `arm64/tests/sleep/`.
+* **Ported (`t810-sleep`, `t810-wifi-guard`)**: in `overlay/`, `t810-sleep`, its three units,
+  `t810-wifi-guard`, and `t810-wifi-guard.service` (A57 boost off by default on aarch64).
+  `configure-omarchy.sh` enables them and unmasks `suspend.target` and `sleep.target` in the
+  Omarchy image; the base image keeps them masked. Off-device tests: `arm64/tests/sleep/`.
 * **Changed later** (2026-11-28, the USB link; the counts above are the
   first port's): in `overlay/`, `usb-rndis-setup`,
   `/etc/usb-rndis/function` and
@@ -307,24 +244,11 @@ What differs:
   `172.16.42.1` on the same interface for all three (section 4, "The base
   image", "Network"); `ecm` and `rndis` in the function file still give the
   owner's one-function gadget. Off-device tests: `arm64/tests/usb-link/`.
-* **Not ported** (26, at the first port):
-  `t715-power-profile` (service, path, script), `t715-power-guard` (service,
-  timer), `60-t715-big-cores.rules`: they scale CPU and GPU frequencies and
-  take cores offline, which the arm64 port leaves to the kernel side under
-  the owner's rules (`CPUFREQ.md`); `power-profiles-daemon` is left out of
-  the packages for the same reason;
-  `t715-sleep`, `t715-sleep-prepare`, `t715-sleep-restore`,
-  `t715-wifi-guard` (service and script): ported later (above);
-  `60-t715-wifi-aspm.rules`, `modprobe.d/t715-brcmfmac.conf`: written for
-  the arm32 kernel's `brcmfmac` patch and regulators;
-  `t715-android*`, `waydroid` wrapper, `launchd.py`: Waydroid needs binder
-  in the arm64 kernel and is not installed;
-  `sddm.conf.d/autologin.conf` and `usr/share/t715-omarchy/locale.env`: the
-  build writes them (with the placeholder user's name).
-
-`t715-keys` itself needed no change for aarch64: its `struct input_event` is
-the interpreter's native one (24 bytes on aarch64; the smoke check prints
-it). `modem/systemd/` was not ported: the modem driver is 32-bit only.
+* **Left out (`SM-T810` port exclusions)**:
+  - `t715-power-profile` / `t715-power-guard` (and `power-profiles-daemon`): CPU/GPU scaling stays in the kernel (`CPUFREQ.md`);
+  - `60-t715-wifi-aspm.rules`, `modprobe.d/t715-brcmfmac.conf`: legacy arm32 `brcmfmac` patches;
+  - `modem/systemd/`, `t715-modem`, `omatel-agent`, `omaphone`, `omamessages`, `VoiceCall.conf`: removed completely (`SM-T810` is Wi-Fi-only with no LTE modem);
+  - `sddm.conf.d/autologin.conf` and `usr/share/t810-omarchy/locale.env`: written by the build with the configured user name.
 
 **`smoke-check.sh`** follows the owner's (versions, `ldd`, the shim's wiring,
 the QML imports, the touch layer, the user's Hyprland config verified with
@@ -563,16 +487,15 @@ uwsm, SDDM, `xdg-desktop-portal-hyprland`, Mesa.
 | `hyprgraphics` 0.6.0-2.1 | **rebuilt** (`aarch64`) for the builds before 2.1.0; since 2.1.0 the image takes Arch Linux ARM's 0.7.0, which has the lost-wakeup fix (`CAsyncResourceGatherer::await()`, hyprwm/hyprgraphics#53) upstream, so the rebuild is gone. The PKGBUILD already had `aarch64` in `arch=()`: copied unchanged |
 | `omamobile-omarchy` 0.1.32-1.2 | **rebuilt** (`any`): in no repository. The PKGBUILD needed two changes (below) |
 | `omamobile-shell` 0.2.94-6 | **rebuilt** (`any`): in no repository; the same two changes |
-| `omatel-agent` 0.2.4-1.1 | **rebuilt** (`aarch64`, Rust, 5 minutes natively): `omamobile-shell` depends on it. Copied unchanged. Without a modem it has nothing to talk to |
-| `python-pyclip` | not rebuilt: ALARM's `extra` has it (for Waydroid, which is not installed) |
-| `t715-chromium` | not needed: ALARM's `chromium` is installed by Omarchy's own list |
-| `t715-claude-code` | not ported: the installer of the armv7h image, which has no armv7 build to run; the tool has an arm64 build of its own |
-| `pi-coding-agent` | not ported: a pinned npm tree made for 32-bit ARM |
-| `libcamera`, `omacam`, `t715-camera` | **built** (the arm64 kernel has the `t715-camera` driver): `pkg/t715-camera` 0.2.3-3, `pkg/libcamera` 0.7.2-4.3, `pkg/omacam` 0.3.3-3, the armv7h recipes with `arch=(aarch64)` (see the paragraph below) |
-| `t715-gps` | not yet: the GPS kernel side |
-| `t715-modem` | **built** (2026-11-25): `pkg/t715-modem`, the loader compiled for aarch64 and tested in `check()`, the sources staged from an omarchy-tab-s2 commit by `tools/stage-t715-modem` |
-| `omaphone`, `omamessages` | **built** (2026-11-25): the armv7h recipes, which already listed aarch64 |
-| `quickshell` 0.3.2-1 (not one of the owner's 15: new for aarch64) | **rebuilt**: `pkg/quickshell` 0.3.2-1.1, Arch Linux's own PKGBUILD at tag `0.3.2-1` (commit `341378af`, the recipe ALARM ships unchanged) with only `pkgrel` raised above ALARM's `1`, because quickshell links Qt's private API and ALARM's 0.3.2-1 was built against Qt 6.12.0 while the image's `qt6-base` is 6.12.1-1; in `packages.mobile`, over ALARM's, and the smoke check fails unless the installed one is 0.3.2-1.1 and was built against the installed `qt6-base` |
+| `omatel-agent` | **removed**: no LTE modem on Wi-Fi-only `SM-T810` |
+| `python-pyclip` | ALARM's `extra` has it |
+| `t715-chromium` | not needed: ALARM's `chromium` is installed |
+| `t715-claude-code` | not ported (legacy arm32 installer) |
+| `pi-coding-agent` | not ported (32-bit npm tree) |
+| `libcamera`, `omacam`, `t810-camera` | **ported for `SM-T810`**: `pkg/t810-camera`, `pkg/libcamera`, `pkg/omacam` |
+| `t715-gps` | not ported (no GPS kernel driver; `SM-T810` uses separate GPS/GNSS config) |
+| `t715-modem`, `omaphone`, `omamessages` | **removed**: cellular LTE stack stripped completely for Wi-Fi-only `SM-T810` |
+| `quickshell` 0.3.2-1 | **rebuilt**: `pkg/quickshell` 0.3.2-1.1 against installed `qt6-base` 6.12.1-1 |
 
 **The cameras** (`pkg/t715-camera`, `pkg/libcamera`, `pkg/omacam`, in
 `packages.mobile`, with omacam's GStreamer dependencies in

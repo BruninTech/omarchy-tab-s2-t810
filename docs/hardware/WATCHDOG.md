@@ -1,4 +1,6 @@
-# Hardware watchdog — SM-T715 (Exynos 5433), mainline 6.12 arm32
+# Hardware watchdog — Exynos 5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** Same Exynos 5433 `0x10020000` watchdog + `t810-watchdog-keeper` design carries over; both the 32-bit installer kernel and 64-bit arm64 boot path preserve reset safety (`pending physical SM-T810 boot`). Upstream study follows below.
 
 Build-tested only. The mainline `exynos5433.dtsi` has no watchdog node,
 so a hung kernel never reset the board. This milestone describes the SoC

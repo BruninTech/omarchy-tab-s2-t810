@@ -1,9 +1,11 @@
-# Kernel patches (SM-T715 mainline bring-up)
+# Kernel patches (SM-T810 bring-up — legacy 32-bit line + DT references)
 
-The kernel tree itself lives in `src/linux-6.12` (git-ignored: a
-full Linux checkout, on a case-sensitive volume on macOS). Its commits are
+> **SM-T810 (`gts210wifi`) port note:** For the active **64-bit ARM64 kernel**, see [arm64/README.md](../arm64/README.md) and [`BruninTech/bnuuyloader-t810`](https://github.com/BruninTech/bnuuyloader-t810/blob/main/t810/kernel/README.md).
+> In this repository, `kernel/patches/` is renamed to `t810-*`, adapted to `gts210wifi` (`SM-T810`, 9.7" `ANA38401` panel, 5870 mAh SM5703 battery/thermistor, Wi-Fi-only `WM1814` audio without AIF2 baseband DAI), and **all cellular LTE modem patches (`t715-modem`, `t715-linkpm`) are completely removed**.
+
+The kernel tree itself lives in `src/linux-6.12` (git-ignored). Its commits are
 kept here as patch series, so that the repository alone is enough to
-rebuild the kernel:
+rebuild the kernel (`t715-*` historical notes below describe upstream's legacy 32-bit progression prior to `SM-T810` porting):
 
 | Series | Base | What |
 |---|---|---|

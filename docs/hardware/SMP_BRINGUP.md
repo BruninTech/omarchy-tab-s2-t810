@@ -1,4 +1,6 @@
-# SMP bring-up on Exynos5433 (SM-T715): stock Android kernel vs mainline arm32
+# SMP bring-up on Exynos5433 (`SM-T810` / upstream `SM-T715`)
+
+> **SM-T810 (`gts210wifi`) port note:** `SM-T810` shares the same Exynos 5433 non-PSCI secure monitor SMP protocol (`bnuuyloader-t810/t810/docs/SMP-DESIGN.md`, `SMP-MONITOR.md`); the `T810XXS2DTK2` loader transition and monitor-call SMP/suspend patches carry over (`pending physical SM-T810 first boot`). Historical 32-bit study follows below.
 
 Scope: how the stock Samsung `universal5433` 3.10 kernel (AArch32 on an ARMv8 SoC)
 brings up, hot-unplugs and powers down the 7 secondary CPUs, what mainline

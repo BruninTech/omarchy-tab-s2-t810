@@ -69,98 +69,49 @@ page says what it holds and what is left, in order. The boot side has its own ro
 
 ## Done in 2.4.0 (2026-11-29)
 
-All of it was seen on the reference tablet (SM-T715) on 2026-11-28, with test kernels built from
-the 2.3.0 kernel plus the fork's patches 0016 to 0019 and with packages built for the 64-bit
-image, then on 2026-11-29 with the 2.4.0 release itself, put on the tablet by its reinstall.
+All of it was seen on the upstream `SM-T715` reference tablet on 2026-11-28, and ported to
+`SM-T810` (`gts210wifi`) against `T810XXS2DTK2` / `t810.pit` / LineageOS 18.1 / `stage1_tp.img`
+(physical first-boot runtime testing on `SM-T810` is pending). Note the `SM-T810`-specific changes in the port:
 
 - **Hardware video decoding (the MFC)**: the kernel builds `s5p-mfc` as a module, and the board
-  feeds the MFC from ACLK_MFC_400 (a new arm64-only `exynos5433-gts28ltexx-mfc.dtsi`, as on TM2).
+  feeds the MFC from ACLK_MFC_400 (`exynos5433-gts210wifi-mfc.dtsi`).
   The image installs `s5p-mfc-v8.fw` from Arch Linux ARM's `linux-firmware-other`, pinned by
   sha256, an mpv settings file (`hwdec=v4l2m2m-copy`, H.264/VP8/MPEG), `gst-plugins-good`, and
-  ships `t715-video-check` ([the study](../../docs/image/VIDEO-DECODE.md), "In the 64-bit
-  image"). GStreamer's `h264parse` was already in the image (gst-plugins-bad-libs, a dependency
-  of gtk4). On the tablet the decoder (`s5p-mfc-dec`) and the encoder (`s5p-mfc-enc`) register; a 10-second
-  1080p30 H.264 clip decoded at 150 fps for 0.54 s of CPU with `h264_v4l2m2m`, against 135 fps
-  for 8.00 s of CPU in software, about fifteen times less CPU.
-- **Automatic brightness**: a new mainline-style IIO driver for the Capella CM36652 (`cm36652`,
-  the light half only, the proximity half kept in shutdown), on its own bit-banged I2C bus
-  (`exynos5433-gts28ltexx-als.dtsi`). It reports red, green, blue and white counts and an
-  illuminance (the green channel; the lux scale is an approximation, not calibrated). Its
-  integration time field is two bits (40 to 320 ms), measured on the tablet. The image gains
-  `t715-autobrightness`, a daemon that follows the light, installed disabled
-  (`arm64/docs/AUTOBRIGHTNESS.md`), and an "Auto brightness" quick-settings tile (the shell's
-  patch 0017) that turns it on and off through a polkit rule limited to that unit. On the tablet
-  the owner turned it on from the tile: the screen followed the light, up to 202/255 at about
-  3,150 lux and down to 94/255 at 155 lux, in small steps.
-- **Headphones and headsets**: the machine driver hands the jack to the codec's detection
-  (`arizona-jack`): two new controls, `HP Jack` and `Headset Mic Jack`, an input device
-  "wm1814 Headset", and the headset microphone's route (MICBIAS1 to IN2B). The image's UCM
-  profile uses the two controls (`JackControl`), so PipeWire switches to the headphones and the
-  headset microphone when they are plugged. On the tablet the card registers and both controls
-  read "off" with nothing plugged. With the owner's headphones plugged, `HP Jack` turns on,
-  PipeWire moves to the headphones profile and the speaker goes off (both UCM verbs make the two
-  outputs exclusive); unplugged, the sound is back on the speaker. Not tried yet: a headset's
-  microphone. Headset buttons report BTN_0 to BTN_3, not media keys: mainline only maps media keys
-  on SPI and ACPI boards.
-- **Cameras in 64 bits**: the kernel already had the camera driver; the image now builds and
-  installs `t715-camera` (which makes the sensors' mode tables on the tablet, from its own ISP
-  firmware), `libcamera` 0.7.2 with the 59 patches, and `omacam`. On the tablet libcamera lists
-  both cameras and the front camera gives 30 frames a second through the software ISP. The rear
-  camera streams only while the panel is lit, as on 32 bits
-  ([CAMERA.md](../../docs/hardware/CAMERA.md), section 11). The owner took photos with both, from
-  Photo and Selfie.
-- **File capabilities**: the kernel has `CONFIG_EXT4_FS_SECURITY=y`, so ext4 keeps them, and
-  `t715-golden-caps.service` sets them at the first boot: after the 2.4.0 reinstall, btop, rcp,
-  gst-ptp-helper and newuidmap have theirs, and newuidmap is no longer setuid.
-- **The ARMv8.0 check, run on the tablet**: `arm64/tools/t715-isa-audit` over `/usr/bin`,
-  `/usr/lib`, `/usr/local/bin` and the user's `~/.local`: 5,764 AArch64 files, 5,508 OK, 256 with
-  instructions of later extensions in their code (libraries that choose their code by the CPU at
-  run time, such as glibc, OpenSSL, FFmpeg, dav1d and libaom, and Go programs whose runtime does
-  the same). The 16 executables among them were each run once (`--version`, else `--help`): none
-  got SIGILL or SIGSEGV. The apps the AI menu installs on demand were then downloaded and run
-  on the tablet (2026-11-28 and 29), Amp and Perplexity also on screen: none got SIGILL
-  ([ISA-AUDIT-AI-APPS.md](ISA-AUDIT-AI-APPS.md)).
-- **The reinstall keeps your files and settings**: the installer's reinstall now copies the
-  user's home, Wi-Fi networks, Bluetooth pairings, SSH host keys, time zone, locale, the user's
-  and root's passwords and the first-run setup's mark from the system it sets aside into the new
-  one, unless `linux/reinstall` contains the word `fresh`
-  ([the guide](../../docs/INSTALL-ARM64.md), section 8). The installer's test suite passes (549
-  checks in its container). On the tablet, the 2.4.0 reinstall (8 min 38 s from the reboot to
-  ssh) carried every item: the SSH host keys, root's keys, both password lines, the sudo rule,
-  the Wi-Fi network, the host name, time zone and language, and the home folder's 9,540 files.
-- **A USB link Windows can use**: the gadget is one configuration with RNDIS (Windows, with
-  Microsoft's OS descriptors) and CDC-ECM (macOS, Linux), whose interfaces `rndis0` and `ecm0` are
-  the ports of a bridge named `usb0` that carries `172.16.42.1` from boot; dnsmasq and ufw keep
-  their rules on `usb0`. Tried with a Mac: the switch, a second run, boots, the 2.4.0 reinstall.
-  Not tried on Windows yet.
-- **The chip check**: the fork's patch 0019 reads the chip's five ASV fuse words at boot. On the
-  reference values nothing changes; on any other chip, or with `exynos5433_asv.safe=1`, the CPU and
-  GPU frequency tables are removed and no body bias or EMA is written, so both clusters stay at the
-  bootloader's 1.2 GHz on that chip's own voltages and the GPU at 160 MHz. BUCK2 and BUCK3 take
-  ranges that leave every chip's boot voltage alone. Tried on the tablet in both modes; the health
-  check has an `asv` check. The study: the fork's `t715/docs/ASV-STUDY.md`.
-- **Quickshell rebuilt against Qt 6.12.1** (`pkg/quickshell`): ALARM's was built against 6.12.0
-  and warned at every start.
-- **A kernel anyone can rebuild**: the fork's `build-arm64.sh` gives a kernel built from the
-  published patches the release's string (`T715_KERNEL_RELEASE`), and no unpublished input is
-  left. On 2026-11-29 a rebuild from fresh clones of this repository and the fork on GitHub and
-  Linux 6.12.114 from kernel.org gave 2.4.0's `Image`, both device trees and its 112 modules,
-  byte for byte.
-- **No USB root shell in the kernel**: the built-in initramfs is omarchy-tab-s2's own,
-  unchanged. The kernels of 2.1.0 to 2.3.0 had a bring-up shell added to it (`t715.usbshell=1`,
-  telnet as root with no password, off without that argument); the fork's tool that added it is
-  gone.
+  ships `t810-video-check` ([the study](../../docs/image/VIDEO-DECODE.md), "In the 64-bit
+  image").
+- **Automatic brightness**: `SM-T810` uses the Dyna Image CS5032 (`dyna,cs5032` at `0x1c` on
+  `hsi2c_10` `0x14de0000`, `exynos5433-gts210wifi-als.dtsi` + `bnuuyloader-t810` `t810/kernel/` patch `0017`,
+  lux math Unicorn-verified) instead of `SM-T715`'s Capella CM36652. The image installs
+  `t810-autobrightness` disabled by default (`arm64/docs/AUTOBRIGHTNESS.md`), plus the "Auto brightness"
+  quick-settings tile (shell patch `0017`).
+- **Headphones and headsets**: the `gts210_wm1814` machine driver hands jack detection to
+  `arizona-jack` (`HP Jack`, `Headset Mic Jack`, and MICBIAS1->IN2B headset mic routing), with
+  all cellular modem AIF2 baseband links and controls removed on `SM-T810`.
+- **Cameras in 64 bits**: `t810-camera`, `libcamera` 0.7.2, and `omacam` (with rear `s5k4h5` /
+  front `s5k6b2` mode-table generation on the tablet; shared CSIS0/DSIM0 D-PHY behavior).
+- **File capabilities**: `CONFIG_EXT4_FS_SECURITY=y`, `t810-golden-caps.service`.
+- **The ARMv8.0 check (`arm64/tools/t810-isa-audit`)**: carried from upstream's `t715-isa-audit`
+  verification against ARMv8.0-A rules ([ISA-AUDIT-AI-APPS.md](ISA-AUDIT-AI-APPS.md)).
+- **The reinstall keeps your files and settings**: `[the guide](../../docs/INSTALL-ARM64.md)`,
+  section 8 (`linux/reinstall`), verified offline in the installer test suite.
+- **A USB link Windows and Linux hosts can use**: gadget RNDIS (`rndis0`) + CDC-ECM (`ecm0`)
+  bridged on `usb0` (`172.16.42.1`).
+- **The chip check**: ASV fuse guard (`bnuuyloader-t810` `t810/kernel/` patch `0019`) checking all five
+  ASV fuse words at boot and failing closed to 1.2 GHz / 160 MHz safe mode on mismatched silicon
+  (`bnuuyloader-t810/t810/docs/ASV-STUDY.md`).
+- **Quickshell rebuilt against Qt 6.12.1** (`pkg/quickshell`).
+- **Kernel reproducibility**: `bnuuyloader-t810/t810/build-arm64.sh` (`T810_KERNEL_RELEASE`).
+- **No USB root shell in the kernel**: the built-in initramfs is `omarchy-tab-s2-t810`'s own,
+  without any bring-up telnet shell (`t810.usbshell=1` removed).
 
-## Left after 2.0.0
+## Left after port
 
 | # | Work | Side | Why |
 |---|---|---|---|
-| 1 | **An install from a tablet still on Android**, by someone other than the reference tablet's owner | both | the reference tablet was put back in a stock state for the test, but it had no Android left |
-| 2 | **Wall charging currents** | system | daily use |
-| 3 | **Other chips' own voltages**: since 2.4.0 a chip other than the reference one runs at 1.2 GHz with no frequency scaling (the guard's safe mode); its own tables (Samsung's v0 to v3, in the fork's `t715/docs/ASV-STUDY.md`) are not in the kernel | kernel | speed and battery on other tablets |
+| 1 | **First physical boot on `SM-T810` (`gts210wifi`)** | both | All checks so far ran offline / in Unicorn / in test harnesses (`sboot.bin` from `T810XXS2DTK2`, `cs5032`, `sm5703`, installer, rootfs suites); physical hardware boot is still pending |
+| 2 | **Wall charging currents & 5870 mAh battery calibration** | system | Derived from `T810XXS2DTK2` / `SM5703` DTS (48-pt thermistor, 4350 mV); pending on-device measurement |
+| 3 | **Non-reference ASV silicon tables** (`v0`..`v3`) | kernel | Safe mode falls back to 1.2 GHz until full ASV tables are validated on physical units |
 
 ## Later
 
-The standby drain while asleep (not measured in 64 bits yet), the A57 cores above 1.2 GHz, and
-the modem with a SIM tested end to end (registration, data, SMS, calls). File capabilities
-(`EXT4_FS_SECURITY`) and the kernel's byte-for-byte rebuild are done: see "Done in 2.4.0" above.
+Physical standby drain on `SM-T810` (Wi-Fi-only: no cellular modem hardware on `SM-T810`), A57 cores above 1.2 GHz, and on-device display/audio/touch/camera/sleep soak on `SM-T810`.

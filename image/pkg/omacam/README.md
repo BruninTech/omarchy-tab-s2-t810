@@ -1,10 +1,9 @@
-# omacam
+# omacam (legacy 32-bit package notes)
 
 [omacam](https://github.com/derekross/omacam) 0.3.3 is Omarchy Mobile's
 camera app, shown as **Camera** (Rust, GTK 4 and libadwaita, on libcamera
 directly): a full-screen viewfinder, tap to focus, full-resolution photos,
-video with sound, lens switching by zoom. This package makes it the
-finger-friendly camera of the SM-T715 image, next to `t715-camera`'s
+video with sound, lens switching by zoom. For the active aarch64 `SM-T810` package, see [arm64/rootfs/pkg/omacam/README.md](../../../arm64/rootfs/pkg/omacam/README.md). This legacy armv7h recipe corresponds to `t810-camera`'s
 one-shot Photo and Selfie entries.
 
 ## Differences from upstream's package

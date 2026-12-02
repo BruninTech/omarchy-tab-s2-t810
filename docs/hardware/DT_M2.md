@@ -1,4 +1,6 @@
-# Device-tree milestone 2 — SM-T715 (gts28ltexx)
+# Device-tree milestone 2 — `SM-T810` (`gts210wifi`) / upstream `SM-T715` (`gts28ltexx`)
+
+> **SM-T810 (`gts210wifi`) port note:** S2MPS13 PMIC rails, eMMC HS200 (`mshc_0`), and USB DWC3 (`SM5703` MUIC) carry over directly across Exynos 5433 Tab S2 models (cross-checked against `T810XXS2DTK2` DTB; ported into `exynos5433-gts210wifi.dts` under `bnuuyloader-t810/t810/kernel/`). Physical first-boot verification on `SM-T810` is pending. Upstream 32-bit `gts28ltexx-m2` derivation notes follow below.
 
 PMIC (S2MPS13), internal eMMC and USB DWC3 (peripheral) for the mainline
 6.12 arm32 kernel.  Every value below is traceable to the device's real

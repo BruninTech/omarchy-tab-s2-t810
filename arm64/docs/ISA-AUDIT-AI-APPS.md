@@ -105,7 +105,7 @@ The static scan says "can fault"; only a run on the CPU decides. Each app was do
 reference tablet (kernel 6.12.114, Exynos 5433) from the same channel, into a scratch folder with
 its own pacman database (nothing installed), then, as user `nobody`:
 
-- `t715-isa-audit --run` over the whole package: every ELF executable once with `--version`
+- `t810-isa-audit --run` over the whole package: every ELF executable once with `--version`
   (then `--help`), 10 s each;
 - the main binary started for 30 s (Electron: `--no-sandbox --ozone-platform=headless`), then
   killed; SIGILL looked for in its log and in systemd-coredump;
@@ -159,7 +159,7 @@ AppImage is a public GitHub release, checksum-verified against its feed).
 ## Reproduce
 
 ```
-arm64/tools/t715-isa-audit-ai-apps          # one throwaway dev container
+arm64/tools/t810-isa-audit-ai-apps          # one throwaway dev container
 arm64/rootfs/out/isa-audit-ai-apps/summary.txt   # one line per app
-arm64/rootfs/out/isa-audit-ai-apps/json/*.json   # full t715-isa-audit reports
+arm64/rootfs/out/isa-audit-ai-apps/json/*.json   # full t810-isa-audit reports
 ```

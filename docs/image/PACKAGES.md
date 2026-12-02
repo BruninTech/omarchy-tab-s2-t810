@@ -1,4 +1,6 @@
-# Packages rebuilt from PKGBUILDs (`image/pkg/`)
+# Packages rebuilt from PKGBUILDs (legacy `image/pkg/` notes)
+
+> **SM-T810 (`gts210wifi`) note:** For the active 64-bit `SM-T810` (`aarch64`) package recipes, see `arm64/rootfs/pkg/` (`[t810-omarchy]` / `t810-omarchy.db`, with `t715-modem`, `omatel-agent`, `omaphone`, `omamessages` removed for Wi-Fi-only `SM-T810`).
 
 Some packages must be built here instead of being taken from ALARM or
 repacked from Omarchy: a fix ALARM does not carry, a package ALARM does not
