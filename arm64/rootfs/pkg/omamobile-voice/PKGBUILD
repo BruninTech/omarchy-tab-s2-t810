@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# SM-T715 (Galaxy Tab S2 8.0 LTE, arm64 port) build of omamobile's
+# SM-T810 (Galaxy Tab S2 9.7 Wi-Fi, arm64 port) build of omamobile's
 # omamobile-voice 0.1.1: Whisper's multilingual base speech model
 # (ggml-base.bin) in place of upstream's English-only base.en.
 #
@@ -36,7 +36,7 @@ pkgver=$(cat "${startdir:-.}/version")
 pkgrel=1.1
 _commit=5359861c739e955e79d9a303bcbc70fb988958b1
 _model=ggml-base.bin
-pkgdesc="Omamobile: Whisper's multilingual base speech model for Voxtype, so voice input works with no download (SM-T715 tablet build)"
+pkgdesc="Omamobile: Whisper's multilingual base speech model for Voxtype, so voice input works with no download (SM-T810 tablet build)"
 arch=(any)
 url="https://huggingface.co/ggerganov/whisper.cpp"
 license=(MIT)

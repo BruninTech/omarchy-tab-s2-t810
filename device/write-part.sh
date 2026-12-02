@@ -13,15 +13,15 @@ case $PART in BOOT | RECOVERY) ;; *) echo "only BOOT or RECOVERY"; exit 2 ;; esa
 [ -f "$IMG" ] || { echo "no image $IMG"; exit 2; }
 [ "$(head -c 8 "$IMG")" = "ANDROID!" ] || { echo "$IMG is not a boot image"; exit 2; }
 SZ=$(wc -c <"$IMG" | tr -d ' ')
-SUM=$(shasum -a 256 "$IMG" | cut -d' ' -f1)
+SUM=$( (sha256sum "$IMG" 2>/dev/null || shasum -a 256 "$IMG") | cut -d' ' -f1 )
 scp -q -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-    "$IMG" root@172.16.42.1:/tmp/t715-part.img
+    "$IMG" root@172.16.42.1:/tmp/t810-part.img
 "$D/tssh" "set -e
 d=\$(readlink -f /dev/disk/by-partlabel/$PART)
-[ \"\$(sha256sum /tmp/t715-part.img | cut -d' ' -f1)\" = $SUM ] || { echo 'copy corrupted'; exit 1; }
+[ \"\$(sha256sum /tmp/t810-part.img | cut -d' ' -f1)\" = $SUM ] || { echo 'copy corrupted'; exit 1; }
 [ $SZ -le \$((\$(cat /sys/class/block/\${d#/dev/}/size) * 512)) ] || { echo 'image larger than $PART'; exit 1; }
-dd if=/tmp/t715-part.img of=\"\$d\" bs=1M conv=fsync status=none
-rm -f /tmp/t715-part.img
+dd if=/tmp/t810-part.img of=\"\$d\" bs=1M conv=fsync status=none
+rm -f /tmp/t810-part.img
 sync
 echo 3 >/proc/sys/vm/drop_caches
 [ \"\$(head -c $SZ \"\$d\" | sha256sum | cut -d' ' -f1)\" = $SUM ] || { echo '$PART read back differs'; exit 1; }

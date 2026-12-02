@@ -18,7 +18,7 @@
 #   HOST_NAME  /etc/hostname
 #   STAGE      base | omarchy: the resolver the image's /etc/resolv.conf points to
 #              (NetworkManager's; systemd-resolved's stub, which Omarchy enables)
-# Prints T715_<key>=<value> lines for build.sh.
+# Prints T810_<key>=<value> lines for build.sh.
 set -euo pipefail
 
 : "${IMG:?}" "${SIZE_MIB:?}" "${MAX_MIB:?}" "${LABEL:?}" "${HOST_NAME:?}" "${STAGE:?}"
@@ -103,14 +103,14 @@ rm -rf "$T"
 
 d="$(dumpe2fs -h "$IMG" 2>/dev/null)"
 field() { printf '%s\n' "$d" | sed -n "s/^$1: *//p" | head -n1; }
-echo "T715_SIZING=$sizing"
-echo "T715_SIZE_MIB=$size_mib"
-echo "T715_CONTENT_MIB=$used_mib"
-echo "T715_FILES=$nfiles"
-echo "T715_LABEL=$(field 'Filesystem volume name')"
-echo "T715_BLOCK_SIZE=$(field 'Block size')"
-echo "T715_BLOCK_COUNT=$(field 'Block count')"
-echo "T715_FREE_BLOCKS=$(field 'Free blocks')"
-echo "T715_INODE_COUNT=$(field 'Inode count')"
-echo "T715_FREE_INODES=$(field 'Free inodes')"
-echo "T715_FEATURES=$(field 'Filesystem features')"
+echo "T810_SIZING=$sizing"
+echo "T810_SIZE_MIB=$size_mib"
+echo "T810_CONTENT_MIB=$used_mib"
+echo "T810_FILES=$nfiles"
+echo "T810_LABEL=$(field 'Filesystem volume name')"
+echo "T810_BLOCK_SIZE=$(field 'Block size')"
+echo "T810_BLOCK_COUNT=$(field 'Block count')"
+echo "T810_FREE_BLOCKS=$(field 'Free blocks')"
+echo "T810_INODE_COUNT=$(field 'Inode count')"
+echo "T810_FREE_INODES=$(field 'Free inodes')"
+echo "T810_FEATURES=$(field 'Filesystem features')"

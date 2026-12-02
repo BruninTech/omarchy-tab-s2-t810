@@ -80,7 +80,7 @@ gadget_create() {
     mkdir -p "$g/strings/0x409" || return 1
     echo "0123456789ABCDEF" > "$g/strings/0x409/serialnumber"
     echo "Samsung"          > "$g/strings/0x409/manufacturer"
-    echo "SM-T715 RNDIS"    > "$g/strings/0x409/product"
+    echo "SM-T810 RNDIS"    > "$g/strings/0x409/product"
     return 0
 }
 

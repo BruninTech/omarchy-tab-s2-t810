@@ -7,7 +7,7 @@
 # Omarchy's own base list (install/omarchy-base.packages) from the pinned
 # omarchy package of the local repository (the very version the image
 # installs, 4.0.6), then asks pacman, in the dev container with ALARM's
-# aarch64 repositories and the local [t715-omarchy]:
+# aarch64 repositories and the local [t810-omarchy]:
 #   ok            pacman -Sp resolves the name: the package (or a provider) is
 #                 installable with all its dependencies; repository and version
 #   provided      no package of that name, another provides it
@@ -30,8 +30,8 @@ LOG_TAG=audit
 SYNC_DIR="$SYNCDB_DIR"
 OWNER_LISTS="$OWNER_REPO/image/rootfs"
 OWNER_PKG="$OWNER_REPO/image/pkg"
-[ -f "$OWNER_LISTS/packages.extra" ] || die "no $OWNER_LISTS/packages.extra (set T715_OWNER_REPO)"
-[ -d "$REPO_DIR" ] && [ -f "$REPO_DIR/t715-omarchy.db" ] || die "no local repository: run tools/fetch-omarchy first"
+[ -f "$OWNER_LISTS/packages.extra" ] || die "no $OWNER_LISTS/packages.extra (set T810_OWNER_REPO)"
+[ -d "$REPO_DIR" ] && [ -f "$REPO_DIR/t810-omarchy.db" ] || die "no local repository: run tools/fetch-omarchy first"
 
 mkdir -p "$SYNC_DIR"
 ensure_pkcache_dir
@@ -59,7 +59,7 @@ docker run --rm -i --platform "$PLATFORM" \
     "$DEV_IMAGE" bash -s <<'EOS' || die "audit failed"
 set -euo pipefail
 sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
-awk -v stanza='[t715-omarchy]
+awk -v stanza='[t810-omarchy]
 SigLevel = Optional TrustedOnly
 Server = file:///repo' '!done && /^\[core\]$/ { print stanza; print ""; done = 1 } { print }' \
     /etc/pacman.conf > /tmp/pc && cat /tmp/pc > /etc/pacman.conf

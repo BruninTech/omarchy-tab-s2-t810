@@ -3,7 +3,7 @@
 # Ported from image/tests/ of the owner's repository for the 64-bit image.
 #
 # Runs android-smoke.sh against a fake procfs, a fake cgroup directory and
-# stand-in commands first in PATH (t715-android, waydroid, dmesg, timeout,
+# stand-in commands first in PATH (t810-android, waydroid, dmesg, timeout,
 # plus a guard sudo that fails if ever called when ANDROID_SMOKE_USER_PREFIX
 # is empty). Covers: full passing run (key order, values, cgroup thawed back
 # to 0, session stopped), --keep, session already running, llvmpipe software
@@ -30,7 +30,7 @@ fail() {
     printf 'not ok - %s\n' "$1" >&2
     echo "--- stdout" >&2; cat "$t/out" 2>/dev/null || true
     echo "--- stderr" >&2; cat "$t/err" 2>/dev/null || true
-    echo "--- t715-android calls" >&2; cat "$t/android.log" 2>/dev/null || true
+    echo "--- t810-android calls" >&2; cat "$t/android.log" 2>/dev/null || true
     echo "--- waydroid calls" >&2; cat "$t/waydroid.log" 2>/dev/null || true
     echo "--- cgroup.freeze" >&2; cat "$t/cgroup/cgroup.freeze" 2>/dev/null || true
     exit 1
@@ -61,9 +61,9 @@ echo "ERROR: sudo must not be invoked when ANDROID_SMOKE_USER_PREFIX is empty" >
 exit 99
 STUB
 
-cat > "$t/bin/t715-android" <<'STUB'
+cat > "$t/bin/t810-android" <<'STUB'
 #!/bin/sh
-printf 't715-android %s\n' "$*" >> "$SMOKE_TEST_ANDROID_LOG"
+printf 't810-android %s\n' "$*" >> "$SMOKE_TEST_ANDROID_LOG"
 case "$1" in
     state)
         cat "$SMOKE_TEST_STATE"
@@ -332,8 +332,8 @@ esac
 [ "$(get_val verdict)" = "pass" ] || fail "(a) verdict=pass"
 
 [ "$(tr -d '[:space:]' < "$t/cgroup/cgroup.freeze")" = "0" ] || fail "(a) cgroup.freeze must end at 0"
-grep -qx 't715-android start' "$t/android.log" || fail "(a) session was started"
-grep -qx 't715-android stop' "$t/android.log" || fail "(a) session was stopped at the end"
+grep -qx 't810-android start' "$t/android.log" || fail "(a) session was started"
+grep -qx 't810-android stop' "$t/android.log" || fail "(a) session was stopped at the end"
 grep -qx 'waydroid shell -- am force-stop com.android.settings' "$t/waydroid.log" || fail "(a) force-stop package"
 grep -qx 'waydroid shell -- input keyevent KEYCODE_HOME' "$t/waydroid.log" || fail "(a) sent KEYCODE_HOME"
 grep -q '^# preconditions$' "$t/err" || fail "(a) stderr logs # <step>"
@@ -344,8 +344,8 @@ reset_case
 rc=0
 run_smoke --keep --app org.example.demo/.MainActivity || rc=$?
 [ "$rc" -eq 0 ] || fail "(b) expected exit 0, got $rc"
-grep -qx 't715-android start' "$t/android.log" || fail "(b) session was started"
-grep -qx 't715-android stop' "$t/android.log" && fail "(b) --keep must not stop session"
+grep -qx 't810-android start' "$t/android.log" || fail "(b) session was started"
+grep -qx 't810-android stop' "$t/android.log" && fail "(b) --keep must not stop session"
 grep -qx 'waydroid shell -- am force-stop org.example.demo' "$t/waydroid.log" || fail "(b) custom package force-stopped"
 grep -qx 'waydroid shell -- am start -W -n org.example.demo/.MainActivity' "$t/waydroid.log" || fail "(b) custom component launched"
 echo "ok - --keep preserves session and --app launches the requested component"
@@ -365,8 +365,8 @@ run_smoke || rc=$?
 [ "$(get_val session_was_running)" = "yes" ] || fail "(c) session_was_running=yes"
 [ "$(get_val boot_seconds)" = "" ] || fail "(c) boot_seconds must be empty when already running"
 [ "$(get_val verdict)" = "pass" ] || fail "(c) verdict=pass"
-grep -qx 't715-android start' "$t/android.log" && fail "(c) must not start already-running session"
-grep -qx 't715-android stop' "$t/android.log" && fail "(c) must not stop already-running session"
+grep -qx 't810-android start' "$t/android.log" && fail "(c) must not start already-running session"
+grep -qx 't810-android stop' "$t/android.log" && fail "(c) must not stop already-running session"
 echo "ok - session already running: no start, no stop, session_was_running=yes"
 
 # --- (d) llvmpipe software renderer --------------------------------------------
@@ -454,7 +454,7 @@ run_smoke --boot-timeout 2 || rc=$?
 [ "$rc" -eq 1 ] || fail "(g) expected exit 1 on boot timeout, got $rc"
 [ "$(get_val boot_completed)" = "no" ] || fail "(g) boot_completed=no"
 [ "$(get_val verdict)" = "fail" ] || fail "(g) verdict=fail"
-grep -qx 't715-android stop' "$t/android.log" || fail "(g) session stopped after boot timeout"
+grep -qx 't810-android stop' "$t/android.log" || fail "(g) session stopped after boot timeout"
 echo "ok - boot timeout: boot_completed=no, verdict=fail, exit 1"
 
 # --- (h) not installed ----------------------------------------------------------

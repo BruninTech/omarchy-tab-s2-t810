@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# make-release.sh — the release of the 64-bit system for the Galaxy Tab S2 8.0 LTE (SM-T715): what
+# make-release.sh — the release of the 64-bit system for the Galaxy Tab S2 9.7 Wi-Fi (SM-T810): what
 # a user downloads to go from a stock tablet to Omarchy in 64 bits, with no computer work but a
 # copy and a flash (docs/INSTALL-ARM64.md).
 #
 # Usage:
 #   arm64/release/make-release.sh --version V --image IMG --kernel-dir DIR --out DIR
 #                                 [--dtb NAME] [--installer-kernel DIR] [--xz-level N] [--no-xz]
-#                                 [--installer-knobs "t715.x=y ..."]
+#                                 [--installer-knobs "t810.x=y ..."]
 #   arm64/release/make-release.sh --version V --image-from DIR --out DIR [...]
 #
 #   --version V          the release's version (2.0.0): names the directory and the Odin package,
 #                        and must be boot/golden/release
 #   --image IMG          the root image from arm64/rootfs/build.sh (out/rootfs-aarch64-omarchy45.img);
 #                        never changed: the release works on a copy
-#   --kernel-dir DIR     the arm64 kernel's build (elkir0/bnuuyloader, t715/build-arm64.sh:
+#   --kernel-dir DIR     the arm64 kernel's build (BruninTech/bnuuyloader-t810, t810/build-arm64.sh:
 #                        kernel-out/): Image, modules.tar.xz and the device tree with the daily boot
 #                        arguments (bootargs-daily.dts applied)
-#   --dtb NAME           that device tree's file name in DIR (default gts28ltexx-daily.dtb)
+#   --dtb NAME           that device tree's file name in DIR (default gts210wifi-daily.dtb)
 #   --installer-kernel DIR  the 32-bit kernel the installer runs on (default out/mainline-v105, the
-#                        1.0.5 release's: zImage, exynos5433-gts28ltexx.dtb)
+#                        1.0.5 release's: zImage, exynos5433-gts210wifi.dtb)
 #   --out DIR            where DIR/omarchy-tab-s2-V is made (refused if it exists)
 #   --xz-level N         xz level for the image (default 6); --no-xz keeps only the raw image
-#   --installer-knobs S  knobs added to the installer's (tests only: t715.telnet=1 t715.usbfn=ecm);
+#   --installer-knobs S  knobs added to the installer's (tests only: t810.telnet=1 t810.usbfn=ecm);
 #                        a release with them says so in its MANIFEST
 #   --image-from DIR     take omarchy-arm64.img, its .sha256 and its .xz from an earlier release
 #                        directory as they are (the image a test installed on the tablet), and make
@@ -29,7 +29,7 @@
 #
 # The release directory holds:
 #   omarchy-arm64.img.xz         the root image, with the kernel's modules and the kernel's slot
-#                                (usr/lib/t715-golden/kernel.slot, generation 0; the installer gives
+#                                (usr/lib/t810-golden/kernel.slot, generation 0; the installer gives
 #                                it its generation); unpacked, omarchy-arm64.img
 #   omarchy-arm64.img.sha256     its sidecar: the installer refuses an image without it
 #   boot.img, recovery.img       the installer (the 32-bit kernel and boot/initramfs/init built
@@ -40,26 +40,32 @@
 #
 # Checks on the image before anything is packed (each failure stops the script). The installer
 # copies the image with busybox tar, which carries no extended attribute: the image's file
-# capabilities are listed in usr/lib/t715-golden/file-capabilities and set again once at the first
-# boot by t715-golden-caps.service, and any other attribute but the ACLs systemd-tmpfiles sets again
+# capabilities are listed in usr/lib/t810-golden/file-capabilities and set again once at the first
+# boot by t810-golden-caps.service, and any other attribute but the ACLs systemd-tmpfiles sets again
 # is refused. Also: no SSH host key, an empty machine-id, no authorized_keys, no saved network, no
 # top-level name with a blank, an aarch64 system, a clean e2fsck. Nothing private ever enters:
-# inputs under dumps/ or sm-t715-private/ are refused.
+# inputs under dumps/ or sm-t810-private/ are refused.
 #
-# Runs in Docker on the Mac (a privileged helper container: the image is attached with losetup in a
-# Docker volume, never on the macOS file system).
+# Runs in a privileged Docker helper container: the image is attached with losetup in a
+# Docker volume, independent of host filesystem semantics.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-VERSION="" IMAGE="" KDIR="" OUT="" DTB=gts28ltexx-daily.dtb IKERNEL="$ROOT/out/mainline-v105"
+VERSION="" IMAGE="" KDIR="" OUT="" DTB=gts210wifi-daily.dtb IKERNEL="$ROOT/out/mainline-v105"
 XZ_LEVEL=6 NO_XZ=0 IKNOBS="" IMAGE_FROM=""
-HELPER=t715-golden-release:1
+HELPER=t810-golden-release:1
 BASE_IMAGE="debian@sha256:8c4733a92aacd0bcff3779eadc35a4a5147f36cb20a5fcb56504cbc740212259"
-VOL=t715-golden-release-work
+VOL=t810-golden-release-work
 
 die() { echo "make-release: $*" >&2; exit 1; }
 say() { echo ">>> $*"; }
-sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+sha() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -88,14 +94,14 @@ else
   [[ -f "$IMAGE" ]] || die "--image: $IMAGE not found"
   for f in Image modules.tar.xz "$DTB"; do [[ -f "$KDIR/$f" ]] || die "--kernel-dir: no $f in $KDIR"; done
 fi
-for f in zImage exynos5433-gts28ltexx.dtb; do [[ -f "$IKERNEL/$f" ]] || die "--installer-kernel: no $f in $IKERNEL"; done
+for f in zImage exynos5433-gts210wifi.dtb; do [[ -f "$IKERNEL/$f" ]] || die "--installer-kernel: no $f in $IKERNEL"; done
 [[ "$XZ_LEVEL" =~ ^[0-9]$ ]] || die "--xz-level: 0 to 9"
 [[ -n "$OUT" ]] || die "--out is required"
 IMAGE="$(cd "$(dirname "$IMAGE")" && pwd)/$(basename "$IMAGE")"
 KDIR="$(cd "$KDIR" && pwd)"
 IKERNEL="$(cd "$IKERNEL" && pwd)"
 for p in "$IMAGE" "$KDIR" "$IKERNEL"; do
-  case "$p" in */dumps/* | */sm-t715-private/* | */sm-t715-private) die "$p: a private tree never enters a release" ;; esac
+  case "$p" in */dumps/* | */sm-t810-private/* | */sm-t810-private) die "$p: a private tree never enters a release" ;; esac
 done
 mkdir -p "$OUT"
 REL="$(cd "$OUT" && pwd)/omarchy-tab-s2-$VERSION"
@@ -119,7 +125,7 @@ fi
 sed -n '/^== The root image/,/^== The installer/p' "$IMAGE_FROM/MANIFEST.txt" | sed '$d' >"$WORK/image-part.txt"
 sed -n '/^== The image.s build/,$p' "$IMAGE_FROM/MANIFEST.txt" >"$WORK/build-part.txt"
 else
-# --- the kernel's slot (generation 0): elkir0/bnuuyloader t715/loader/scripts/build_slot.py's format
+# --- the kernel's slot (generation 0): elkir0/bnuuyloader t810/loader/scripts/build_slot.py's format
 say "the kernel's slot"
 python3 -I - "$KDIR/Image" "$KDIR/$DTB" "$WORK/kernel.slot" <<'PY'
 import struct, sys
@@ -137,15 +143,15 @@ image += bytes(-len(image) % 512)
 dtb += bytes(-len(dtb) % 512)
 if 0x1000 + len(image) + len(dtb) > 131072 * 512:
     raise SystemExit("the kernel and its tree do not fit a slot of 64 MiB")
-# "T7K1", version 1, generation 0, flags 0, the image's size and address, the tree's, their hashes
-header = struct.pack("<12I", 0x314B3754, 1, 0, 0, len(image), 0x42000000, len(dtb), 0x5F000000, *fnv(image), *fnv(dtb))
+# "T8K1", version 1, generation 0, flags 0, the image's size and address, the tree's, their hashes
+header = struct.pack("<12I", 0x314B3854, 1, 0, 0, len(image), 0x42000000, len(dtb), 0x5F000000, *fnv(image), *fnv(dtb))
 header += struct.pack("<II", *fnv(header))
 open(sys.argv[3], "wb").write(header + bytes(0x1000 - len(header)) + image + dtb)
 PY
 KREL=$(tar -tJf "$KDIR/modules.tar.xz" | sed -n 's#^\(\./\)\{0,1\}lib/modules/\([^/]*\)/modules.dep$#\2#p' | head -n 1)
 [[ -n "$KREL" ]] || die "no lib/modules/RELEASE/modules.dep in modules.tar.xz"
 cat >"$WORK/RELEASE" <<EOF
-Omarchy for the Galaxy Tab S2 (SM-T715), 64 bits: release $VERSION
+Omarchy for the Galaxy Tab S2 (SM-T810), 64 bits: release $VERSION
 kernel $KREL
 Image sha256 $(sha "$KDIR/Image")
 device tree $DTB sha256 $(sha "$KDIR/$DTB")
@@ -198,21 +204,21 @@ cp -a /tmp/m/lib/modules/$rel /mnt/r/usr/lib/modules/
 chown -R 0:0 /mnt/r/usr/lib/modules/$rel
 [ -f /mnt/r/usr/lib/modules/$rel/modules.dep ] && check "modules of $rel installed ($(find /mnt/r/usr/lib/modules/$rel -name "*.ko*" | wc -l) modules)" || bad "no modules.dep"
 # the slot and the release note
-install -d -m 0755 /mnt/r/usr/lib/t715-golden
-install -m 0644 /in/work/kernel.slot /in/work/RELEASE /mnt/r/usr/lib/t715-golden/
-check "usr/lib/t715-golden/kernel.slot and RELEASE"
+install -d -m 0755 /mnt/r/usr/lib/t810-golden
+install -m 0644 /in/work/kernel.slot /in/work/RELEASE /mnt/r/usr/lib/t810-golden/
+check "usr/lib/t810-golden/kernel.slot and RELEASE"
 # File capabilities: the installer copies with busybox tar, which does not carry them. They are
-# listed in the image and set again once, at the first boot, by t715-golden-caps.service.
-getcap -r /mnt/r 2>/dev/null | sed "s#^/mnt/r##" | sort >/mnt/r/usr/lib/t715-golden/file-capabilities
-cat >/mnt/r/usr/lib/t715-golden/restore-capabilities <<"SH"
+# listed in the image and set again once, at the first boot, by t810-golden-caps.service.
+getcap -r /mnt/r 2>/dev/null | sed "s#^/mnt/r##" | sort >/mnt/r/usr/lib/t810-golden/file-capabilities
+cat >/mnt/r/usr/lib/t810-golden/restore-capabilities <<"SH"
 #!/bin/sh
 # Golden: the installer copies the image with busybox tar, which does not carry file capabilities.
-# Set again those the image had (usr/lib/t715-golden/file-capabilities: the output of getcap -r).
+# Set again those the image had (usr/lib/t810-golden/file-capabilities: the output of getcap -r).
 # A kernel built without CONFIG_EXT4_FS_SECURITY keeps none on ext4 ("Operation not supported"):
 # then newuidmap and newgidmap get the setuid bit instead (the mode shadow installs them with by
 # default), the others stay without, and this runs again at the next boot, for a kernel that can.
-list=/usr/lib/t715-golden/file-capabilities
-stamp=/var/lib/t715/file-capabilities.done
+list=/usr/lib/t810-golden/file-capabilities
+stamp=/var/lib/t810/file-capabilities.done
 [ -f "$stamp" ] && cmp -s "$list" "$stamp" && exit 0
 rc=0
 unsupported=0
@@ -237,29 +243,29 @@ while read -r path caps; do
     esac
 done <"$list"
 if [ "$rc" = 0 ] && [ "$unsupported" = 0 ]; then
-    mkdir -p /var/lib/t715 && cp "$list" "$stamp"
+    mkdir -p /var/lib/t810 && cp "$list" "$stamp"
 fi
 exit "$rc"
 SH
-chmod 0755 /mnt/r/usr/lib/t715-golden/restore-capabilities
-cat >/mnt/r/usr/lib/systemd/system/t715-golden-caps.service <<"UNIT"
+chmod 0755 /mnt/r/usr/lib/t810-golden/restore-capabilities
+cat >/mnt/r/usr/lib/systemd/system/t810-golden-caps.service <<"UNIT"
 # Galaxy Tab S2, Golden release: the file capabilities the copy of the installer could not carry, set
-# again once (/usr/lib/t715-golden/restore-capabilities).
+# again once (/usr/lib/t810-golden/restore-capabilities).
 [Unit]
 Description=Galaxy Tab S2: set the file capabilities of the installed image again
-ConditionPathExists=/usr/lib/t715-golden/file-capabilities
+ConditionPathExists=/usr/lib/t810-golden/file-capabilities
 After=local-fs.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/lib/t715-golden/restore-capabilities
+ExecStart=/usr/lib/t810-golden/restore-capabilities
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 mkdir -p /mnt/r/etc/systemd/system/multi-user.target.wants
-ln -sf /usr/lib/systemd/system/t715-golden-caps.service /mnt/r/etc/systemd/system/multi-user.target.wants/t715-golden-caps.service
-check "$(wc -l </mnt/r/usr/lib/t715-golden/file-capabilities) file capabilities listed, set again at the first boot (t715-golden-caps.service)"
+ln -sf /usr/lib/systemd/system/t810-golden-caps.service /mnt/r/etc/systemd/system/multi-user.target.wants/t810-golden-caps.service
+check "$(wc -l </mnt/r/usr/lib/t810-golden/file-capabilities) file capabilities listed, set again at the first boot (t810-golden-caps.service)"
 # Any other extended attribute would be lost by the copy: only ACLs that systemd-tmpfiles sets again
 python3 - /mnt/r <<"PY" >/tmp/xattrs.txt
 import os, sys
@@ -322,7 +328,7 @@ IMG_SHA=$(cut -d' ' -f1 "$REL/omarchy-arm64.img.sha256")
   echo "sha256 $IMG_SHA"
   sed -n 's/^check: /  - /p; /^used /p' "$WORK/checks.txt"
   echo
-  echo "== Its kernel (usr/lib/t715-golden/RELEASE)"
+  echo "== Its kernel (usr/lib/t810-golden/RELEASE)"
   sed 's/^/  /' "$WORK/RELEASE"
   echo
 } >"$WORK/image-part.txt"
@@ -337,7 +343,7 @@ fi
 
 # --- the installer: boot/initramfs with boot/golden, on the 32-bit kernel, BOOT and RECOVERY
 say "the installer"
-KNOBS="t715.failwait=30 t715.quiet=1${IKNOBS:+ $IKNOBS}"
+KNOBS="t810.failwait=30 t810.quiet=1${IKNOBS:+ $IKNOBS}"
 bash "$ROOT/boot/build-initramfs.sh" --out "$WORK/initramfs" --knobs "$KNOBS" --golden "$ROOT/boot/golden" >"$WORK/initramfs.log"
 bash "$ROOT/boot/pack-test-recovery.sh" --initramfs "$WORK/initramfs/initramfs.cpio.gz" --out "$WORK/recovery" "$IKERNEL" >"$WORK/pack-recovery.log"
 bash "$ROOT/boot/pack-test-recovery.sh" --initramfs "$WORK/initramfs/initramfs.cpio.gz" --boot --out "$WORK/boot" "$IKERNEL" >"$WORK/pack-boot.log"
@@ -345,9 +351,16 @@ cp "$WORK/boot/boot.img" "$WORK/recovery/recovery.img" "$REL/"
 bash "$ROOT/image/tools/pack-odin" --out "$REL/omarchy-tab-s2-$VERSION-AP.tar.md5" "$REL/boot.img" "$REL/recovery.img"
 
 # --- sums and manifest
-( cd "$REL" && shasum -a 256 $(ls | grep -v -E '^(SHA256SUMS|MANIFEST.txt)$') >SHA256SUMS )
+(
+  cd "$REL"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum $(ls | grep -v -E '^(SHA256SUMS|MANIFEST.txt)$') >SHA256SUMS
+  else
+    shasum -a 256 $(ls | grep -v -E '^(SHA256SUMS|MANIFEST.txt)$') >SHA256SUMS
+  fi
+)
 {
-  echo "Omarchy for the Galaxy Tab S2 (SM-T715), 64 bits: release $VERSION"
+  echo "Omarchy for the Galaxy Tab S2 (SM-T810), 64 bits: release $VERSION"
   echo
   cat "$WORK/image-part.txt"
   echo "== The installer (boot.img, recovery.img)"

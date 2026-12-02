@@ -9,7 +9,7 @@
 #
 # The pins are the owner's other tablet port's (Lenovomarchy,
 # image/tools/repack.omamobile.pins and the keyring pin of its
-# tools/repack-omamobile), checked again on 2026-11-24. Taken for the SM-T715:
+# tools/repack-omamobile), checked again on 2026-11-24. Taken for the SM-T810:
 #   wlrctl              the virtual pointer and keyboard omamobile-remote uses
 # omamobile-settings and omamobile-remote came from here too, until 2026-11-25:
 # they are built from omarchy-mobile 899184543d60 now (pkg/omamobile-settings

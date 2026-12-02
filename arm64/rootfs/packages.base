@@ -15,7 +15,7 @@ sudo                   # wheel administers the tablet (overlay sudoers.d)
 iproute2               # ip, used by usb-rndis-setup and the network scripts
 busybox                # devmem and the other small tools: read-only SoC register checks
 usbutils               # lsusb
-python                 # t715-reboot-to
+python                 # t810-reboot-to
 rsync                  # copying files over ssh
 vim                    # the editor ALARM's tarball does not install by itself
 nano                   # ALARM's default editor, kept

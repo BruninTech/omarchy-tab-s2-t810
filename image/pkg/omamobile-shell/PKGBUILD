@@ -119,7 +119,7 @@ url="https://github.com/derekross/omarchy-mobile"
 license=(MIT)
 depends=(omarchy 'omamobile-omarchy>=0.1.11' bash python python-dbus python-gobject
          qt6-declarative squeekboard jq inotify-tools bluez bluez-utils
-         networkmanager iw brightnessctl curl pipewire wireplumber 'omatel-agent>=0.2.1')
+         networkmanager iw brightnessctl curl pipewire wireplumber)
 optdepends=('wf-recorder: the Screen record tile'
             'loupe: what a screenshot toast opens (omamobile-screenshot-open); Arch Linux ARM carries it'
             'khal: the home screen calendar'
@@ -135,12 +135,10 @@ source=("$_tarball::https://github.com/derekross/omarchy-mobile/archive/$_commit
         0003-tablet-quiet-pollers.patch
         0004-tablet-modem.patch
         0005-tablet-rotation.patch
-        0006-tablet-mobile-settings.patch
         0007-tablet-tiles-that-work.patch
         0008-tablet-set-pin.patch
         0009-tablet-back-gesture.patch
         0010-tablet-location-tile.patch
-        0011-tablet-modem-tile.patch
         0012-tablet-sdcard-tile.patch
         0013-tablet-android-tile.patch
         tablet-shell.json
@@ -151,22 +149,20 @@ sha256sums=('e9b0f0522b56fe8575cb8f559081f51cf2b182b6ad9a6bdf9eee69def0fe1a73'
             '07c9d0428af5747d3e5a682d9ab5c00f89af493fb4e1d56d9df251719c39bcc5'
             '69d1a5b82d431249e8bd9cc85643f4d3e73f000abd82d3abab497b52bc611422'
             '34ae4a1f0dc78da42dd09b1113c136f78e7480a269293c934e31806f92945508'
-            '3752bf657abbb55fae2fa09e552dc5308d68a6e38147181cd0b7f0422bcad9ad'
             '23f0f31aadf2bcfa0b9a13c68354829d9e215d5d562958290d87230441817958'
             'eb0e574121256721f56b9e7fe042c807df547f1c7943f110fba97839839787ec'
             'a053230db73e583344b547c965b0a932dd849ed7a052c70a575f1df9dc13b8c2'
             '7f5a49ea2d46b0e7523f97cbc401e2af806c7cb3dffbe3f057d44ec3e5fe02ec'
-            'dc8db0711566e1463938c5bc4ea725e08e05e2853100903447ff2eaa9c664cd1'
             '5e27a1f0c4606633d64bdbc3dbe40c55fdee6efb0303f0aaa401e3a8e835b6d9'
             '2c8b841fb6537c6b165c9a0b38375ff4c521b07c125f51b9a8312a1b30f430d5'
             '47b8da8ea8316c36222de6fdd9a7076d343a0e291506ac1de153589127dd5d66'
             '7643f6faa8ed82e31f01ecc3a0767684c68df009318c02d1ae1158f497ce1450')
 noextract=("$_tarball")
 
-_plugins=(omamobile.bar omamobile.quicksettings omamobile.call omamobile.launcher omamobile.switcher
+_plugins=(omamobile.bar omamobile.quicksettings omamobile.launcher omamobile.switcher
           omamobile.home omamobile.keyboard omamobile.back)
 _bins=(omamobile-setup-user omamobile-launch omamobile-osk-watch omamobile-bt-agent
-       omamobile-screenrecord omamobile-widget omamobile-call-watch omamobile-cell-watch
+       omamobile-screenrecord omamobile-widget
        omamobile-set-pin omamobile-screenshot-open omamobile-screenshot-edit)
 
 prepare() {
@@ -178,12 +174,10 @@ prepare() {
   patch -Np1 -i "$srcdir/0003-tablet-quiet-pollers.patch"
   patch -Np1 -i "$srcdir/0004-tablet-modem.patch"
   patch -Np1 -i "$srcdir/0005-tablet-rotation.patch"
-  patch -Np1 -i "$srcdir/0006-tablet-mobile-settings.patch"
   patch -Np1 -i "$srcdir/0007-tablet-tiles-that-work.patch"
   patch -Np1 -i "$srcdir/0008-tablet-set-pin.patch"
   patch -Np1 -i "$srcdir/0009-tablet-back-gesture.patch"
   patch -Np1 -i "$srcdir/0010-tablet-location-tile.patch"
-  patch -Np1 -i "$srcdir/0011-tablet-modem-tile.patch"
   patch -Np1 -i "$srcdir/0012-tablet-sdcard-tile.patch"
   patch -Np1 -i "$srcdir/0013-tablet-android-tile.patch"
   cp "$srcdir/tablet-shell.json" profile/shell.json
@@ -264,10 +258,6 @@ PY
   grep -q '"hotspot"' plugins/omamobile.quicksettings/TilesModel.js
   # The Location tile over t715-gps (0010).
   grep -q '"location"' plugins/omamobile.quicksettings/TilesModel.js
-  # The Modem tile over t715-modem-power (0011).
-  grep -q '{ id: "modem", label: "Modem" }' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q 'exec t715-modem-power "$want"' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q '"modem": modem' plugins/omamobile.quicksettings/QuickSettings.qml
   # The SD card tile over t715-sdcard (0012).
   grep -q '{ id: "sdcard", label: "SD card" }' plugins/omamobile.quicksettings/TilesModel.js
   grep -q 'exec t715-sdcard mount; else exec t715-sdcard eject' plugins/omamobile.quicksettings/tile-action.sh
@@ -280,14 +270,10 @@ PY
   grep -q 'have t715-android' plugins/omamobile.quicksettings/tile-state.sh
   # The edge swipe goes through t715-keys (0009).
   grep -q 'signal=SIGHUP' plugins/omamobile.back/BackModel.js
-  # Airplane mode reaches the modem (0007).
-  grep -q 'nmcli radio wwan off' plugins/omamobile.quicksettings/tile-action.sh
   if grep -nE '(exec|have) omamobile-sit' plugins/omamobile.quicksettings/tile-action.sh plugins/omamobile.quicksettings/tile-state.sh; then
     echo "the mobile data tile still calls omamobile-sit" >&2
     return 1
   fi
-  # The modem pieces are on: the call card and both watchers (0004, tablet-shell.json).
-  python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); assert c["bar"]["cellWatch"] and c["bar"]["callWatch"]; assert {"id": "omamobile.call"} in c["plugins"]' profile/shell.json
 }
 
 package() {

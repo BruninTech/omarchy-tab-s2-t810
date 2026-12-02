@@ -1,13 +1,13 @@
-SM-T715 tablet: no do-not-disturb poll, no modem or call watcher.
+SM-T810 tablet: no do-not-disturb poll, no modem or call watcher.
 
 The home toggles watch the notification service's state files instead of a
 `qs ipc` call every 30 s, and the bar starts its modem and call watchers
-only when the bar's cellWatch / callWatch setting is true (true in
-tablet-shell.json, default off; in 0.2.147 cellWatchEnabled gates upstream's
+only when the bar's cellWatch / callWatch setting is true (default off, and
+also false in tablet-shell.json on Wi-Fi-only SM-T810; in 0.2.147 cellWatchEnabled gates upstream's
 new showCell so bar.statusIcons.cell continues to work on top of it, and
 callWatch follows the same non-bound lifecycle); the idle block a profile
 without one gets is the tablet's (both timers 0). The owner's Lenovomarchy
-port's 0003-tablet-quiet-pollers, reworded (the SM-T715's 0.2.94 series had
+port's 0003-tablet-quiet-pollers, reworded (the SM-T810's 0.2.94 series had
 the first two parts). Against omarchy-mobile 8991845 (omamobile-shell
 0.2.147), after 0001-0002.
 
@@ -19,8 +19,8 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  except FileNotFoundError:
      sys.exit(1)
 -phone = {"screensaver": 0, "lock": 60}
-+# The SM-T715 tablet keeps both idle timers off (its profile seeds it;
-+# t715-style idle handling is the image's own): lock 0 too, not the phone's 60.
++# The SM-T810 tablet keeps both idle timers off (its profile seeds it;
++# t810-style idle handling is the image's own): lock 0 too, not the phone's 60.
 +phone = {"screensaver": 0, "lock": 0}
  if "idle" not in config:
      config["idle"] = phone
@@ -60,7 +60,7 @@ diff --git a/omamobile-shell.install b/omamobile-shell.install
 -      hyprctl reload >/dev/null 2>&1 || true
 -  done
 -  return 0
-+  echo "Run 'omamobile-setup-user --adopt' as each user (the SM-T715 image does it at build time)."
++  echo "Run 'omamobile-setup-user --adopt' as each user (the SM-T810 image does it at build time)."
  }
  
 +# Upstream reloads every running Hyprland here, because its phone.lua binds
@@ -87,7 +87,7 @@ diff --git a/plugins/README.md b/plugins/README.md
 +`layer.enabled`, and only the clock (once a minute) and the media widget
 +(while playing) change while you look. The toggles' do-not-disturb follows
 +the notification service's state files through a file watch, not a poll
-+(the SM-T715 tablet build's change).
++(the SM-T810 tablet build's change).
  Every layout edit rebuilds the page's delegates, so the weather answer and
  command output are cached per widget id and an edit is not a new request.
  
@@ -99,9 +99,9 @@ diff --git a/plugins/omamobile.bar/Bar.qml b/plugins/omamobile.bar/Bar.qml
    readonly property bool showBluetooth: StatusModel.iconShown(barConfig, "bluetooth")
    readonly property bool showWifi: StatusModel.iconShown(barConfig, "wifi")
 -  readonly property bool showCell: StatusModel.iconShown(barConfig, "cell")
-+  // SM-T715 tablet: the modem and call watchers start only when the bar's
-+  // `cellWatch` / `callWatch` setting is true (default off; true in
-+  // tablet-shell.json). Gating showCell keeps upstream's statusIcons.cell
++  // SM-T810 tablet: the modem and call watchers start only when the bar's
++  // `cellWatch` / `callWatch` setting is true (default off; also false in
++  // tablet-shell.json on Wi-Fi-only SM-T810). Gating showCell keeps upstream's statusIcons.cell
 +  // switch working on top of it.
 +  readonly property bool cellWatchEnabled: setting("cellWatch", false) === true
 +  readonly property bool callWatchEnabled: setting("callWatch", false) === true
@@ -163,7 +163,7 @@ diff --git a/plugins/omamobile.home/TogglesWidget.qml b/plugins/omamobile.home/T
 -        widget.dnd = t === "on" || t === "true" || t === "1"
 -      }
 +  // Do-not-disturb from the notification service's own state files, watched:
-+  // no `qs ipc` client per read and no 30 s poll (SM-T715 tablet build).
++  // no `qs ipc` client per read and no 30 s poll (SM-T810 tablet build).
 +  // Omarchy 4.0 keeps the flag in ~/.local/state/omarchy/notifications.json
 +  // ({"dnd": ...}); Omarchy 4.5 keeps it in notifications/quiet.json
 +  // ({"snoozes": ..., "dnd": ...}), which patch 0023 of omamobile-omarchy
@@ -214,7 +214,7 @@ diff --git a/test/dnd-state.sh b/test/dnd-state.sh
  qs_line=$(line plugins/omamobile.quicksettings/QuickSettings.qml) || fail "found the tile's read"
 -home_line=$(line plugins/omamobile.home/TogglesWidget.qml) || fail "found the home toggles' read"
 -[[ $qs_line == "$home_line" ]] || fail "the tile and the home toggles read Do Not Disturb the same way"
-+# The home toggles read the service's state files instead (the SM-T715
++# The home toggles read the service's state files instead (the SM-T810
 +# tablet build's change): what the tile still asks over IPC, they watch.
 +if grep -q 'notifications/quiet.json' plugins/omamobile.home/TogglesWidget.qml; then
 +  pass_note="the home toggles watch the notification service's state files (tablet build)"
@@ -244,7 +244,7 @@ diff --git a/test/install-hook.sh b/test/install-hook.sh
 -# what was asked.
 +# omamobile-shell.install's post_upgrade. Upstream reloads every running
 +# Hyprland (a socket under /run/user/<uid>/hypr/<signature>/) so a new
-+# hypr/phone.lua takes effect without a login; the SM-T715 tablet build
++# hypr/phone.lua takes effect without a login; the SM-T810 tablet build
 +# ships no Hyprland file, so it must touch nothing. Stand-ins for hyprctl
 +# and runuser would record what was asked.
  set -euo pipefail
@@ -263,7 +263,7 @@ diff --git a/test/install-hook.sh b/test/install-hook.sh
 -  || fail "no Hyprland running is fine"
 -[[ ! -e $t/calls ]] || fail "nothing to reload, nothing run"
 -echo "ok - post_upgrade reloads every running Hyprland, so a new phone.lua's binds take effect"
-+# The SM-T715 tablet build installs no Hyprland file (the image's
++# The SM-T810 tablet build installs no Hyprland file (the image's
 +# tablet.lua holds the window rules), so its post_upgrade reloads nothing;
 +# a running Hyprland must not be touched.
 +PATH="$t/bin:$PATH" OMAMOBILE_RUNTIME_ROOT="$t/run" bash -c 'source "$1"; post_upgrade' sh "$here/omamobile-shell.install" >/dev/null \

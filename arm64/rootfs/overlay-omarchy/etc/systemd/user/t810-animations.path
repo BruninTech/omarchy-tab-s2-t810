@@ -1,0 +1,17 @@
+# t810-animations.path — start t810-animations.service whenever the
+# Battery saver's flag is created or removed, so Hyprland's animations
+# follow the profile switch in the running session (omarchy-tab-s2,
+# /usr/local/bin/t810-animations, docs/image/ROOTFS.md "Battery saver").
+# PathChanged= fires on the flag's creation and on its removal, checked
+# on the tablet on 2026-11-08.
+[Unit]
+Description=Watch the SM-T810 Battery saver flag (Hyprland's animations)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Path]
+PathChanged=/run/t810-power/saver
+Unit=t810-animations.service
+
+[Install]
+WantedBy=graphical-session.target

@@ -2,8 +2,8 @@
  *
  * The C sources "must be provided by the device tree"
  * (src/hardware_samsung-18.1/dtbhtool/dtbimg.c:38); this is the
- * verbatim copy of src/device_gts28ltexx/include/samsung_dtbh.h so the
- * reference tools build for the SM-T715 (gts28ltexx) target.  Never edit
+ * verbatim copy of src/device_gts210wifi/include/samsung_dtbh.h so the
+ * reference tools build for the SM-T810 (gts210wifi) target.  Never edit
  * src/ -- adjust this shim instead.
  */
 
@@ -13,14 +13,14 @@
 #define DTBH_MAGIC         "DTBH"
 #define DTBH_VERSION       2
  /* taken from stock dtb.image (strings dtb.img) */
-#define DTBH_PLATFORM      "gts28"
-#define DTBH_SUBTYPE       "gts28_eur_open"
+#define DTBH_PLATFORM      "gts210"
+#define DTBH_SUBTYPE       "gts210_eur_open"
  /* Hardcoded entry
   *
-  * Taken from /proc/last_kmsg after 'reboot bootloader'
+  * Taken from T810XXS2DTK2 stock dt.img DTBH header
   */
-#define DTBH_PLATFORM_CODE 0x3138
-#define DTBH_SUBTYPE_CODE  0x36480ee3
+#define DTBH_PLATFORM_CODE 0x347e
+#define DTBH_SUBTYPE_CODE  0x88668650
 
 /* DTBH_MAGIC + DTBH_VERSION + DTB counts */
 #define DT_HEADER_PHYS_SIZE 12

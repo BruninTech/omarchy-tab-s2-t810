@@ -6,21 +6,21 @@
 #
 # Adapted from omarchy-tab-s2/image/rootfs/install-packages.sh
 # (read-only) for aarch64: the same logic, the records under
-# /usr/share/t715-arm64/build, and one difference: a transaction that fails
+# /usr/share/t810-arm64/build, and one difference: a transaction that fails
 # because a mirror did not serve a file is retried as it was (the owner's
 # retry drops the best-effort packages, which lost firefox on 2026-11-24).
 #
 # A name of Omarchy's list that pacman cannot resolve on aarch64 (missing, or
 # with a missing dependency) is left out and recorded as unavailable.
 # Records, for finalize.sh and the MANIFEST:
-#   /usr/share/t715-arm64/build/omarchy-base.tsv   name, status, reason
-#   /usr/share/t715-arm64/build/extras.tsv         name, status, reason
+#   /usr/share/t810-arm64/build/omarchy-base.tsv   name, status, reason
+#   /usr/share/t810-arm64/build/extras.tsv         name, status, reason
 set -euo pipefail
 
 BASE_LIST=/usr/share/omarchy/install/omarchy-base.packages
-SKIP_LIST=/t715/packages.omarchy-skip
-EXTRA_LIST=/t715/packages.extra
-B=/usr/share/t715-arm64/build
+SKIP_LIST=/t810/packages.omarchy-skip
+EXTRA_LIST=/t810/packages.extra
+B=/usr/share/t810-arm64/build
 
 # Omarchy's guard hook refuses "pacman -Syu" outside "omarchy update".
 export OMARCHY_ALLOW_DIRECT_PACMAN=1

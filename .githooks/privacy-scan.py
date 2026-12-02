@@ -14,7 +14,7 @@ Two kinds of check:
 - generic, in this file: an OAuth token, a private key, a coordinate pair, a
   macOS home path, a run of 14 to 16 digits (an IMEI, an ICCID);
 - private, from the owner's lists outside the repository
-  ($T715_PRIVATE_DIR, ~/dev/galaxy-tab-s2/omarchy-tab-s2-arm64 by default): the identifiers of
+  ($T810_PRIVATE_DIR, ~/dev/galaxy-tab-s2/omarchy-tab-s2-arm64 by default): the identifiers of
   the tablet and its owner, in the forms they take in dumps and logs. Without
   the lists only the generic checks run, and a note says so.
 
@@ -25,7 +25,7 @@ rewrites it.
 """
 import hashlib, os, re, subprocess, sys
 
-PRIV = os.environ.get('T715_PRIVATE_DIR', os.path.expanduser('~/dev/galaxy-tab-s2/omarchy-tab-s2-arm64'))
+PRIV = os.environ.get('T810_PRIVATE_DIR', os.path.expanduser('~/dev/galaxy-tab-s2/omarchy-tab-s2-arm64'))
 LISTS = (('identifier', 'privacy/identifiers.txt', None),
          ('Wi-Fi address', 'privacy/wifi-addr', None),
          (None, 'privacy/blacklist.tsv', '\t'))

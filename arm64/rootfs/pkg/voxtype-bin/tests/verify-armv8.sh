@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tests/verify-armv8.sh — the fleet task's acceptance check (2026-11-25), from pkg/voxtype-bin: builds PKGBUILD for aarch64 in the container t715-arm64-port-rootfs/dev (Arch Linux
+# tests/verify-armv8.sh — the fleet task's acceptance check (2026-11-25), from pkg/voxtype-bin: builds PKGBUILD for aarch64 in the container t810-arm64-port-rootfs/dev (Arch Linux
 # ARM, network on), then runs every ELF file of the built package under qemu-aarch64 -cpu cortex-a57
 # (ARMv8.0-A: no LSE atomics, no dotprod, no fp16, no RCpc: the target tablet's CPU), then
 # tests/transcribe-check.sh (a real transcription, also under qemu cortex-a57).
@@ -9,7 +9,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # pkg/voxtype-bin
 if [ "${1:-}" != --inner ]; then
   mkdir -p "$HERE/out"
-  exec docker run --rm --platform linux/arm64 -v "$HERE:/w" t715-arm64-port-rootfs/dev bash /w/verify.sh --inner
+  exec docker run --rm --platform linux/arm64 -v "$HERE:/w" t810-arm64-port-rootfs/dev bash /w/verify.sh --inner
 fi
 
 # --- inside the container, as root

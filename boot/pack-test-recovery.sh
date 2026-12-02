@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pack a mainline test kernel into a RECOVERY image for the SM-T715.
+# Pack a mainline test kernel into a RECOVERY image for the SM-T810.
 #
 # The image keeps the header layout of the official TWRP recovery (same
 # load addresses, page size, DTBH codes, SEANDROIDENFORCE footer), which
@@ -12,7 +12,7 @@
 # Usage: bash boot/pack-test-recovery.sh [--initramfs PATH] [--out DIR]
 #                                           [--boot] [BUILD_DIR] [DTB_NAME]
 #   BUILD_DIR       kernel build output (default out/mainline)
-#   DTB_NAME        board dtb in BUILD_DIR (default exynos5433-gts28ltexx.dtb)
+#   DTB_NAME        board dtb in BUILD_DIR (default exynos5433-gts210wifi.dtb)
 #   --initramfs P   gzip-compressed newc cpio to use as the ramdisk
 #                   (e.g. out/initramfs/initramfs.cpio.gz);
 #                   default: the empty cpio above
@@ -52,7 +52,7 @@ while [ $# -gt 0 ]; do
 done
 [ ${#POSITIONAL[@]} -le 2 ] || { echo "error: too many arguments" >&2; exit 2; }
 BUILD="${POSITIONAL[0]:-$ROOT/out/mainline}"
-DTB_NAME="${POSITIONAL[1]:-exynos5433-gts28ltexx.dtb}"
+DTB_NAME="${POSITIONAL[1]:-exynos5433-gts210wifi.dtb}"
 if [ -n "$INITRAMFS" ]; then
   [ -f "$INITRAMFS" ] || { echo "error: missing $INITRAMFS" >&2; exit 1; }
   gzip -t "$INITRAMFS" 2>/dev/null \
@@ -88,7 +88,7 @@ for p in model_info-chip model_info-platform model_info-subtype \
   fdtget "$WORK/board.dtb" / "$p" >/dev/null 2>&1 || {
     echo "error: $DTB_NAME lacks /$p (needed for the DTBH entry)" >&2; exit 1; }
 done
-python3 -I "$TOOL" dtbh-pack -o "$WORK/dt.img" --dtb "9:255=$WORK/board.dtb"
+python3 -I "$TOOL" dtbh-pack -o "$WORK/dt.img" --dtb "6:255=$WORK/board.dtb"
 
 if [ -n "$INITRAMFS" ]; then
   cp "$INITRAMFS" "$WORK/ramdisk.gz"
@@ -122,5 +122,5 @@ python3 -I "$TOOL" pack \
 python3 -I "$TOOL" info "$OUT/$IMG" | grep -E "name|cmdline|_size|_addr"
 SUMS=("${OUT#"$ROOT"/}/$IMG" "${BUILD#"$ROOT"/}/zImage" "${BUILD#"$ROOT"/}/$DTB_NAME")
 [ -z "$INITRAMFS" ] || SUMS+=("${INITRAMFS#"$ROOT"/}")
-( cd "$ROOT" && shasum -a 256 "${SUMS[@]}" ) > "$OUT/SHA256SUMS"
+( cd "$ROOT" && (command -v sha256sum >/dev/null 2>&1 && sha256sum "${SUMS[@]}" || shasum -a 256 "${SUMS[@]}") ) > "$OUT/SHA256SUMS"
 cat "$OUT/SHA256SUMS"

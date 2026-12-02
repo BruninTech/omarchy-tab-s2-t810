@@ -1,0 +1,13 @@
+# SM-T810: bring the Wi-Fi/Bluetooth chip back after a sleep -- hand it to
+# t810-wifi-guard's recover (docs/image/ROOTFS.md, "Sleep").  Started
+# --no-block by t810-sleep itself: at the wake (the prepare unit's ExecStop)
+# and at a lit screen while markers say a sleep took the radios down.  No
+# Install section: nothing enables it, it is only ever pulled in that way.
+[Unit]
+Description=Bring the radios back after the tablet's sleep (SM-T810)
+Documentation=file:///usr/local/sbin/t810-sleep
+After=t810-sleep-prepare.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/t810-sleep restore

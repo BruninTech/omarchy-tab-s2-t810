@@ -1,24 +1,23 @@
-SM-T715 tablet: no phone leftovers in the user's setup or the shell log.
+SM-T810 tablet: no phone leftovers in the user's setup or the shell log.
 
 The owner's Lenovomarchy port's 0004-tablet-phone-leftovers, reworded, with
 two changes for this tablet:
 - omamobile-setup-user's steps never add the plugins this build does not
-  ship (fingerprint, update, access, mobilenetwork), remove them and
+  ship (fingerprint, update, access, mobilenetwork, call), remove them and
   their links and menu rows from a user an earlier build set up; quick
   settings never probe the hardware of a tile the catalogue dropped
   (omamobile-gnss, omamobile-fp-enroll, rfkill's nfc line, brightnessctl's
-  torch). omamobile.call is shipped again (the arm64 image has the modem
-  stack now; its UI patches are 0010-0013 and the call card's Speaker
-  toggle is hidden in 0013), and so is omamobile.voice (the voice bar;
-  0014 makes it hear other languages than English): their steps below add
-  them, Setup > Voice and the Voxtype setup as upstream's do, and the
-  cleanup pass leaves them, their links and Setup > Voice alone. The
-  launcher loads the voice link as upstream's does (Lenovomarchy's guard
-  for a missing voice plugin is not carried: the plugin ships).
-- SM-T715: the suspend-off step stays upstream's (the arm64 image masks the
+  torch). omamobile.voice (the voice bar; 0014 makes it hear other languages
+  than English) stays shipped: its steps below add it, Setup > Voice and
+  the Voxtype setup as upstream's do, and the cleanup pass leaves it, its
+  link and Setup > Voice alone. SM-T810 is Wi-Fi-only with no cellular modem,
+  so omamobile.call is not shipped. The launcher loads the voice link as
+  upstream's does (Lenovomarchy's guard for a missing voice plugin is not
+  carried: the plugin ships).
+- SM-T810: the suspend-off step stays upstream's (the arm64 image masks the
   sleep targets, and sets the toggle at build time); Lenovomarchy's removes
   the toggle, for its tablet's verified s2idle.
-- SM-T715: the guard on a dropped tile's refresh takes the catalogue id
+- SM-T810: the guard on a dropped tile's refresh takes the catalogue id
   (tileRefresh(tile, "rotation-lock")): Lenovomarchy's read tile.id, which a
   QML object's id is not, and its rotation guard asked for "rotationLock";
   harmless there (both tiles dropped), it would stop the Rotation tile that
@@ -34,7 +33,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  }
 -if omarchy-done ensure omamobile-fingerprint-plugin; then
 +
-+# SM-T715 tablet build: the plugins this package does not
++# SM-T810 tablet build: the plugins this package does not
 +# ship (fingerprint, update sheet, permission portal, modem page).
 +# Never added by the steps below (each asks is_unshipped first), and taken
 +# out of an existing shell.json at every login, so a user set up
@@ -46,7 +45,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
 +# so is omamobile.voice (the voice bar, in other languages than English
 +# with 0014): neither is in the list, and their steps below add them as
 +# upstream's do.
-+unshipped=" omamobile.fingerprint omamobile.update omamobile.access omamobile.mobilenetwork "
++unshipped=" omamobile.fingerprint omamobile.update omamobile.access omamobile.mobilenetwork omamobile.call "
 +is_unshipped() { [[ $unshipped == *" $1 "* ]]; }
 +
 +remove_unshipped() {
@@ -105,7 +104,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
 +  fi
 +}
 +remove_phone_menu_rows
-+# SM-T715 tablet build: no fingerprint sensor; the plugin is not shipped
++# SM-T810 tablet build: no fingerprint sensor; the plugin is not shipped
 +if ! is_unshipped omamobile.fingerprint && omarchy-done ensure omamobile-fingerprint-plugin; then
    add_plugin omamobile.fingerprint
  fi
@@ -114,7 +113,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  
  # Suspend isn't supported on the phone's kernel yet: take it out of the system
  # menu with Omarchy's own toggle (omarchy-toggle-suspend brings it back).
-+# SM-T715 tablet build: as upstream; the arm64 image masks the sleep targets
++# SM-T810 tablet build: as upstream; the arm64 image masks the sleep targets
 +# too (no suspend on its kernel yet) and sets this toggle at build time.
  if omarchy-done ensure omamobile-suspend-off; then
    mkdir -p ~/.local/state/omarchy/toggles
@@ -124,7 +123,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
    mkdir -p ~/.local/state/omarchy/toggles
    touch ~/.local/state/omarchy/toggles/omamobile-sleep
 +else
-+  # SM-T715 tablet build: omamobile-sleepd is not shipped, so the sleep
++  # SM-T810 tablet build: omamobile-sleepd is not shipped, so the sleep
 +  # toggle would name a daemon that never runs. Remove one a phone build
 +  # left (the device flag above never exists here), once.
 +  if omarchy-done ensure omamobile-no-auto-sleep; then
@@ -138,17 +137,17 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  # (omamobile.fingerprint, through fprintd), once, through the same menu
  # extension file (a reused id replaces the entry).
 -if omarchy-done ensure omamobile-menu-fingerprint; then
-+# SM-T715 tablet build: no fingerprint sensor; its menu row points at the unshipped plugin
++# SM-T810 tablet build: no fingerprint sensor; its menu row points at the unshipped plugin
 +if ! is_unshipped omamobile.fingerprint && omarchy-done ensure omamobile-menu-fingerprint; then
    extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
    mkdir -p "$(dirname "$extension")"
    [[ -s $extension ]] || printf '{\n}\n' >"$extension"
-@@ -436,17 +519,22 @@ fi
+@@ -436,17 +519,20 @@ fi
  # extension file. Update > Firmware (fwupd) and Update > Config > Plymouth
  # (an initramfs rebuild) are hidden: the phone boots from boot_b, which
  # bin/omamobile push writes, and its firmware is Google's.
 -if omarchy-done ensure omamobile-update-plugin; then
-+# SM-T715 tablet build: needs omamobile-update (omamobile-omarchy), not shipped here
++# SM-T810 tablet build: needs omamobile-update (omamobile-omarchy), not shipped here
 +if ! is_unshipped omamobile.update && omarchy-done ensure omamobile-update-plugin; then
    add_plugin omamobile.update
  fi
@@ -156,23 +155,22 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  # asks before an app first uses the camera or the location, shown by
  # omamobile-portal-access in place of GTK's desktop dialog.
 -if omarchy-done ensure omamobile-access-plugin; then
-+# SM-T715 tablet build: the permission portal backend is not shipped; Omarchy's stock portal stays
++# SM-T810 tablet build: the permission portal backend is not shipped; Omarchy's stock portal stays
 +if ! is_unshipped omamobile.access && omarchy-done ensure omamobile-access-plugin; then
    add_plugin omamobile.access
  fi
  # Calls (omamobile.call): incoming calls over the lock, a heads-up card when
  # unlocked and the in-call controls, from omatel's agent when it runs.
-+# SM-T715 tablet build: shipped again now that the arm64 image has the
-+# modem stack (shannond serves ModemManager, t715-modem); the call card's
-+# Speaker toggle is hidden (patch 0013: no earpiece).
- if omarchy-done ensure omamobile-call-plugin; then
++# SM-T810 tablet build: Wi-Fi-only, no cellular modem; the call plugin is not shipped.
+-if omarchy-done ensure omamobile-call-plugin; then
++if ! is_unshipped omamobile.call && omarchy-done ensure omamobile-call-plugin; then
    add_plugin omamobile.call
  fi
-@@ -457,16 +545,21 @@ fi
+@@ -457,16 +543,21 @@ fi
  # Voice input (omamobile.voice): hold the home pill to ask the agent, the
  # keyboard strip's mic key to dictate, through Voxtype (in the root image,
  # set up below; or Install > AI > Dictation); without it the sheet says so.
-+# SM-T715 tablet build: shipped again; it hears other languages than
++# SM-T810 tablet build: shipped again; it hears other languages than
 +# English (0014), and the image's omamobile-voice ships Whisper's
 +# multilingual base model for it.
  if omarchy-done ensure omamobile-voice-plugin; then
@@ -182,25 +180,25 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  # roaming, the APN and the SIM PIN lock; and Setup > Mobile network in
  # Omarchy's menu, shown only where the modem stack is installed. Once each.
 -if omarchy-done ensure omamobile-mobilenetwork-plugin; then
-+# SM-T715 tablet build: no modem; the plugin is not shipped
++# SM-T810 tablet build: no modem; the plugin is not shipped
 +if ! is_unshipped omamobile.mobilenetwork && omarchy-done ensure omamobile-mobilenetwork-plugin; then
    add_plugin omamobile.mobilenetwork
  fi
 -if omarchy-done ensure omamobile-menu-mobilenetwork; then
-+# SM-T715 tablet build: no modem; its menu row points at the unshipped plugin
++# SM-T810 tablet build: no modem; its menu row points at the unshipped plugin
 +if ! is_unshipped omamobile.mobilenetwork && omarchy-done ensure omamobile-menu-mobilenetwork; then
    extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
    if [[ -f $extension ]] && ! grep -q '"setup.mobile-network"' "$extension"; then
      sed -i '0,/^{/s//{\n  "setup.mobile-network": {"icon":"\xf3\xb0\x9e\x83","label":"Mobile network","description":"Carrier, mobile data, roaming and the APN","when":"test -x \/usr\/lib\/omamobile-sit\/omamobile-sit-config","action":"omarchy-shell shell summon omamobile.mobilenetwork '"'"'{}'"'"'"},/' "$extension"
-@@ -474,6 +567,7 @@ if omarchy-done ensure omamobile-menu-mobilenetwork; then
+@@ -474,6 +565,7 @@ if omarchy-done ensure omamobile-menu-mobilenetwork; then
  fi
  # Setup > Voice in Omarchy's menu opens the voice settings (omamobile.voice),
  # through the menu extension file. Added once.
-+# SM-T715 tablet build: as upstream, now that the voice plugin ships again.
++# SM-T810 tablet build: as upstream, now that the voice plugin ships again.
  if omarchy-done ensure omamobile-menu-voice; then
    extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
    if [[ -f $extension ]] && ! grep -q '"setup.voice"' "$extension"; then
-@@ -584,13 +678,14 @@ if [[ -f $voxconf ]]; then
+@@ -584,13 +676,14 @@ if [[ -f $voxconf ]]; then
      systemctl --user try-restart voxtype.service || true
    fi
  fi
@@ -211,7 +209,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
 -  if ! grep -q '"update.omarchy"' "$extension"; then
 -    sed -i '0,/^{/s//{\n  \/\/ Omamobile: updates through the phone'"'"'s update sheet; no fwupd or Plymouth rebuilds\n  "update.omarchy": {"icon": "\xee\xa4\x80", "iconFont": "omarchy", "label": "Omarchy", "action": "omarchy-shell shell summon omamobile.update '"'"'{}'"'"'"},\n  "update.firmware": {"when": "false"},\n  "update.config.plymouth": {"when": "false"},/' "$extension"
 -  fi
-+# SM-T715 tablet build: the update sheet needs omamobile-update
++# SM-T810 tablet build: the update sheet needs omamobile-update
 +# (omamobile-omarchy), not shipped here, so Update > Omarchy keeps
 +# Omarchy's own row and this step adds nothing. The two rows it hid for
 +# the phone (fwupd firmware updates, a Plymouth rebuild) are equally
@@ -222,7 +220,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  fi
  
  # Menu rows that break the phone or can't work on it (TOUCH-PLAN 0.2, 0.3,
-@@ -648,6 +743,9 @@ menu_hide "no dock and no other kernel on a phone (Omarchy 4.5)" \
+@@ -648,6 +741,9 @@ menu_hide "no dock and no other kernel on a phone (Omarchy 4.5)" \
    appearance.dock appearance.dock.always-on appearance.dock.autohide appearance.dock.position \
    appearance.dock.position.bottom appearance.dock.position.left appearance.dock.position.right appearance.dock.position.top \
    update.kernel
@@ -239,7 +237,7 @@ diff --git a/plugins/omamobile.quicksettings/QuickSettings.qml b/plugins/omamobi
      openRefreshIndex = -1
    }
  
-+  // SM-T715 tablet build: a tile dropped from the catalog never refreshes,
++  // SM-T810 tablet build: a tile dropped from the catalog never refreshes,
 +  // so the process behind it (omamobile-gnss status, omamobile-fp-enroll
 +  // list, rfkill's nfc line, brightnessctl's torch device) is never spawned.
 +  // Without this, every sheet open logged "Process failed to start" for
@@ -322,18 +320,18 @@ diff --git a/test/setup-user.sh b/test/setup-user.sh
 +for id in style.bar.position.top appearance.top-bar.position.top appearance.top-bar.indicators install.gaming.retroarch; do
    grep -q "^$id false" <<<"$menu" && fail "Menu row $id stays"
  done
-+# SM-T715 tablet build: the update sheet is not shipped, so the phone's
++# SM-T810 tablet build: the update sheet is not shipped, so the phone's
 +# Update > Omarchy row must not be seeded, and one the phone build left is
 +# taken out again.
 +grep -q '"update.omarchy"' "$ext" && fail "the phone build's update.omarchy row is removed"
  pass "menu rows that break the phone are hidden once, by content, and a user's own entry is kept"
  
  U=$H/.local/share/applications
-@@ -544,6 +548,80 @@ done
+@@ -544,6 +548,79 @@ done
  rm -f "$F/gliff-server"
  pass "Omarchy's remote session is off on every phone, once, with or without gliff, and a user can turn it back on"
  
-+# SM-T715 tablet build cleanup: a user set up by the phone build (or the
++# SM-T810 tablet build cleanup: a user set up by the phone build (or the
 +# prebuilt 0.2.94) has the phone plugins in shell.json, links to them under
 +# ~/.config/omarchy/plugins/, and the phone's menu rows. One login takes the
 +# unshipped ones out and keeps everything else, including the plugins this
@@ -381,11 +379,10 @@ diff --git a/test/setup-user.sh b/test/setup-user.sh
 +import json, sys
 +config = json.load(open(sys.argv[1]))
 +ids = [p.get("id") for p in config["plugins"]]
-+gone = {"omamobile.mobilenetwork", "omamobile.update", "omamobile.access", "omamobile.fingerprint"}
++gone = {"omamobile.mobilenetwork", "omamobile.update", "omamobile.access", "omamobile.fingerprint", "omamobile.call"}
 +assert not (set(ids) & gone), set(ids) & gone
 +assert "omamobile.quicksettings" in ids and "omamobile.home" in ids, ids
-+assert "omamobile.call" in ids, ids  # shipped again by this build (0004)
-+assert ids.count("omamobile.voice") == 1, ids  # shipped again (0004); its own step finds it there
++assert ids.count("omamobile.voice") == 1, ids  # shipped (0004); its own step finds it there
 +launcher = [p for p in config["plugins"] if p.get("id") == "omamobile.launcher"]
 +assert launcher and launcher[0].get("columns") == 6, launcher
 +off = config.get("disabledPlugins")
@@ -393,8 +390,8 @@ diff --git a/test/setup-user.sh b/test/setup-user.sh
 +assert "omarchy.remote-session" in off, off  # added by the no-remote-session step
 +PY
 +[[ ! -e $ph/.config/omarchy/plugins/omamobile.mobilenetwork ]] || fail "the stale link to omamobile.mobilenetwork is removed"
++[[ ! -e $ph/.config/omarchy/plugins/omamobile.call ]] || fail "the stale link to omamobile.call is removed"
 +[[ -e $ph/.config/omarchy/plugins/omamobile.home ]] || fail "a shipped plugin's link stays"
-+[[ -e $ph/.config/omarchy/plugins/omamobile.call ]] || fail "the shipped call plugin's link stays"
 +[[ -e $ph/.config/omarchy/plugins/omamobile.voice ]] || fail "the shipped voice plugin's link stays"
 +for row in setup.mobile-network setup.security.fingerprint update.omarchy; do
 +  ! grep -qF "\"$row\"" "$ph/.config/omarchy/extensions/omarchy-menu.jsonc" || fail "the phone's $row menu row is removed"

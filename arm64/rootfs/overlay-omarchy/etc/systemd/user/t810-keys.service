@@ -1,0 +1,29 @@
+# t810-keys.service — the SM-T810's Power and Home keys in the Omarchy
+# session (omarchy-tab-s2, touch layer P1; /usr/local/bin/t810-keys,
+# docs/image/ROOTFS.md). Enabled for every user at build time
+# (systemctl --global enable); runs with the graphical session uwsm starts.
+# Its log: journalctl --user -u t810-keys
+[Unit]
+Description=SM-T810 hardware keys (Power: screen and system menu, Home)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/local/bin/t810-keys
+# omarchy-shell (behind omarchy-menu) refuses to run without it, and the
+# user manager may not have imported Hyprland's environment yet.
+Environment=OMARCHY_PATH=/usr/share/omarchy
+# The script takes the A57 cores offline when the screen goes dark and back
+# online with it, as on 32 bits.  On arm64 since 2026-11-27: the kernel's
+# smp_exynos5433.hotplug=1 allows it, and 60-t810-big-cores.rules makes the
+# online files writable for wheel.  The cluster then powers down: 105 mW less
+# with the screen dark.  Until then this unit pointed T810_KEYS_BIG_CORES at a
+# path that does not exist.  A kernel without the hot-unplug refuses the writes,
+# and the script logs that once.  If the variable is ever set here again, write
+# its "%d" as "%%d": systemd expands a lone %d to the credentials directory
+# (2026-11-25).
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

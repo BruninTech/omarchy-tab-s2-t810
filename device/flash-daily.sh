@@ -6,7 +6,7 @@ D=$(dirname "$0")
 R=$(cd "$(dirname "$0")/.." && pwd)
 IMG=$R/out/test-recovery-daily/recovery.img
 HEIMDALL=$R/src/heimdall/build/bin/heimdall
-serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T715/ {print $1}'; }
+serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T810/ {print $1}'; }
 usb_android() {
     local s=
     for _ in $(seq 1 72); do s=$(serial); [ -n "$s" ] && break; sleep 5; done
@@ -28,7 +28,7 @@ if [ -z "$(serial)" ]; then
     "$D/tssh" 'systemctl reboot' 2>/dev/null; sleep 15
 fi
 usb_android; echo "android up at $(date +%T)"
-adb -s "$(serial)" shell 'cd /sdcard/linux && rm -f t715-autotest.sh dmabuf-import-test vblank-wait tone1k.wav &&
+adb -s "$(serial)" shell 'cd /sdcard/linux && rm -f t810-autotest.sh dmabuf-import-test vblank-wait tone1k.wav &&
     echo rootfs-omarchy.img > rootfs.select; sync; sleep 45; sync; echo "select: $(cat rootfs.select)"; ls'
 leave_android download
 for _ in $(seq 1 15); do "$HEIMDALL" detect >/dev/null 2>&1 && break; sleep 4; done
@@ -41,4 +41,4 @@ for _ in $(seq 1 80); do
     sleep 5
     "$D/tssh" true 2>/dev/null && { echo "ssh up after $(( $(date +%s) - T0 ))s"; break; }
 done
-"$D/tssh" 'uname -r; grep -E "rootfs.select|returnafter|autotest|knobs" /run/t715/initramfs.log | cut -c1-120; head -1 /etc/os-release; systemctl is-system-running'
+"$D/tssh" 'uname -r; grep -E "rootfs.select|returnafter|autotest|knobs" /run/t810/initramfs.log | cut -c1-120; head -1 /etc/os-release; systemctl is-system-running'

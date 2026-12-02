@@ -1,5 +1,5 @@
 #!/bin/sh
-# t715-autotest.sh, round "probe": read-only measurements for the display
+# t810-autotest.sh, round "probe": read-only measurements for the display
 # flicker, the DECON SysMMU pre-flight and the GPU baseline.  Restarts the
 # board (back to Android) when done.
 D=$(dirname "$0")
@@ -17,8 +17,8 @@ for n in /sys/class/drm/renderD* /sys/class/drm/card[0-9]; do
     drv=$(basename "$(readlink -f "$n/device/driver")")
     echo "drm node ${n##*/} driver $drv"
     case "${n##*/}:$drv" in
-    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-gpu ;;
-    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-kms ;;
+    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-gpu ;;
+    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-kms ;;
     esac
 done
 

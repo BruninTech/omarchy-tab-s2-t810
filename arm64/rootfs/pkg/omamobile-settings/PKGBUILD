@@ -1,4 +1,4 @@
-# SM-T715 arm64 build of Omarchy Mobile's omamobile-settings 0.1.4, from omarchy-mobile commit
+# SM-T810 arm64 build of Omarchy Mobile's omamobile-settings 0.1.4, from omarchy-mobile commit
 # 899184543d60 (2026-11-25), whose signed stable repository (pkgs.omamobile.org) still publishes
 # 0.1.2. Upstream's own recipe (packages/omamobile-settings/PKGBUILD: bin/build, test/all,
 # install), run from the pinned tarball instead of a checkout; nothing changed. Build:

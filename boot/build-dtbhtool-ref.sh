@@ -23,12 +23,12 @@ mkdir -p "$OUT_DIR"
 # The build context is boot/docker (it carries the samsung_dtbh.h shim);
 # the C sources themselves are mounted read-only at run time so nothing under
 # src/ can be modified.
-docker build --platform linux/arm64 \
+docker build \
     -f "$DOCKERFILE" \
     -t "$IMAGE_NAME" \
     "$REPO_ROOT/boot/docker"
 
-docker run --rm --platform linux/arm64 \
+docker run --rm \
     -v "$SRC_DIR:/src:ro" \
     -v "$OUT_DIR:/out" \
     "$IMAGE_NAME"

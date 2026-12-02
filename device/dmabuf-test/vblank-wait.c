@@ -1,5 +1,5 @@
 /*
- * vblank-wait: wait for 600 vblanks on /tmp/t715-kms (DRM_IOCTL_WAIT_VBLANK,
+ * vblank-wait: wait for 600 vblanks on /tmp/t810-kms (DRM_IOCTL_WAIT_VBLANK,
  * relative 1), which keeps the CRTC's vblank interrupt enabled so the
  * DECON frame rate can be counted in /proc/interrupts.  Needs no DRM
  * master.  No libc (raw ARM EABI syscalls), like dmabuf-import-test.
@@ -36,7 +36,7 @@ struct wait_vblank {
 
 void _start(void)
 {
-	long fd = sys3(NR_open, (long)"/tmp/t715-kms", 2, 0);
+	long fd = sys3(NR_open, (long)"/tmp/t810-kms", 2, 0);
 	long bad = 0;
 	int i;
 

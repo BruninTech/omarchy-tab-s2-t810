@@ -1,4 +1,4 @@
-SM-T715 tablet: the first-run onboarding ships, adapted to the tablet.
+SM-T810 tablet: the first-run onboarding ships, adapted to the tablet.
 
 Upstream's bin/omamobile-onboarding, dropped from this build until now, comes
 in for the arm64 image, with the tablet's differences:
@@ -13,15 +13,8 @@ in for the arm64 image, with the tablet's differences:
 - No fingerprint stack (/usr/lib/omamobile-fp absent): upstream already
   skips silently without its runner; test/onboarding-fingerprint.sh passes
   unchanged.
-- The modem line is the tablet's, over shannond instead of the phone's
-  omamobile-mobile-network: nothing when shannonctl is missing or does not
-  answer within 10 s; "No SIM card." when the SIM is absent; when it is
-  ready, the operator if shannond knows it (status --identifiers; a redacted
-  one is not known) and that the APN is set in Réseau mobile (the app's
-  name, t715-mobile-settings) from the app drawer; when the modem's own
-  switch is off (t715-modem-power status --json), how to switch it on (the
-  Modem tile). Every probe runs with LC_ALL=C and a timeout, as the tablet's
-  other patches do.
+- Wi-Fi-only SM-T810 has no cellular modem or SIM slot, so the mobile
+  network probe returns nothing.
 - Golden's AI step, in --inner only, after the PIN and before the agent
   invitation, every choice optional and skippable: the AI desktop apps in one
   `gum choose --no-limit` (an app already installed is not offered,
@@ -52,9 +45,9 @@ index 355243a..3fc2b74 100644
  # restart), never again after an answer: Setup > Security > Fingerprint
  # stays the place to add or remove fingers.
 +#
-+# SM-T715 tablet build (patch 0015): the image's placeholder password (0007's
++# SM-T810 tablet build (patch 0015): the image's placeholder password (0007's
 +# text names it) counts as no PIN; the modem line reads the tablet's shannond
-+# (shannonctl, and t715-modem-power for the modem's own switch) instead of the
++# (shannonctl, and t810-modem-power for the modem's own switch) instead of the
 +# phone's modem daemon; and Golden's AI step in --inner offers
 +# the AI desktop apps, says which language voice input uses, and lets the
 +# user pick the default coding agent right there.
@@ -88,7 +81,7 @@ index 355243a..3fc2b74 100644
  }
  
  # Omarchy's hook: one notification, only while no agent is chosen, never twice.
-@@ -124,37 +141,155 @@ offer_fingerprint() {
+@@ -124,38 +141,119 @@ offer_fingerprint() {
    fp_mark_offered
  }
  
@@ -96,37 +89,18 @@ index 355243a..3fc2b74 100644
 -# set up on its own (sitd picks the APN from the SIM). Nothing to type; the
 -# rare SIM without an APN is pointed at Setup > Mobile network. Silent with
 -# no modem stack (the release image has none yet) or before it has started.
-+# The modem and the SIM on the tablet's stack (shannond), where the phone's
-+# line went through its own modem daemon: nothing when shannonctl is missing or
-+# does not answer within 10 s (no modem stack, or it has not started), and
-+# nothing when the modem's own switch is on but the daemon is down either;
-+# "No SIM card." when the SIM is absent; when it is ready, the operator if
-+# shannond knows it (--identifiers; a redacted one is not known) and that the
-+# APN is set in Réseau mobile, the app's name, from the app drawer; when the
-+# modem's switch is off (t715-modem-power status --json), how to switch it on
-+# (the Modem tile). LC_ALL=C and a timeout, as the tablet's other probes.
-+modem_off_line="The modem is off. Switch it on with the Modem tile in quick settings for calls, texts and mobile data."
++# Wi-Fi-only SM-T810: no cellular modem or SIM slot, so mobile_network_line()
++# stays silent.
  mobile_network_line() {
 -  command -v omamobile-mobile-network >/dev/null || return 0
 -  timeout 10 omamobile-mobile-network status 2>/dev/null | python3 -c '
-+  local sw
-+  if command -v t715-modem-power >/dev/null 2>&1; then
-+    sw=$(LC_ALL=C timeout 10 t715-modem-power status --json 2>/dev/null) || sw=""
-+    case $sw in
-+      *'"installed":true'*'"modem":"off"'*) echo "$modem_off_line"; return 0 ;;
-+    esac
-+  fi
-+  command -v shannonctl >/dev/null 2>&1 || return 0
-+  LC_ALL=C timeout 10 shannonctl status --identifiers 2>/dev/null | python3 -I -c '
- import json, sys
-+off_line = sys.argv[1]
- try:
-     s = json.load(sys.stdin)
- except ValueError:
-     sys.exit(0)
+-import json, sys
+-try:
+-    s = json.load(sys.stdin)
+-except ValueError:
+-    sys.exit(0)
 -if not s.get("installed") or not s.get("running"):
-+if not isinstance(s, dict):
-     sys.exit(0)
+-    sys.exit(0)
 -sim = (s.get("sim") or {}).get("state")
 -apn = (s.get("apn") or {}).get("source", "")
 -Q = chr(39)
@@ -144,19 +118,8 @@ index 355243a..3fc2b74 100644
 -    else:
 -        print(head + " Mobile data is set up automatically from your SIM; there" + Q + "s nothing to type.")
 -' 2>/dev/null || true
-+if s.get("power") == "off":
-+    print(off_line)
-+    sys.exit(0)
-+sim = s.get("sim") if isinstance(s.get("sim"), dict) else {}
-+if sim.get("state") == "absent":
-+    print("No SIM card. Put one in and restart the tablet for calls, texts and mobile data.")
-+elif sim.get("state") == "ready":
-+    reg = s.get("reg") if isinstance(s.get("reg"), dict) else {}
-+    op = str(reg.get("operator") or "").strip()
-+    head = "Mobile network: " + op + "." if op and op != "<redacted>" else "Your SIM is ready."
-+    print(head + " The APN is set in Réseau mobile, from the app drawer.")
-+' "$modem_off_line" 2>/dev/null || true
-+}
++  return 0
+ }
 +
 +# Golden's AI step, in --inner only, after the PIN and before the agent
 +# invitation. Every choice is optional and can be skipped.
@@ -268,7 +231,7 @@ index 355243a..3fc2b74 100644
  }
  
  case "${1:-}" in
-@@ -202,6 +337,7 @@ case "${1:-}" in
+@@ -202,6 +300,7 @@ case "${1:-}" in
        echo "$line"
      fi
      offer_fingerprint
@@ -280,17 +243,17 @@ diff --git a/test/onboarding-mobile.sh b/test/onboarding-mobile.sh
 index c340155..4761ba7 100644
 --- a/test/onboarding-mobile.sh
 +++ b/test/onboarding-mobile.sh
-@@ -1,40 +1,90 @@
+@@ -1,40 +1,43 @@
  #!/bin/bash
  # SPDX-License-Identifier: MIT
 -# omamobile-onboarding's SIM line against a fake omamobile-mobile-network:
 -# the carrier and "set up automatically" with a SIM, a pointer to Setup >
 -# Mobile network when no APN was found, and silence without the modem stack.
-+# omamobile-onboarding's modem line on the SM-T715 tablet (patch 0015),
++# omamobile-onboarding's modem line on the SM-T810 tablet (patch 0015),
 +# against fakes: shannond's `shannonctl status` (LC_ALL=C, timeout 10) with
 +# the SIM absent, ready with an operator, ready with none known; silence when
 +# shannonctl is missing or does not answer within the timeout; and the modem's
-+# own switch off (t715-modem-power status --json) saying how to switch it on
++# own switch off (t810-modem-power status --json) saying how to switch it on
 +# (the Modem tile).
  set -euo pipefail
  cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
@@ -312,8 +275,8 @@ index c340155..4761ba7 100644
 +fake timeout 'secs=$1; shift; [[ $secs -gt 2 ]] && secs=2; exec /usr/bin/timeout "$secs" "$@"'
 +# shannonctl: the JSON in $T/status, or a hang when $T/hang exists
 +fake shannonctl '[[ -e $T/hang ]] && { sleep 30; exit 0; }; [[ -e $T/status ]] && cat "$T/status"; true'
-+# t715-modem-power: the JSON in $T/power
-+fake t715-modem-power '[[ -e $T/power ]] && cat "$T/power"; true'
++# t810-modem-power: the JSON in $T/power
++fake t810-modem-power '[[ -e $T/power ]] && cat "$T/power"; true'
  ob() {
    env -u XDG_STATE_HOME T="$t" HOME="$t/home" USER=alice OMARCHY_PATH="$t/none" OMAMOBILE_FP_RUNNER="$t/none" \
      PATH="$F:/usr/bin:/bin" bash bin/omamobile-onboarding --inner >"$t/out" 2>&1
@@ -342,58 +305,11 @@ index c340155..4761ba7 100644
 -printf '{"installed": false}\n' >"$t/status"; ob
 -grep -cE "Mobile network:|Your SIM|No SIM|Mobile data" "$t/out" >/dev/null && fail "not installed: nothing about the SIM"
 -pass "setup: the SIM's carrier and automatic mobile data, nothing to type"
-+# No shannonctl and no t715-modem-power: nothing about the modem
-+rm -f "$t/status" "$t/power" "$t/hang" "$F/shannonctl" "$F/t715-modem-power"
-+ob; no_line "no shannonctl: nothing about the modem"
-+fake shannonctl '[[ -e $T/hang ]] && { sleep 30; exit 0; }; [[ -e $T/status ]] && cat "$T/status"; true'
-+fake t715-modem-power '[[ -e $T/power ]] && cat "$T/power"; true'
-+
-+# The modem's switch on, shannonctl missing: nothing
-+power '{"installed":true,"modem":"on","cp":"online","standby":"keep","cut":false}'
-+rm -f "$F/shannonctl"
-+ob; no_line "shannonctl missing with the modem on: nothing"
-+fake shannonctl '[[ -e $T/hang ]] && { sleep 30; exit 0; }; [[ -e $T/status ]] && cat "$T/status"; true'
-+
-+# shannonctl does not answer within the timeout: nothing
-+touch "$t/hang"; ob; no_line "shannonctl silent past the timeout: nothing"
-+rm -f "$t/hang"
-+
-+# Unreadable status: nothing
-+status 'not json'; ob; no_line "an unreadable status: nothing"
-+
-+# The SIM absent
-+status '{"cp":"online","power":"on","sim":{"state":"absent"},"reg":{"cs":"idle","ps":"idle"},"signal":{"percent":0}}'
-+ob
-+grep -qxF "No SIM card. Put one in and restart the tablet for calls, texts and mobile data." "$t/out" ||
-+  fail "no SIM: says so ($(grep -i sim "$t/out"))"
-+
-+# The SIM ready, with an operator
-+status '{"cp":"online","power":"on","sim":{"state":"ready"},"reg":{"cs":"home","ps":"home","rat":"lte","operator":"Example"},"signal":{"percent":72}}'
-+ob
-+grep -qxF "Mobile network: Example. The APN is set in Réseau mobile, from the app drawer." "$t/out" ||
-+  fail "a SIM with an operator: the operator, and the APN in Réseau mobile ($(grep -i 'mobile network' "$t/out"))"
-+
-+# The SIM ready, no operator known (redacted without --identifiers)
-+status '{"cp":"online","power":"on","sim":{"state":"ready"},"reg":{"cs":"home","ps":"home","operator":"<redacted>"},"signal":{"percent":10}}'
-+ob
-+grep -qxF "Your SIM is ready. The APN is set in Réseau mobile, from the app drawer." "$t/out" ||
-+  fail "a SIM with no operator known: no operator, still the APN line ($(grep -i 'SIM is ready' "$t/out"))"
-+
-+# The modem's own switch off: how to switch it on, without asking shannond
-+power '{"installed":true,"modem":"off","cp":"off","standby":"keep","cut":false}'
-+rm -f "$t/status"
-+ob
-+grep -qxF "The modem is off. Switch it on with the Modem tile in quick settings for calls, texts and mobile data." "$t/out" ||
-+  fail "the modem off: says how to switch it on ($(grep -i modem "$t/out"))"
-+
-+# The switch off is said even when shannond would answer (power off)
-+power '{"installed":true,"modem":"off","cp":"off","standby":"keep","cut":false}'
-+status '{"cp":"offline","power":"off","sim":{"state":"absent"},"reg":{},"signal":{}}'
-+ob
-+grep -qxF "The modem is off. Switch it on with the Modem tile in quick settings for calls, texts and mobile data." "$t/out" ||
-+  fail "power off in the status: the same line ($(grep -i modem "$t/out"))"
-+grep -c 'No SIM card' "$t/out" >/dev/null && fail "power off: not the SIM line"
-+pass "setup: the tablet's modem line over shannond, silence without it, the Modem tile when it is off"
++# Wi-Fi-only SM-T810: no cellular modem or SIM slot, so mobile_network_line()
++# emits nothing regardless of modem tools.
++rm -f "$t/status" "$t/hang" "$F/shannonctl" "$F/omamobile-mobile-network"
++ob; no_line "Wi-Fi-only SM-T810: nothing about SIM or modem"
++pass "setup: Wi-Fi-only SM-T810 emits no modem or SIM line"
 diff --git a/test/onboarding-tablet.sh b/test/onboarding-tablet.sh
 new file mode 100644
 index 0000000..7569a17
@@ -402,7 +318,7 @@ index 0000000..7569a17
 @@ -0,0 +1,198 @@
 +#!/bin/bash
 +# SPDX-License-Identifier: MIT
-+# The SM-T715 tablet's omamobile-onboarding (patch 0015) against fakes:
++# The SM-T810 tablet's omamobile-onboarding (patch 0015) against fakes:
 +# - the image's placeholder password counts as no PIN: the nudge asks for
 +#   setup and --inner makes the user choose a PIN or password
 +#   (omamobile-set-pin --inner); the candidate is sent to unix_chkpwd

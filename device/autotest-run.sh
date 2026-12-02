@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run t715-autotest.sh on the tablet through the t715.autotest knob.
+# Run t810-autotest.sh on the tablet through the t810.autotest knob.
 # Usage: autotest-run.sh [RECOVERY_IMG]   (no image: RECOVERY unchanged)
 # Needs the tablet on Android (waits for it).  Prints the AUTOTEST lines of
 # the Linux boot, read back from /proc/last_kmsg.
@@ -8,8 +8,8 @@ D=$(dirname "$0")
 IMG=${1:-}
 R=$(cd "$(dirname "$0")/.." && pwd)
 HEIMDALL=$R/src/heimdall/build/bin/heimdall
-OUT=${T715_PRIVATE:-$HOME/t715-private}/boottests
-serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T715/ {print $1}'; }
+OUT=${T810_PRIVATE:-$HOME/t810-private}/boottests
+serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T810/ {print $1}'; }
 wait_android() {
     local s=
     for _ in $(seq 1 ${1:-360}); do s=$(serial); [ -n "$s" ] && break; sleep 5; done
@@ -29,12 +29,12 @@ leave_android() {
 
 wait_android; echo "android ready at $(date +%T)"
 S=$(serial)
-# SCRIPT: the test script (pushed as t715-autotest.sh); EXTRA: more files.
-adb -s "$S" push "${SCRIPT:-$D/t715-autotest.sh}" /sdcard/linux/t715-autotest.sh >/dev/null || { echo "push failed"; exit 1; }
+# SCRIPT: the test script (pushed as t810-autotest.sh); EXTRA: more files.
+adb -s "$S" push "${SCRIPT:-$D/t810-autotest.sh}" /sdcard/linux/t810-autotest.sh >/dev/null || { echo "push failed"; exit 1; }
 for f in $D/tone1k.wav ${EXTRA:-}; do
     adb -s "$S" push "$f" /sdcard/linux/ >/dev/null || { echo "push $f failed"; exit 1; }
 done
-adb -s "$S" shell 'cd /sdcard/linux && rm -f rootfs.select && md5sum t715-autotest.sh | cut -c1-12; sync; sleep 45; sync'
+adb -s "$S" shell 'cd /sdcard/linux && rm -f rootfs.select && md5sum t810-autotest.sh | cut -c1-12; sync; sleep 45; sync'
 if [ -n "$IMG" ]; then
     leave_android download
     for _ in $(seq 1 15); do "$HEIMDALL" detect >/dev/null 2>&1 && break; sleep 4; done
@@ -50,5 +50,5 @@ echo "back on android at $(date +%T)"
 F=$OUT/last_kmsg_autotest_$(date +%H%M).txt
 adb -s "$(serial)" shell cat /proc/last_kmsg >"$F"
 echo "log: $F ($(wc -l <"$F") lines)"
-grep -E "t715-autotest|t715-initramfs: (t715\.|knobs|modules)" "$F" | sed -E 's/^\[[ 0-9.]+\] //; s/t715-autotest\[[0-9]+\]: //' |
+grep -E "t810-autotest|t810-initramfs: (t810\.|knobs|modules)" "$F" | sed -E 's/^\[[ 0-9.]+\] //; s/t810-autotest\[[0-9]+\]: //' |
     sed -E 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX/g'

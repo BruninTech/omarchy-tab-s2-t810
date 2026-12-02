@@ -1,13 +1,13 @@
 #!/bin/sh
 # sleep-soak.sh — N real suspends to RAM, each woken by the PMIC's RTC alarm,
 # each timed and checked: the daily suspend as the system runs it (the sleep
-# hook t715-sleep-prepare powers the modem's CP and the Wi-Fi/Bluetooth chip
+# hook t810-sleep-prepare powers the Wi-Fi/Bluetooth chip (SM-T810 is Wi-Fi-only)
 # down before the sleep and brings them back after the wake), not a test
 # kernel's hand-made sleep.  Run as root ON THE TABLET, unattended, under
 # systemd-run while nobody touches it:
 #
 #   scp arm64/tests/sleep/ondevice/sleep-soak.sh root@172.16.42.1:/run/
-#   ssh root@172.16.42.1 systemd-run --unit=t715-sleep-soak --collect \
+#   ssh root@172.16.42.1 systemd-run --unit=t810-sleep-soak --collect \
 #       sh /run/sleep-soak.sh 20 60
 #
 # usage: sh sleep-soak.sh [N [SECS]]   N cycles (20), SECS asleep each (60)
@@ -15,13 +15,13 @@
 #   WAIT_POWER  600, seconds to wait for external power to go away at the
 #               start: the hook leaves a suspend on external power a dry
 #               run, so a soak on the cable would be dry runs only
-#   LOG         /var/log/t715-sleep-soak/soak-YYYYmmdd-HHMMSS.log
+#   LOG         /var/log/t810-sleep-soak/soak-YYYYmmdd-HHMMSS.log
 #
 # Each cycle: wait until the restore service is idle, the Wi-Fi is up
-# (t715-wifi-guard's own check) and the CP settled; mark the kernel log, the
+# (t810-wifi-guard's own check) and the CP settled; mark the kernel log, the
 # suspend statistics and the journal cursor; set the RTC alarm to +SECS;
 # systemctl suspend; wait for the wake, which the hook marks by writing the
-# wall clock into /run/t715-sleep/resumed.  One line per cycle in LOG: real
+# wall clock into /run/t810-sleep/resumed.  One line per cycle in LOG: real
 # (the SMC_CMD_SLEEP line after the mark) or dry run or no suspend, the
 # wall-clock seconds asleep, the wake's WAKEUP_STAT and EINT_PEND hex words,
 # the suspend_stats delta, the battery, and the kernel error counts since
@@ -29,18 +29,18 @@
 # seconds the Wi-Fi and the CP took to come back, the guard's failed
 # recovery tries and what the restore said.  A summary closes the log.
 #
-# The policy service t715-sleep.service, which suspends by itself while the
+# The policy service t810-sleep.service, which suspends by itself while the
 # screen is dark, is stopped for the soak and started again at the end, on
 # every exit and on TERM or INT (a trap), which also clears the alarm.  A
 # ready wait that runs out of time fails its cycle; three such cycles in a
 # row stop the soak.  Every LOG line also goes to the kernel log at error
-# level ("t715-sleep-soak:"), the only level the console keeps, so a crash
+# level ("t810-sleep-soak:"), the only level the console keeps, so a crash
 # leaves the record in pstore.
 #
 # Never logged: a raw kernel or journal line, an address, an SSID, a user
 # name, a serial number -- only counts, fixed words and the hex words of the
 # wake line.  Written: the RTC's wakealarm, LOG and its directory, /dev/kmsg,
-# systemctl stop and start of t715-sleep.service, systemctl suspend, nothing
+# systemctl stop and start of t810-sleep.service, systemctl suspend, nothing
 # else: the arm switch and the radios are the sleep hook's business, not
 # this test's.
 #
@@ -111,8 +111,7 @@ soak_wake_stat() { soak_wake_words "$1" | cut -d' ' -f1; }
 soak_wake_eint() { soak_wake_words "$1" | sed 's/^[^ ]* \{0,1\}//'; }
 
 # soak_json_word JSON KEY: the value of the quoted key KEY when it is a
-# word of lowercase letters, bare or quoted in the JSON
-# (t715-modem-power's "cp", as modem-switch.sh reads it); nothing otherwise.
+# word of lowercase letters, bare or quoted in the JSON; nothing otherwise.
 soak_json_word() {
 	printf '%s\n' "$1" | sed -n "s/.*\"$2\":[ ]*\"\{0,1\}\([a-z][a-z]*\).*/\1/p"
 }
@@ -162,7 +161,7 @@ soak_klog_mark() {
 
 # soak_klog_since TEXT MARK: the lines of TEXT after the last line stamped
 # MARK.  When no line is stamped MARK it has left the ring buffer, and every
-# line still in TEXT was logged after it -- t715-wifi-guard judges the same
+# line still in TEXT was logged after it -- t810-wifi-guard judges the same
 # way.  An empty MARK gives all of TEXT.
 soak_klog_since() {
 	soak_pat="^\[ *$(printf '%s\n' "$2" | sed 's/[.]/\\./g')]"
@@ -214,7 +213,7 @@ soak_digest_total() {
 # The kmsg write sits in its own subshell: a refused write (a kernel without
 # /dev/kmsg open to us) says nothing, the record still reaches LOG.
 log() {
-	( printf '<3>t715-sleep-soak: %s\n' "$*" > /dev/kmsg ) 2>/dev/null || true
+	( printf '<3>t810-sleep-soak: %s\n' "$*" > /dev/kmsg ) 2>/dev/null || true
 	printf '%s %s\n' "$(date +%T)" "$*" >> "$LOG" 2>/dev/null || true
 	printf '%s %s\n' "$(date +%T)" "$*"
 }
@@ -260,49 +259,31 @@ ext_power() {
 	return 1
 }
 
-# cp_state: the CP's state word, or nothing when it cannot be read.
-cp_state() {
-	soak_json_word "$(t715-modem-power status --json 2>/dev/null)" cp
-}
-
 # restore_active: the sleep hook's restore service still working.  A
 # oneshot reads "activating" while its ExecStart runs, never "active".
 restore_active() {
-	case $(systemctl is-active t715-sleep-restore.service 2>/dev/null) in
+	case $(systemctl is-active t810-sleep-restore.service 2>/dev/null) in
 	active | activating | reloading) return 0 ;;
 	esac
 	return 1
 }
 
-# ready_wait [FROM_EPOCH]: wait for the radios to be back after a wake: the
-# restore service idle, the Wi-Fi up by the guard's own judgment, and the CP
-# settled (online, offline, off or crashed -- not booting, waiting or
-# stopping).  Polls every 2 s, up to READY_MAX.  Sets rw_wifi and rw_cp to
-# the seconds from FROM_EPOCH (default: the wait's start) to the Wi-Fi being
-# up and to the CP settled (empty when they never were), and rw_why when the
-# time ran out.  0 ready, 1 not.  FROM_EPOCH before the wait measures from
-# the wake itself: the guard may already have the Wi-Fi up when the wait
-# begins, and its answer is the seconds since the wake.
+# ready_wait [FROM_EPOCH]: wait for the Wi-Fi/Bluetooth radio to be back after
+# a wake: the restore service idle and the Wi-Fi up by the guard's own judgment.
+# Polls every 2 s, up to READY_MAX.  Sets rw_wifi to the seconds from FROM_EPOCH
+# (default: the wait's start) to the Wi-Fi being up (empty when it never was),
+# and rw_why when the time ran out.  0 ready, 1 not.
 ready_wait() {
 	rw_from=$1
 	rw_wifi=''
-	rw_cp=''
 	rw_why=''
-	rw_state=''
 	rw_waited=0
 	while :; do
 		rw_now=$(date +%s)
 		if [ -z "$rw_wifi" ] && "$GUARD" check > /dev/null 2>&1; then
 			rw_wifi=$((rw_now - rw_from))
 		fi
-		rw_state=$(cp_state)
-		if [ -z "$rw_cp" ]; then
-			case $rw_state in
-			online | offline | off | crashed)
-				rw_cp=$((rw_now - rw_from)) ;;
-			esac
-		fi
-		if [ -n "$rw_wifi" ] && [ -n "$rw_cp" ] && ! restore_active; then
+		if [ -n "$rw_wifi" ] && ! restore_active; then
 			return 0
 		fi
 		if [ "$rw_waited" -ge "$READY_MAX" ]; then
@@ -315,9 +296,6 @@ ready_wait() {
 	if [ -z "$rw_wifi" ]; then
 		rw_why="$rw_why: the Wi-Fi not up"
 	fi
-	if [ -z "$rw_cp" ]; then
-		rw_why="$rw_why: the CP ${rw_state:-unknown}"
-	fi
 	if restore_active; then
 		rw_why="$rw_why: the restore service still active"
 	fi
@@ -325,13 +303,13 @@ ready_wait() {
 }
 
 # after_line CYCLE CURSOR KIND: the line about CYCLE's wake, written once
-# the NEXT ready wait has measured the radios' return (rw_wifi and rw_cp).
+# the NEXT ready wait has measured the Wi-Fi's return (rw_wifi).
 # The journal since the cursor says the guard's failed recovery tries and
 # what the restore said -- counts and fixed words only, never a journal
 # line.  Sums the soak's tallies; a cycle that did not suspend never adds
 # its Wi-Fi time to the wake statistics, there was no wake.
 after_line() {
-	af_text=$(journalctl -b -o cat -t t715-wifi-guard -t t715-sleep \
+	af_text=$(journalctl -b -o cat -t t810-wifi-guard -t t810-sleep \
 		--after-cursor "$2" 2>/dev/null || true)
 	af_fail=$(printf '%s\n' "$af_text" | grep -c 'recovery try .*failed' || true)
 	case ${af_fail:-0} in '' | *[!0-9]*) af_fail=0 ;; esac
@@ -349,15 +327,11 @@ after_line() {
 	if [ -n "$rw_wifi" ]; then
 		af_w="${rw_wifi} s"
 	fi
-	af_c="not within $READY_MAX s"
-	if [ -n "$rw_cp" ]; then
-		af_c="${rw_cp} s"
-	fi
 	af_word=tries
 	if [ "$af_fail" = 1 ]; then
 		af_word=try
 	fi
-	log "cycle $1 after: the Wi-Fi up in $af_w, the CP settled in $af_c, $af_fail failed recovery $af_word, restore: $af_verdict"
+	log "cycle $1 after: the Wi-Fi up in $af_w, $af_fail failed recovery $af_word, restore: $af_verdict"
 	FAIL_TRIES=$((FAIL_TRIES + af_fail))
 	if [ "$af_tries" -gt 1 ]; then
 		MULTI_TRY=$((MULTI_TRY + 1))
@@ -374,8 +348,8 @@ soak_main() {
 	SECS=${2:-60}
 	READY_MAX=${READY_MAX:-240}
 	WAIT_POWER=${WAIT_POWER:-600}
-	LOG=${LOG:-/var/log/t715-sleep-soak/soak-$(date +%Y%m%d-%H%M%S).log}
-	GUARD=${GUARD:-/usr/local/sbin/t715-wifi-guard}
+	LOG=${LOG:-/var/log/t810-sleep-soak/soak-$(date +%Y%m%d-%H%M%S).log}
+	GUARD=${GUARD:-/usr/local/sbin/t810-wifi-guard}
 	case $N in '' | *[!0-9]*)
 		printf 'usage: sh sleep-soak.sh [N [SECS]], N and SECS are numbers\n'
 		exit 1 ;;
@@ -403,7 +377,7 @@ soak_main() {
 	battery
 	cap0=$b_cap
 	mv0=$b_mv
-	if systemctl -q is-active t715-sleep.service 2>/dev/null; then
+	if systemctl -q is-active t810-sleep.service 2>/dev/null; then
 		POLICY=1
 	else
 		POLICY=0
@@ -412,7 +386,7 @@ soak_main() {
 	if [ "$POLICY" = 1 ]; then
 		pol=active
 	fi
-	log "start: battery $b_cap %, $b_mv mV; t715-sleep.service $pol"
+	log "start: battery $b_cap %, $b_mv mV; t810-sleep.service $pol"
 	# the trap first, so a TERM between the stop and the end still restores it
 	# (the EXIT trap runs finish, which shellcheck cannot see)
 	# shellcheck disable=SC2329
@@ -421,15 +395,15 @@ soak_main() {
 			echo 0 > "/sys/class/rtc/$RTC/wakealarm" 2>/dev/null || true
 		fi
 		if [ "$POLICY" = 1 ]; then
-			systemctl start t715-sleep.service || true
-			log "t715-sleep.service started again"
+			systemctl start t810-sleep.service || true
+			log "t810-sleep.service started again"
 		fi
 	}
 	trap finish EXIT
 	trap 'exit 1' TERM INT HUP
 	if [ "$POLICY" = 1 ]; then
-		systemctl stop t715-sleep.service || refuse "cannot stop t715-sleep.service"
-		log "t715-sleep.service stopped for the soak"
+		systemctl stop t810-sleep.service || refuse "cannot stop t810-sleep.service"
+		log "t810-sleep.service stopped for the soak"
 	fi
 
 	# a real sleep happens only on battery: wait for the cable to be pulled
@@ -513,7 +487,7 @@ soak_main() {
 		f0=$(cat /sys/power/suspend_stats/fail 2>/dev/null || printf '0')
 		case $s0 in '' | *[!0-9]*) s0=0 ;; esac
 		case $f0 in '' | *[!0-9]*) f0=0 ;; esac
-		resumed0=$(cat /run/t715-sleep/resumed 2>/dev/null || printf '')
+		resumed0=$(cat /run/t810-sleep/resumed 2>/dev/null || printf '')
 		mark_t=$(date +%s)
 		cursor=$(journalctl -n 0 --show-cursor 2>/dev/null | sed -n 's/^-- cursor: //p')
 		if [ -z "$cursor" ]; then
@@ -534,7 +508,7 @@ soak_main() {
 			systemctl suspend || sc_rc=$?
 			ww=0
 			while [ "$ww" -le "$((SECS + 180))" ]; do
-				r_now=$(cat /run/t715-sleep/resumed 2>/dev/null || printf '')
+				r_now=$(cat /run/t810-sleep/resumed 2>/dev/null || printf '')
 				if [ "$r_now" != "$resumed0" ]; then
 					woke=1
 					break
@@ -559,7 +533,7 @@ soak_main() {
 		# it never count as errors
 		ktext=$(dmesg 2>/dev/null)
 		since=$(soak_klog_since "$ktext" "$kmark" |
-			grep -v 't715-sleep-soak:' || true)
+			grep -v 't810-sleep-soak:' || true)
 		kind=$(soak_sleep_kind "$since")
 		# arm64: without the kernel's sleep line, the clock judges a wake
 		# the suspend count saw (see the header)

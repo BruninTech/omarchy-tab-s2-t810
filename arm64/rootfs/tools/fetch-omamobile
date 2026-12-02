@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # fetch-omamobile — Omarchy Mobile's own packages for aarch64 (the few this
 # image takes as published) into the local pacman repository out/repo/aarch64
-# ([t715-omarchy]), next to Omarchy's (tools/fetch-omarchy) and the packages
+# ([t810-omarchy]), next to Omarchy's (tools/fetch-omarchy) and the packages
 # built here (tools/build-pkg).
 #
 # Adapted from the owner's Lenovomarchy port (image/tools/repack-omamobile,
@@ -214,10 +214,10 @@ fi
 
 # ---------------------------------------------------------------- repository
 repo_ok() {
-    [ -f "$REPO_DIR/t715-omarchy.db.tar.gz" ] && [ -L "$REPO_DIR/t715-omarchy.db" ] || return 1
+    [ -f "$REPO_DIR/t810-omarchy.db.tar.gz" ] && [ -L "$REPO_DIR/t810-omarchy.db" ] || return 1
     local want got
     want="$(printf '%s\n' "$REPO_DIR"/*.pkg.tar.zst | sed -E 's|.*/||; s/-(aarch64|any|armv7h)\.pkg\.tar\.zst$//' | sort)"
-    got="$(tar -tzf "$REPO_DIR/t715-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort)"
+    got="$(tar -tzf "$REPO_DIR/t810-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort)"
     [ "$want" = "$got" ]
 }
 if [ "$FORCE" = 1 ] || ! repo_ok; then
@@ -229,9 +229,9 @@ shopt -s nullglob
 cd /repo
 pkgs=( *.pkg.tar.zst )
 [ "${#pkgs[@]}" -gt 0 ] || { echo "no packages in /repo" >&2; exit 1; }
-rm -f t715-omarchy.db t715-omarchy.db.tar.gz t715-omarchy.files t715-omarchy.files.tar.gz
-repo-add -q t715-omarchy.db.tar.gz "${pkgs[@]}"
-rm -f t715-omarchy.db.tar.gz.old t715-omarchy.files.tar.gz.old
+rm -f t810-omarchy.db t810-omarchy.db.tar.gz t810-omarchy.files t810-omarchy.files.tar.gz
+repo-add -q t810-omarchy.db.tar.gz "${pkgs[@]}"
+rm -f t810-omarchy.db.tar.gz.old t810-omarchy.files.tar.gz.old
 echo "repo-add: ${#pkgs[@]} package(s) indexed" >&2
 EOS
     repo_ok || die "the index does not list the packages of $REPO_DIR"

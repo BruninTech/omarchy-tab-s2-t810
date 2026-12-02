@@ -1,4 +1,4 @@
-# Omarchy base packages left out of the SM-T715 arm64 image on purpose.
+# Omarchy base packages left out of the SM-T810 arm64 image on purpose.
 #
 # The image installs Omarchy's own list, install/omarchy-base.packages of the
 # installed omarchy package, minus the names below. One name per line,

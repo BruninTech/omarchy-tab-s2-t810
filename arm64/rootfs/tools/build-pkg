@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build-pkg — build pkg/NAME/PKGBUILD for aarch64 with makepkg and publish
 # the result in the local pacman repository out/repo/aarch64
-# (t715-omarchy.db), next to Omarchy's packages (tools/fetch-omarchy).
+# (t810-omarchy.db), next to Omarchy's packages (tools/fetch-omarchy).
 # Adapted from omarchy-tab-s2/image/tools/build-pkg, which does the
 # same for armv7h under qemu. Here the container is native arm64.
 #
@@ -12,7 +12,7 @@
 #
 # Everything runs in the dev image (lib/common.sh): full upgrade, the build
 # dependencies installed with pacman (ALARM's aarch64 repositories, plus
-# [t715-omarchy] before [core] when it exists), then makepkg as the
+# [t810-omarchy] before [core] when it exists), then makepkg as the
 # unprivileged user "builder". Sources are downloaded inside the container
 # into cache/srcdest and checked by makepkg on
 # every build. Before publication each package file is checked in the
@@ -21,7 +21,7 @@
 # none. The macOS host only moves whole package files (out/repo/aarch64/).
 #
 # Idempotent: without --force, if MANIFEST-built.tsv already records the files
-# this PKGBUILD version produces, with matching sha256, and t715-omarchy.db
+# this PKGBUILD version produces, with matching sha256, and t810-omarchy.db
 # lists them, nothing is built and nothing is written. Older files of NAME's
 # packages are removed from the repository; Omarchy's packages are never
 # touched (they belong to tools/fetch-omarchy).
@@ -55,14 +55,14 @@ BUILT="$REPO_OUT/MANIFEST-built.tsv"
 PKG_CACHE="$CACHE_DIR/pkg/$ARCH"
 WORK="$CACHE_DIR/build-pkg/$NAME"
 SRC_VOLUME="$SRCDEST_DIR"
-PACKAGER_ID="SM-T715 arm64 build-pkg <noreply@localhost>"
+PACKAGER_ID="SM-T810 arm64 build-pkg <noreply@localhost>"
 BUILT_HEADER="$(printf 'name\tpkgname\tversion\tarch\tfilename\tsha256\trecipe_sha256\tbuilt_utc')"
 
 pkgname_of() { printf '%s\n' "$1" | sed -E 's/-[^-]+-[^-]+-[^-]+\.pkg\.tar\.zst$//'; }
 entry_of()   { printf '%s\n' "$1" | sed -E 's/-[^-]+\.pkg\.tar\.zst$//'; }   # name-ver-rel
-db_entries() { # the name-ver-rel entries t715-omarchy.db lists (listing only)
-    if [ -f "$REPO_OUT/t715-omarchy.db.tar.gz" ]; then
-        tar -tzf "$REPO_OUT/t715-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort
+db_entries() { # the name-ver-rel entries t810-omarchy.db lists (listing only)
+    if [ -f "$REPO_OUT/t810-omarchy.db.tar.gz" ]; then
+        tar -tzf "$REPO_OUT/t810-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort
     fi
 }
 
@@ -72,7 +72,13 @@ recipe_sha256() {
     (cd "$PKG_DIR" && find . -type f ! -name .DS_Store ! -path './src/*' ! -path './pkg/*' \
         ! -name '*.pkg.tar.*' | LC_ALL=C sort | while IFS= read -r f; do
             printf '%s  %s\n' "$(sha256_of "$f")" "$f"
-        done) | shasum -a 256 | awk '{print $1}'
+        done) | {
+            if command -v sha256sum >/dev/null 2>&1; then
+                sha256sum
+            else
+                shasum -a 256
+            fi
+        } | awk '{print $1}'
 }
 RECIPE_SHA="$(recipe_sha256)"
 
@@ -94,25 +100,24 @@ id builder >/dev/null 2>&1 || useradd -m -U builder
 rm -rf /build; mkdir -p /build/recipe /build/work /build/out
 cp -a /recipe/. /build/recipe/
 chown -R builder:builder /build /srcdest
-# /run writable by the build user, sticky as /tmp (this container is thrown away): t715-modem's
-# check() runs the loader's black-box tests, whose CP state file must be under /run/, the only
-# place the loader writes to.
+# /run writable by the build user, sticky as /tmp (this container is thrown away):
+# package check() tests may write temporary runtime state under /run/.
 chmod 1777 /run
 
-# [t715-omarchy] before [core], when the local repository exists, so that a
+# [t810-omarchy] before [core], when the local repository exists, so that a
 # PKGBUILD can depend on packages built or imported here; under Docker, no
 # alpm sandbox, download user or free-space check.
 sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf
 sed -i -e 's/^CheckSpace/#CheckSpace/' -e 's/^DownloadUser/#DownloadUser/' /etc/pacman.conf
-if [ -e /repo/t715-omarchy.db ]; then
-    awk -v stanza='[t715-omarchy]
+if [ -e /repo/t810-omarchy.db ]; then
+    awk -v stanza='[t810-omarchy]
 SigLevel = Optional TrustedOnly
 Server = file:///repo' '
         !done && /^\[core\]$/ { print stanza; print ""; done = 1 }
         { print }
-    ' /etc/pacman.conf > /tmp/pacman.conf.t715
-    grep -q '^\[t715-omarchy\]$' /tmp/pacman.conf.t715 || fail "could not declare [t715-omarchy]"
-    cat /tmp/pacman.conf.t715 > /etc/pacman.conf
+    ' /etc/pacman.conf > /tmp/pacman.conf.t810
+    grep -q '^\[t810-omarchy\]$' /tmp/pacman.conf.t810 || fail "could not declare [t810-omarchy]"
+    cat /tmp/pacman.conf.t810 > /etc/pacman.conf
     # Omarchy's signing key, when the repository also holds Omarchy's packages
     # (tools/fetch-omarchy ran): the repository's own keyring says which, and it
     # must be the pinned one. A repository of only our own packages (the first
@@ -134,8 +139,8 @@ fi
 # named ALARM mirrors before the geographic redirector, which can send to a
 # mirror that lags its own database (setup-pacman.sh says more)
 { printf 'Server = http://%s.mirror.archlinuxarm.org/$arch/$repo\n' de fl.us
-  cat /etc/pacman.d/mirrorlist; } > /tmp/mirrorlist.t715
-cat /tmp/mirrorlist.t715 > /etc/pacman.d/mirrorlist
+  cat /etc/pacman.d/mirrorlist; } > /tmp/mirrorlist.t810
+cat /tmp/mirrorlist.t810 > /etc/pacman.d/mirrorlist
 echo "== pacman -Syu" >&2
 pacman -Syu --noconfirm --noprogressbar >&2 || fail "pacman -Syu failed"
 
@@ -243,7 +248,7 @@ run_container() { # MODE [extra docker args...]: container script, stdout = prot
         "$@" "$DEV_IMAGE" bash -c "$CONTAINER_SCRIPT" build-pkg </dev/null
 }
 # Makepkg's jobs: the Docker VM has 8 CPUs and under 6 GB of RAM.
-JOBS="${T715_BUILD_JOBS:-6}"
+JOBS="${T810_BUILD_JOBS:-6}"
 
 # ------------------------------------------------------------ what it makes
 log "$NAME: reading pkg/$NAME/PKGBUILD in $DEV_IMAGE"
@@ -289,7 +294,7 @@ if [ "$FORCE" -eq 0 ] && [ -n "$OLD_FILES" ] && [ "$OLD_FILES" = "$FILES" ]; the
         if [ ! -f "$REPO_OUT/$f" ] || [ "$(sha256_of "$REPO_OUT/$f")" != "$sha" ]; then
             log "$f: missing from $REPO_OUT or changed since its build"; up_to_date=0
         elif ! printf '%s\n' "$entries" | grep -qxF "$(entry_of "$f")"; then
-            log "$f: not listed in t715-omarchy.db"; up_to_date=0
+            log "$f: not listed in t810-omarchy.db"; up_to_date=0
         fi
     done < <(recorded 5 6)
     if [ "$up_to_date" -eq 1 ]; then
@@ -307,7 +312,7 @@ STAGE="$WORK/out"
 BUILD_LOG="$WORK/build.log"
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 repo_mount=()
-[ -e "$REPO_OUT/t715-omarchy.db" ] && repo_mount=(-v "$REPO_OUT:/repo:ro")
+[ -e "$REPO_OUT/t810-omarchy.db" ] && repo_mount=(-v "$REPO_OUT:/repo:ro")
 log "$NAME: building $(echo $FILES) in $DEV_IMAGE (log $BUILD_LOG)"
 start="$(date +%s)"
 if ! run_container build -v "$STAGE:/out" ${repo_mount[@]+"${repo_mount[@]}"} \
@@ -344,15 +349,15 @@ shopt -s nullglob
 cd /repo
 pkgs=( *.pkg.tar.zst )
 [ "${#pkgs[@]}" -gt 0 ] || { echo "no packages in /repo" >&2; exit 1; }
-rm -f t715-omarchy.db t715-omarchy.db.tar.gz t715-omarchy.files t715-omarchy.files.tar.gz
-repo-add -q t715-omarchy.db.tar.gz "${pkgs[@]}"
-rm -f t715-omarchy.db.tar.gz.old t715-omarchy.files.tar.gz.old
+rm -f t810-omarchy.db t810-omarchy.db.tar.gz t810-omarchy.files t810-omarchy.files.tar.gz
+repo-add -q t810-omarchy.db.tar.gz "${pkgs[@]}"
+rm -f t810-omarchy.db.tar.gz.old t810-omarchy.files.tar.gz.old
 echo "repo-add: ${#pkgs[@]} package(s) indexed" >&2
 EOS
 entries="$(db_entries)"
 while IFS= read -r f; do
     printf '%s\n' "$entries" | grep -qxF "$(entry_of "$f")" \
-        || die "$f: not listed in t715-omarchy.db after repo-add"
+        || die "$f: not listed in t810-omarchy.db after repo-add"
 done <<< "$FILES"
 
 # MANIFEST-built.tsv: NAME's rows replaced, the other pkg/ directories' kept.

@@ -1,0 +1,3 @@
+# SM-T810: the BCM4358 controller comes up without a usable address;
+# t810-bt-addr gives it a stable generated one (see that script).
+ACTION=="add", SUBSYSTEM=="bluetooth", KERNEL=="hci[0-9]*", ENV{DEVTYPE}=="host", TAG+="systemd", ENV{SYSTEMD_WANTS}+="t810-bt-addr@%k.service"

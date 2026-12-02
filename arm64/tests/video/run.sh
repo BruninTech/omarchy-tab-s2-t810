@@ -2,7 +2,7 @@
 # arm64/tests/video/run.sh — off-device suites of the 64-bit image's hardware
 # video decoding (the MFC, s5p-mfc; docs/image/VIDEO-DECODE.md, "In the 64-bit
 # image"):
-#   test_t715_video_check.sh  t715-video-check on fake roots: no MFC, MFC
+#   test_t810_video_check.sh  t810-video-check on fake roots: no MFC, MFC
 #                             present, --bench with stubbed FFmpeg output
 #   test_video_image.sh       the build's side: mpv's drop-in and its include
 #                             line, the firmware pin, gst-plugins-good, the
@@ -17,7 +17,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 SUITES=(
-    test_t715_video_check.sh
+    test_t810_video_check.sh
     test_video_image.sh
 )
 

@@ -543,7 +543,7 @@ class PatchedBootImageTests(TempDirTest):
                      b"\n    class main\n")
         new_block = (b"service flash_recovery /system/bin/install-recovery.sh"
                      b"\n    disabled\n"
-                     b"    # t715: disabled so RECOVERY keeps the test kernel"
+                     b"    # t810: disabled so RECOVERY keeps the test kernel"
                      b"\n")
         self.assertEqual(old_rc.data.count(old_block), 1)
         self.assertEqual(new_rc.data.count(new_block), 1)
@@ -565,7 +565,7 @@ class PatchedBootImageTests(TempDirTest):
                 and not l.startswith("+++")]
         self.assertEqual(minus, ["-    class main"])
         self.assertEqual(plus, ["+    disabled",
-                                "+    # t715: disabled so RECOVERY keeps the "
+                                "+    # t810: disabled so RECOVERY keeps the "
                                 "test kernel"])
 
     def test_image_size_and_sha256sums(self):

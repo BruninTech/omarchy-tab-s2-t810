@@ -8,7 +8,7 @@
 # What is checked (no Docker, no build): the PKGBUILD parses, says aarch64,
 # pins Arch's source by sha256, records where it came from (Arch's packaging
 # repository, tag 0.3.2-1, commit), and its pkgrel sorts above ALARM's 1;
-# the image installs it (packages.mobile, from [t715-omarchy] only), the
+# the image installs it (packages.mobile, from [t810-omarchy] only), the
 # smoke check fails unless the installed one is ours and was built against
 # the installed qt6-base, and docs/ROOTFS.md lists it.
 #
@@ -59,19 +59,19 @@ else
     fail "the header does not record the source tag and commit"
 fi
 
-echo "== the image installs it, from [t715-omarchy] only"
+echo "== the image installs it, from [t810-omarchy] only"
 list_names() { # non-comment package names of a packages.* list
     sed -n 's/^[[:space:]]*\([^#[:space:]][^#[:space:]]*\).*/\1/p' "$1"
 }
 if list_names "$ROOTFS/packages.mobile" | grep -qx quickshell; then
-    pass "packages.mobile installs quickshell (from [t715-omarchy], pkg/)"
+    pass "packages.mobile installs quickshell (from [t810-omarchy], pkg/)"
 else
     fail "packages.mobile does not list quickshell"
 fi
-if grep -q '\[ "\$repo" = t715-omarchy \]' "$ROOTFS/install-mobile.sh"; then
-    pass "install-mobile.sh installs packages.mobile only from [t715-omarchy]"
+if grep -q '\[ "\$repo" = t810-omarchy \]' "$ROOTFS/install-mobile.sh"; then
+    pass "install-mobile.sh installs packages.mobile only from [t810-omarchy]"
 else
-    fail "install-mobile.sh no longer requires [t715-omarchy] for the list"
+    fail "install-mobile.sh no longer requires [t810-omarchy] for the list"
 fi
 if grep -qx 'quickshell' <<< "$(sed -n 's/^required="\(.*\)"/\1/p' "$ROOTFS/install-packages.sh" | tr ' ' '\n')"; then
     pass "install-packages.sh still requires quickshell (Omarchy's base list)"

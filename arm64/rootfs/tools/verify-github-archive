@@ -38,7 +38,7 @@ def main(argv):
     subdir = subdir.strip("/")
     url = "https://api.github.com/repos/%s/git/trees/%s?recursive=1" % (repo, commit)
     request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
-                                                   "User-Agent": "t715-arm64-rootfs-verify"})
+                                                   "User-Agent": "t810-arm64-rootfs-verify"})
     with urllib.request.urlopen(request, timeout=60) as answer:
         tree = json.load(answer)
     if tree.get("truncated"):

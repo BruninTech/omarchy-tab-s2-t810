@@ -1,4 +1,4 @@
-SM-T715 tablet: the SD card tile, over t715-sdcard.
+SM-T810 tablet: the SD card tile, over t810-sdcard.
 
 The microSD slot's own tile: on while the card is mounted, off with a card in
 but not mounted (a tap mounts it, about a second) or with no card. The
@@ -6,7 +6,7 @@ session's udiskie already mounts a card that goes in, so the tile shows and
 changes the state rather than owning it. A long press opens the card in
 Files (Disks when it cannot be read). Without the command or the slot no
 sdcard key is probed and the tile stays dimmed, so an image without
-t715-sdcard or a kernel without the slot never fails. The SM-T715's 0.2.94
+t810-sdcard or a kernel without the slot never fails. The SM-T810's 0.2.94
 series' 0012-tablet-sdcard-tile, rebased. Against omarchy-mobile 8991845
 (omamobile-shell 0.2.147), after 0001-0008.
 
@@ -27,7 +27,7 @@ index edb7bd5..e4997ea 100644
      }
    }
  
-+  // SM-T715 tablet: the microSD slot (t715-sdcard, in the root image's
++  // SM-T810 tablet: the microSD slot (t810-sdcard, in the root image's
 +  // overlay). The session's udiskie already mounts a card that goes in, so
 +  // the tile shows and changes the state rather than owning it. A tap mounts
 +  // a readable card that is not mounted, ejects one that is, and does
@@ -57,7 +57,7 @@ index edb7bd5..e4997ea 100644
 +    }
 +    function openDetails() {
 +      root.dismiss()
-+      Quickshell.execDetached(["t715-sdcard", "open"])
++      Quickshell.execDetached(["t810-sdcard", "open"])
 +    }
 +  }
 +
@@ -77,10 +77,10 @@ index da2c8cf..4b7ca15 100644
 @@ -18,11 +18,14 @@ var VERSION = 1
  // "Add tiles" (the Wi-Fi client link drops while it runs). Rotation is the
  // rotation lock over omamobile-autorotate.service, which the image's
- // t715-rotate drives (docs/image/ROTATION.md of the owner's repository), and
--// Rotate a quarter turn by hand through t715-rotate.
-+// Rotate a quarter turn by hand through t715-rotate. SD card is the microSD
-+// slot's mount, t715-sdcard (udiskie mounts a card that goes in; the tile
+ // t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
+-// Rotate a quarter turn by hand through t810-rotate.
++// Rotate a quarter turn by hand through t810-rotate. SD card is the microSD
++// slot's mount, t810-sdcard (udiskie mounts a card that goes in; the tile
 +// shows and changes the state).
  var CATALOG = [
    { id: "wifi", label: "Wi-Fi" },
@@ -109,9 +109,9 @@ index 4bc5c7e..80db38e 100755
      fi
      ;;
 +  sdcard)
-+    # SM-T715: the microSD card's mount (t715-sdcard). Mounting takes about a
++    # SM-T810: the microSD card's mount (t810-sdcard). Mounting takes about a
 +    # second; ejecting unmounts and says so.
-+    if [ "$want" = on ]; then exec t715-sdcard mount; else exec t715-sdcard eject; fi
++    if [ "$want" = on ]; then exec t810-sdcard mount; else exec t810-sdcard eject; fi
 +    ;;
    mobile-data)
      exec omamobile-sit data "$want"
@@ -124,7 +124,7 @@ index 2e6bca5..06e5a3d 100755
  #                 Mobile network page) has the modem off for this boot: the
  #                 tile stays dimmed but keeps its chevron, so the page that
  #                 turns it back on can be reached; absent otherwise
-+#   sdcard        SM-T715: the microSD slot (t715-sdcard): on while the card
++#   sdcard        SM-T810: the microSD slot (t810-sdcard): on while the card
 +#                 is mounted, off with a card in and not mounted or with no
 +#                 card; no line without the command, or on a kernel without
 +#                 the slot
@@ -138,11 +138,11 @@ index 2e6bca5..06e5a3d 100755
    echo "record=none"
  fi
  
-+# sdcard: the microSD slot through t715-sdcard's state, one call; no key at
++# sdcard: the microSD slot through t810-sdcard's state, one call; no key at
 +# all without the command or the slot, so the tile stays dimmed ("no slot"
 +# here is a kernel without the slot driver, not an empty slot).
-+if have t715-sdcard; then
-+  sdc=$(t t715-sdcard state)
++if have t810-sdcard; then
++  sdc=$(t t810-sdcard state)
 +  case $(printf '%s\n' "$sdc" | sed -n 's/^slot=//p') in
 +    yes)
 +      card=$(printf '%s\n' "$sdc" | sed -n 's/^card=//p')

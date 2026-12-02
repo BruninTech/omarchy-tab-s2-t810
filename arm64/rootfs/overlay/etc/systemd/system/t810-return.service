@@ -1,0 +1,12 @@
+# Galaxy Tab S2 (SM-T810), arm64: reboot unless /run/t810-stay exists, at the
+# time t810-return.timer says (t810.return=MIN on the kernel command line).
+# Never started without that knob (its condition, and nothing enables the
+# timer then).
+[Unit]
+Description=Galaxy Tab S2: reboot to the arm32 system unless /run/t810-stay exists (t810.return=MIN)
+Documentation=file:///usr/share/doc/t810-arm64/README.md
+ConditionKernelCommandLine=t810.return
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/t810-return

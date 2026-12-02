@@ -100,8 +100,8 @@ void _start(void)
 	struct drm_prime_handle exp = { 0 }, imp = { 0 };
 	long gpu, kms, ret;
 
-	gpu = sys3(NR_open, (long)"/tmp/t715-gpu", 2, 0);
-	kms = sys3(NR_open, (long)"/tmp/t715-kms", 2, 0);
+	gpu = sys3(NR_open, (long)"/tmp/t810-gpu", 2, 0);
+	kms = sys3(NR_open, (long)"/tmp/t810-kms", 2, 0);
 	step("open panfrost render node", gpu);
 	step("open exynos-drm card", kms);
 	if (gpu < 0 || kms < 0)

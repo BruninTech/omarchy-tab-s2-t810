@@ -1,4 +1,4 @@
-# SM-T715 (aarch64, the 64-bit image's pkg/omacam; the armv7h original is
+# SM-T810 (aarch64, the 64-bit image's pkg/omacam; the armv7h original is
 # image/pkg/omacam) package of omarchy-mobile's omacam (packages/omacam, MIT):
 # the arch is upstream's own aarch64 here (the armv7h package changed it to
 # armv7h; ALARM aarch64's rust, gtk4, libadwaita and libcamera 0.7.2 all build
@@ -10,10 +10,10 @@
 # the Night/HDR merge's thread pool. The tablet debayers on the CPU: a
 # 30 fps preview and a 7-thread merge overheat it (see README.md).
 # The finger-friendly camera app of the image (preview, tap to focus, photos,
-# video), next to t715-camera's one-shot Photo and Selfie: it reads the
+# video), next to t810-camera's one-shot Photo and Selfie: it reads the
 # cameras through libcamera directly. This repository's own libcamera package
 # for the Tab S2 sensors (pkg/libcamera) takes precedence over ALARM's in
-# [t715-omarchy], and satisfies the version constraint. Build:
+# [t810-omarchy], and satisfies the version constraint. Build:
 # arm64/rootfs/tools/build-pkg omacam (see README.md).
 
 # SPDX-License-Identifier: MIT

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/autobrightness/run.sh — off-device verification suite for the 64-bit
-# image's t715-autobrightness (arm64/rootfs/overlay/: the script, its unit,
-# /etc/t715/autobrightness.conf; arm64/docs/AUTOBRIGHTNESS.md).
+# image's t810-autobrightness (arm64/rootfs/overlay/: the script, its unit,
+# /etc/t810/autobrightness.conf; arm64/docs/AUTOBRIGHTNESS.md).
 #
 # Runs the unittest suite against a fake sysfs tree: no sensor (exit 0 with
 # one log line), dark room -> minimum, bright room -> maximum, a step change

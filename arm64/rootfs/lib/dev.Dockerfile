@@ -3,11 +3,11 @@
 # base-devel (makepkg, gcc, ...). Adapted from
 # omarchy-tab-s2/image/lib/alarm-dev.Dockerfile (read-only).
 #
-# BASE is t715-arm64-port-rootfs/alarm (lib/common.sh, ensure_dev_image).
+# BASE is t810-arm64-port-rootfs/alarm (lib/common.sh, ensure_dev_image).
 # Same pacman adaptations as the owner's: no alpm sandbox / download user /
 # free-space check under Docker. Package signatures stay enforced.
 
-ARG BASE=t715-arm64-port-rootfs/alarm
+ARG BASE=t810-arm64-port-rootfs/alarm
 FROM ${BASE}
 
 RUN <<'EOS'

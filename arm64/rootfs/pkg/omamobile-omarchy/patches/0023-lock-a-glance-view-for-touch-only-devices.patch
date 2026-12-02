@@ -57,7 +57,7 @@
 # different API. Read do-not-disturb from quiet.json and retain keyed IPC forget.
 
 #
-# Tablet build (from the Lenovomarchy port, used as is by the SM-T715): rebased for a series without 0014
+# Tablet build (from the Lenovomarchy port, used as is by the SM-T810): rebased for a series without 0014
 # (no emergency-call button: the tablet has no modem). The glance anchors
 # above the keypad hint at the lock view's tail instead of above the
 # emergency button.

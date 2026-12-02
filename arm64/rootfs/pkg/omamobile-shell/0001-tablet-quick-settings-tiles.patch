@@ -1,15 +1,15 @@
-SM-T715 tablet (arm64 image): quick settings without the phone's tiles.
+SM-T810 tablet (arm64 image): quick settings without the phone's tiles.
 
 Drops mobile data, torch, location, NFC and fingerprint from the tile
-catalogue (no modem driver on arm64 yet; GNSS, the flash LED and NFC are
-not driven; no fingerprint sensor), so they show neither in the sheet nor
+catalogue (Wi-Fi-only tablet with no modem; GNSS, the flash LED and NFC
+are not driven; no fingerprint sensor), so they show neither in the sheet nor
 under "Add tiles"; a saved layout that names them loses them (sanitize()
 skips unknown ids). Hotspot stays under "Add tiles", and Rotation
 (upstream's rotation lock, over omamobile-autorotate.service, which the
-image's t715-rotate serves) is back in the default layout. test/
+image's t810-rotate serves) is back in the default layout. test/
 tiles-model.js follows. From the owner's Lenovomarchy port's
 0001-tablet-quick-settings-tiles (which drops hotspot and the rotation lock
-too) and the SM-T715's 0.2.94 series (0001, 0005, 0007). Against
+too) and the SM-T810's 0.2.94 series (0001, 0005, 0007). Against
 omarchy-mobile 8991845 (omamobile-shell 0.2.147), packages/omamobile-shell
 (applied with patch -p1 in that directory).
 
@@ -21,12 +21,12 @@ index 1b510df..6521323 100644
  var VERSION = 1
  
  // Every tile the sheet knows, in the order the "available" list shows them.
-+// SM-T715 tablet, arm64 image (pkg/omamobile-shell): no mobile data, torch,
-+// location or NFC (the modem has no arm64 driver yet, and GNSS, the flash LED
++// SM-T810 tablet, arm64 image (pkg/omamobile-shell): no mobile data, torch,
++// location or NFC (Wi-Fi-only tablet with no modem, and GNSS, the flash LED
 +// and NFC are not driven), and no fingerprint sensor. Hotspot stays under
 +// "Add tiles" (the Wi-Fi client link drops while it runs). Rotation is the
 +// rotation lock over omamobile-autorotate.service, which the image's
-+// t715-rotate drives (docs/image/ROTATION.md of the owner's repository).
++// t810-rotate drives (docs/image/ROTATION.md of the owner's repository).
  var CATALOG = [
    { id: "wifi", label: "Wi-Fi" },
    { id: "bluetooth", label: "Bluetooth" },
@@ -54,7 +54,7 @@ index 1b510df..6521323 100644
  // reached for most. Clipboard and Dictation close the second page: Omarchy
  // reaches them only by keyboard shortcut, so a tile is their touch path
  // (TOUCH-PLAN 1.12), and appending them leaves the first page as it was.
-+// SM-T715 tablet: the tablet's own tiles only. Stay awake, Microphone,
++// SM-T810 tablet: the tablet's own tiles only. Stay awake, Microphone,
 +// Hotspot, Screen record and Dictation stay under "Add tiles".
  var DEFAULT_LAYOUT = [
 -  "wifi", "bluetooth", "dnd", "torch",
@@ -77,7 +77,7 @@ index 1dd8978..ba810a7 100644
  
 -test("the default keeps the old ten tiles and leads with the most used", () => {
 -  for (const id of ["wifi", "bluetooth", "mobile-data", "rotation-lock", "torch", "dnd", "location", "nfc", "fingerprint", "keyboard"])
-+// SM-T715 tablet: the default is the tablet's own (patch
++// SM-T810 tablet: the default is the tablet's own (patch
 +// 0001-tablet-quick-settings-tiles), and the phone's tiles are not even in
 +// the catalog.
 +test("the default keeps the tablet's tiles and leads with the most used", () => {

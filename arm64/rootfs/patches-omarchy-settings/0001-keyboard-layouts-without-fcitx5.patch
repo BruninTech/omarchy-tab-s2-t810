@@ -1,17 +1,17 @@
-# SM-T715: Omarchy's keyboard layout picker without fcitx5.
+# SM-T810: Omarchy's keyboard layout picker without fcitx5.
 #
 # Setup > Keyboard (omarchy-setup-keyboard, typing_setup.py save_keyboard)
 # writes ~/.config/omarchy/keyboard-layouts, reloads Hyprland, checks the new
 # layout, then keeps fcitx5's input group in step with it. Before anything it
 # asks fcitx5 for that group (fcitx5-remote -q). The image keeps fcitx5 off
-# (omarchy-fcitx5.service.d/10-t715-osk.conf: the on-screen keyboard holds the
+# (omarchy-fcitx5.service.d/10-t810-osk.conf: the on-screen keyboard holds the
 # compositor's one input-method slot), so the question failed and the picker
 # saved nothing, with a notification "Command '['fcitx5-remote', '-q']'
 # returned non-zero exit status 1" (the owner's tablet, 2026-11-26).
 #
 # With no fcitx5 of this user running there is no group to keep in step: the
 # picker now saves the layout file, reloads and checks as before, and stops
-# there. With fcitx5 running (touch ~/.config/t715-omarchy/fcitx5) it does
+# there. With fcitx5 running (touch ~/.config/t810-omarchy/fcitx5) it does
 # what Omarchy does. A layout picked while fcitx5 was off is not in fcitx5's
 # group until the next pick with fcitx5 on.
 #
@@ -37,7 +37,7 @@
    path = config_home / "omarchy/keyboard-layouts"
    original = setup.read(path) if path.exists() else None
 -  group, old_layout, before = setup.live_group()
-+  # SM-T715 (omarchy-tab-s2): fcitx5 can be off (the image keeps it off, as the
++  # SM-T810 (omarchy-tab-s2): fcitx5 can be off (the image keeps it off, as the
 +  # on-screen keyboard holds the input-method slot). With no fcitx5 running
 +  # there is no input group to keep in step with the layout: the layout file is
 +  # all there is to save, where asking fcitx5 for its group failed the whole

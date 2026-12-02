@@ -14,28 +14,28 @@ TSSH="$REPO_ROOT/device/tssh"
 O="$REPO_ROOT/image/rootfs/overlay"
 copy() { scp -q -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$@"; }
 
-copy "$O/usr/local/bin/t715-keys" "$O/usr/local/bin/t715-update-check" root@172.16.42.1:/usr/local/bin/
-copy "$O/usr/local/sbin/t715-sudo-asks-password" root@172.16.42.1:/usr/local/sbin/
-copy "$O/etc/systemd/user/t715-squeekboard.service" "$O/etc/systemd/user/t715-update-check.service" \
-     "$O/etc/systemd/user/t715-update-check.timer" root@172.16.42.1:/etc/systemd/user/
-copy "$O/etc/NetworkManager/dispatcher.d/50-t715-hotspot-firewall" root@172.16.42.1:/etc/NetworkManager/dispatcher.d/
-copy "$O/etc/NetworkManager/conf.d/21-t715-wifi-no-pmf.conf" root@172.16.42.1:/etc/NetworkManager/conf.d/
+copy "$O/usr/local/bin/t810-keys" "$O/usr/local/bin/t810-update-check" root@172.16.42.1:/usr/local/bin/
+copy "$O/usr/local/sbin/t810-sudo-asks-password" root@172.16.42.1:/usr/local/sbin/
+copy "$O/etc/systemd/user/t810-squeekboard.service" "$O/etc/systemd/user/t810-update-check.service" \
+     "$O/etc/systemd/user/t810-update-check.timer" root@172.16.42.1:/etc/systemd/user/
+copy "$O/etc/NetworkManager/dispatcher.d/50-t810-hotspot-firewall" root@172.16.42.1:/etc/NetworkManager/dispatcher.d/
+copy "$O/etc/NetworkManager/conf.d/21-t810-wifi-no-pmf.conf" root@172.16.42.1:/etc/NetworkManager/conf.d/
 copy "$O/etc/ufw/user.rules" "$O/etc/ufw/user6.rules" root@172.16.42.1:/etc/ufw/
-copy "$REPO_ROOT/image/rootfs/t715-tablet.lua" root@172.16.42.1:/tmp/t715-tablet.lua
+copy "$REPO_ROOT/image/rootfs/t810-tablet.lua" root@172.16.42.1:/tmp/t810-tablet.lua
 
 "$TSSH" 'bash -s' <<'REMOTE'
 set -eu
 A=/home/alarm
-chmod 755 /usr/local/bin/t715-keys /usr/local/bin/t715-update-check /usr/local/sbin/t715-sudo-asks-password \
-    /etc/NetworkManager/dispatcher.d/50-t715-hotspot-firewall
+chmod 755 /usr/local/bin/t810-keys /usr/local/bin/t810-update-check /usr/local/sbin/t810-sudo-asks-password \
+    /etc/NetworkManager/dispatcher.d/50-t810-hotspot-firewall
 chmod 640 /etc/ufw/user.rules /etc/ufw/user6.rules
 
 python3 - <<'PY'
 p = '/home/alarm/.config/hypr/hyprland.lua'
 s = open(p).read()
-new = open('/tmp/t715-tablet.lua').read().rstrip('\n')
-a = s.index('-- SM-T715 tablet begin')
-b = s.index('-- SM-T715 tablet end') + len('-- SM-T715 tablet end')
+new = open('/tmp/t810-tablet.lua').read().rstrip('\n')
+a = s.index('-- SM-T810 tablet begin')
+b = s.index('-- SM-T810 tablet end') + len('-- SM-T810 tablet end')
 open(p, 'w').write(s[:a] + new + s[b:])
 
 p = '/home/alarm/.config/omarchy/extensions/omarchy-menu.jsonc'
@@ -58,13 +58,13 @@ for f in $A/.local/share/applications/*.desktop; do
     sed -i '/^NoDisplay=true$/d' "$f"
 done
 
-systemctl --global enable t715-update-check.timer >/dev/null
+systemctl --global enable t810-update-check.timer >/dev/null
 systemctl --user -M alarm@ daemon-reload
-systemctl --user -M alarm@ enable --now t715-update-check.timer >/dev/null
-systemctl --user -M alarm@ restart t715-keys
+systemctl --user -M alarm@ enable --now t810-update-check.timer >/dev/null
+systemctl --user -M alarm@ restart t810-keys
 
 if [ "$(ufw status | head -1)" != "Status: active" ]; then
-    systemd-run --quiet --unit=t715-fw-rollback --on-active=300 /usr/bin/ufw --force disable
+    systemd-run --quiet --unit=t810-fw-rollback --on-active=300 /usr/bin/ufw --force disable
 fi
 sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 systemctl enable ufw >/dev/null 2>&1
@@ -72,4 +72,4 @@ ufw --force enable >/dev/null
 REMOTE
 
 # Still here over USB with the firewall on: keep it.
-"$TSSH" 'systemctl stop t715-fw-rollback.timer 2>/dev/null || true; ufw status | head -1; systemctl is-enabled ufw'
+"$TSSH" 'systemctl stop t810-fw-rollback.timer 2>/dev/null || true; ufw status | head -1; systemctl is-enabled ufw'

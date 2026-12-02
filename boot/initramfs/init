@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0
 #
-# /init of the SM-T715 (Galaxy Tab S2 8.0 LTE) initramfs: busybox sh, PID 1.
+# /init of the SM-T810 (Galaxy Tab S2 8.0 LTE) initramfs: busybox sh, PID 1.
 #
 # Boots the Arch Linux ARM image stored as a FILE on Android's USERDATA
 # partition, without ever writing to that partition (image mode; for the
@@ -11,97 +11,97 @@
 #      (image/rootfs/overlay/usr/local/sbin/usb-rndis-setup: configfs
 #      gadget g1, same IDs, 172.16.42.1/24) plus busybox udhcpd
 #      (172.16.42.2-10); the root telnet shell (/bin/sh, that address
-#      only) runs when t715.telnet=1 asks for it;
+#      only) runs when t810.telnet=1 asks for it;
 #   3. wait for the partition whose GPT name is USERDATA, make the block
 #      device read-only (BLKROSET) and mount it ro,noload on /userdata;
 #   4. losetup -r the image, mount it read-only and stack an overlayfs
 #      with a tmpfs upper layer on /newroot; copy the packed module tree
 #      (lib/modules/RELEASE) into that layer;
 #   5. tear the debug link down (usb-rndis.service takes over in Arch),
-#      move /run (USERDATA ends up at /run/t715/userdata), /dev, /proc and
+#      move /run (USERDATA ends up at /run/t810/userdata), /dev, /proc and
 #      /sys into the new root and exec switch_root /newroot /sbin/init.
 # On any failure: log the reason, keep the debug shell up for
-# t715.failwait seconds, then reboot -f (back to Android), or wait on
-# screen instead with t715.failreboot=0.  This script never exits on
+# t810.failwait seconds, then reboot -f (back to Android), or wait on
+# screen instead with t810.failreboot=0.  This script never exits on
 # purpose: PID 1 exiting would panic the kernel.
 #
-# Every progress/error line goes to /dev/kmsg prefixed "t715-initramfs:"
+# Every progress/error line goes to /dev/kmsg prefixed "t810-initramfs:"
 # (the kernel log is what survives the reboot) and to
-# /run/t715/initramfs.log (kept in /run after the switch_root).  What an
+# /run/t810/initramfs.log (kept in /run after the switch_root).  What an
 # owner unplugging the tablet at a hotel must see (first-boot progress,
 # failures, the space fallback) also goes to the screen through say (),
 # which writes to /dev/tty0 whatever the console loglevel is.
 #
-# Knobs, from the kernel command line (they win) and from /etc/t715-knobs
+# Knobs, from the kernel command line (they win) and from /etc/t810-knobs
 # (same syntax, written by boot/build-initramfs.sh --knobs):
-#   t715.rootimg=PATH    image path inside USERDATA
+#   t810.rootimg=PATH    image path inside USERDATA
 #                        (default media/0/linux/rootfs.img)
 # Image choice without the kernel command line: a file rootfs.select next
 # to the default image (Android: /sdcard/linux/rootfs.select) whose first
 # line is the name of another image in the same directory, e.g.
 # "rootfs-omarchy.img" (letters, digits, . _ -, ending in .img).  Missing
-# or invalid names fall back to the default image; t715.rootimg= wins.
+# or invalid names fall back to the default image; t810.rootimg= wins.
 # An optional second line "persist=NAME" asks for the persistent root NAME
-# (below), seeded from the image of the first line; t715.persist= wins.
-#   t715.shell=1         prepare /newroot, then stay in the debug shell;
-#                        "touch /tmp/t715-continue" there to switch_root
-#   t715.failwait=SECS   debug-shell time before rebooting on failure (300)
-#   t715.modules=0       do not insert /lib/t715-modules/*.ko (GPU modules)
-#   t715.modblacklist=a,b  write "blacklist a", "blacklist b" into the root's
+# (below), seeded from the image of the first line; t810.persist= wins.
+#   t810.shell=1         prepare /newroot, then stay in the debug shell;
+#                        "touch /tmp/t810-continue" there to switch_root
+#   t810.failwait=SECS   debug-shell time before rebooting on failure (300)
+#   t810.modules=0       do not insert /lib/t810-modules/*.ko (GPU modules)
+#   t810.modblacklist=a,b  write "blacklist a", "blacklist b" into the root's
 #                        /etc/modprobe.d (tmpfs layer): udev no longer
 #                        autoloads them, modprobe by hand still works
 #                        (bring-up tests, e.g. pci_exynos for Wi-Fi)
-#   t715.wdtguard=0      boot even if the previous reset was the watchdog
+#   t810.wdtguard=0      boot even if the previous reset was the watchdog
 #                        (default: restart to Android at once, see wdt_guard)
-#   t715.crashlog=1      TEST IMAGES ONLY: after a watchdog reset, before the
+#   t810.crashlog=1      TEST IMAGES ONLY: after a watchdog reset, before the
 #                        guard's restart, save the previous boot's pstore
 #                        records (its console, a panic dump) to
-#                        media/0/linux/t715-crash/ on USERDATA, without the
+#                        media/0/linux/t810-crash/ on USERDATA, without the
 #                        kernel command line, init's environment and MAC
 #                        addresses; USERDATA gets e2fsck -p and a read-write
 #                        mount for that copy only (see save_crashlog)
-#   t715.returnafter=SECS  unattended test boot: SECS seconds after the
+#   t810.returnafter=SECS  unattended test boot: SECS seconds after the
 #                        hand-over, restart the board (back to Android) through
 #                        sysrq "b", and forward the systemd journal to the
 #                        kernel log (0: off)
-#   t715.rootwait=SECS   how long to wait for USERDATA to appear (20)
-#   t715.autotest=1      TEST IMAGES ONLY: once Arch is up, run
-#                        t715-autotest.sh from the root image's directory on
+#   t810.rootwait=SECS   how long to wait for USERDATA to appear (20)
+#   t810.autotest=1      TEST IMAGES ONLY: once Arch is up, run
+#                        t810-autotest.sh from the root image's directory on
 #                        USERDATA (Android: /sdcard/linux/) as root, through
-#                        a t715-autotest.service written into the tmpfs
+#                        a t810-autotest.service written into the tmpfs
 #                        layer, with the journal forwarded to the kernel log
 #                        (read back from Android in /proc/last_kmsg).  Any
 #                        Android app that can write /sdcard can plant that
 #                        script, so never bake this knob into a daily image.
-#   t715.usbfn=rndis|ecm USB network function (default rndis, as the rootfs)
-#   t715.telnet=0|1      1: the root telnet shell on the USB network link
+#   t810.usbfn=rndis|ecm USB network function (default rndis, as the rootfs)
+#   t810.telnet=0|1      1: the root telnet shell on the USB network link
 #                        (telnet NET_IP, no password; with 0, the default,
 #                        the link still comes up with DHCP but no shell)
-#   t715.persist=NAME    persistent root USERDATA/NAME (see below)
-#   t715.persist=0       image mode even if rootfs.select asks for a
+#   t810.persist=NAME    persistent root USERDATA/NAME (see below)
+#   t810.persist=0       image mode even if rootfs.select asks for a
 #                        persistent root (rescue boot)
-#   t715.failreboot=0|1  0: after a failure, show the error on screen and
+#   t810.failreboot=0|1  0: after a failure, show the error on screen and
 #                        wait (Power + Volume down restarts the board)
-#                        instead of rebooting after t715.failwait (1)
-#   t715.quiet=1         a quiet screen until the splash: console loglevel
+#                        instead of rebooting after t810.failwait (1)
+#   t810.quiet=1         a quiet screen until the splash: console loglevel
 #                        3 from here on (CONFIG_CMDLINE's loglevel=8 comes
 #                        after anything sboot or the boot image could add),
 #                        the VT cleared and its cursor hidden; say () still
 #                        writes first-boot progress and errors to the VT
-#   t715.paramrescue=1    a tablet whose only system is started by a loader
+#   t810.paramrescue=1    a tablet whose only system is started by a loader
 #                        in PARAM: PARAM holding neither the stock image nor
-#                        the loader known to work (/lib/t715-paramrescue),
+#                        the loader known to work (/lib/t810-paramrescue),
 #                        that loader is written back and the board restarts
 #                        (see param_rescue); default 0
-#   t715.golden=1        the installer of the 64-bit system, and its rescue
+#   t810.golden=1        the installer of the 64-bit system, and its rescue
 #                        once it is installed (see "Golden" below; on by
 #                        default in a build with --golden); default 0
-#   t715.chargemin=N     in S-Boot's charger mode (androidboot.mode=charger:
+#   t810.chargemin=N     in S-Boot's charger mode (androidboot.mode=charger:
 #                        the tablet was started on a charger with an empty
 #                        battery), with the loader in PARAM and the root
 #                        installed: stay in the initramfs and charge up to
 #                        N %, then restart into Omarchy (10; 0: off)
-#   t715.chargepoll=SECS  seconds between two battery reads in the charger
+#   t810.chargepoll=SECS  seconds between two battery reads in the charger
 #                        mode (30)
 #
 # Persistent root (a tablet that keeps no Android): instead of steps 3-4,
@@ -114,9 +114,9 @@
 # sidecar written on Windows (CR LF line endings, a UTF-8 byte order
 # mark, an upper-case hash) reads the same and is accepted; then
 # the image is attached read-only and its tree copied into
-# USERDATA/.NAME.t715-seed by the image's own cp (GNU cp -a keeps owners,
+# USERDATA/.NAME.t810-seed by the image's own cp (GNU cp -a keeps owners,
 # modes, hard links, xattrs and file capabilities) while the screen shows
-# the progress (say ()), the marker .t715-persist is written, then the
+# the progress (say ()), the marker .t810-persist is written, then the
 # directory is renamed NAME.  A NAME that exists without the marker is
 # never touched.  Knob-written files (modprobe blacklist, autotest unit)
 # go to /run, not into the root.  If anything fails, the boot falls back to
@@ -125,15 +125,15 @@
 # T715_INITRAMFS_TEST=host-test: log to stderr, read the knobs from
 # $T715_TEST_CMDLINE, use the test's veth "usb0" instead of the USB
 # gadget, keep the test's stdio, exit 99 instead of rebooting (97 with
-# t715.failreboot=0: the on-screen wait replaces the exit), print say ()
-# lines on stderr prefixed "t715-say:", and leave 1 MiB instead of 512 MiB
+# t810.failreboot=0: the on-screen wait replaces the exit), print say ()
+# lines on stderr prefixed "t810-say:", and leave 1 MiB instead of 512 MiB
 # free after a seed (the test's USERDATA is tiny).  Nothing else differs.
 
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 022
 
-TAG=t715-initramfs
+TAG=t810-initramfs
 TEST=
 if [ "${T715_INITRAMFS_TEST:-}" = host-test ]; then
     TEST=1
@@ -149,7 +149,7 @@ USB_BCDDEVICE=0x0100
 USB_BCDUSB=0x0200
 USB_SERIAL=0123456789ABCDEF
 USB_MANUFACTURER=Samsung
-USB_PRODUCT="SM-T715 RNDIS"
+USB_PRODUCT="SM-T810 RNDIS"
 NET_IP=172.16.42.1
 NET_CIDR=$NET_IP/24
 DHCP_START=172.16.42.2
@@ -160,7 +160,7 @@ IFACE_WAIT=10              # seconds to wait for the gadget's net interface
 
 # --- knob defaults
 ROOTIMG=media/0/linux/rootfs.img
-ROOTIMG_KNOB=0      # 1 once t715.rootimg= is given: rootfs.select is ignored
+ROOTIMG_KNOB=0      # 1 once t810.rootimg= is given: rootfs.select is ignored
 SHELL_MODE=0
 FAILWAIT=300
 ROOTWAIT=20
@@ -170,11 +170,11 @@ RETURN_TIMER_PID=
 WDTGUARD=1
 CRASHLOG=0
 LOAD_MODULES=1
-MODBLACKLIST=       # module names from t715.modblacklist, comma-separated
+MODBLACKLIST=       # module names from t810.modblacklist, comma-separated
 AUTOTEST=0
-PERSIST=            # persistent root directory, or 0 (t715.persist=, rootfs.select)
+PERSIST=            # persistent root directory, or 0 (t810.persist=, rootfs.select)
 QUIET=0
-PERSIST_KNOB=0      # 1 once t715.persist= is given: rootfs.select's line 2 is ignored
+PERSIST_KNOB=0      # 1 once t810.persist= is given: rootfs.select's line 2 is ignored
 SEED_MARGIN_KIB=524288  # free space a seed must leave on USERDATA (512 MiB)
 [ -z "$TEST" ] || SEED_MARGIN_KIB=1024
 TELNET=0            # 1: the root telnet shell on the USB network link
@@ -183,25 +183,25 @@ PARAMRESCUE=0       # 1: put the loader known to work back in PARAM when it is n
 GOLDEN=0            # 1: the installer of the 64-bit system (golden_main)
 SBOOT_VERSION=      # androidboot.bootloader: the bootloader's version, from S-Boot's own command line
 SBOOT_MODE=         # androidboot.mode: S-Boot's boot mode, "charger" when it started the tablet on a charger
-CHARGEMIN=10        # t715.chargemin: the level the charger mode charges up to before starting Omarchy (0: off)
-CHARGEPOLL=30       # t715.chargepoll: seconds between two battery reads in the charger mode
+CHARGEMIN=10        # t810.chargemin: the level the charger mode charges up to before starting Omarchy (0: off)
+CHARGEPOLL=30       # t810.chargepoll: seconds between two battery reads in the charger mode
 
 # --- paths
-RUNDIR=/run/t715
+RUNDIR=/run/t810
 LOGFILE=$RUNDIR/initramfs.log
 KMSG=/dev/kmsg
-PARAMRESCUE_DIR=/lib/t715-paramrescue   # the loader known to work and the two sha256 (param_rescue)
+PARAMRESCUE_DIR=/lib/t810-paramrescue   # the loader known to work and the two sha256 (param_rescue)
 UD_MNT=/userdata            # USERDATA, read-only (read-write for a persistent root)
 UD_FINAL=$RUNDIR/userdata   # where USERDATA lives after the switch_root
 LOWER=$RUNDIR/lower         # the image, read-only
 RWDIR=$RUNDIR/rw            # tmpfs: overlay upper + work dirs
 NEWROOT=/newroot
 NEW_INIT=/sbin/init
-KNOBS_FILE=/etc/t715-knobs
-PERSIST_MARK=.t715-persist  # marks a directory of USERDATA as a persistent root
-CONTINUE_FLAG=/tmp/t715-continue
-STAY_FLAG=/tmp/t715-stay
-SCREEN=/dev/tty0        # the VT say () writes to (t715.quiet cannot mute it)
+KNOBS_FILE=/etc/t810-knobs
+PERSIST_MARK=.t810-persist  # marks a directory of USERDATA as a persistent root
+CONTINUE_FLAG=/tmp/t810-continue
+STAY_FLAG=/tmp/t810-stay
+SCREEN=/dev/tty0        # the VT say () writes to (t810.quiet cannot mute it)
 POWER_SUPPLY_DIR=/sys/class/power_supply
 [ -z "$TEST" ] || POWER_SUPPLY_DIR=${T715_TEST_POWER_SUPPLY:-/sys/class/power_supply}   # host-test: the test's fake tree
 CPU_SYSFS_DIR=/sys/devices/system/cpu
@@ -245,15 +245,15 @@ warn() { _log 4 "WARNING: $*"; }
 err() { _log 3 "ERROR: $*"; }
 
 # say MSG...: one line for the owner looking at the black screen, in plain
-# words: first-boot progress and failures, which the kernel log (t715.quiet
+# words: first-boot progress and failures, which the kernel log (t810.quiet
 # sets the console loglevel to 3) would keep invisible for hours.  It goes
 # to the VT whatever the loglevel (no console ioctl needed: writing to
 # /dev/tty0 cannot be muted) and is logged as usual.  Not for the steps
-# that flash by: the screen stays otherwise as quiet as t715.quiet made
-# it.  Host-test: stderr, prefixed "t715-say:".
+# that flash by: the screen stays otherwise as quiet as t810.quiet made
+# it.  Host-test: stderr, prefixed "t810-say:".
 say() {
     if [ -n "$TEST" ]; then
-        printf 't715-say: %s\n' "$*" >&2
+        printf 't810-say: %s\n' "$*" >&2
     elif [ -c "$SCREEN" ] && printf '%s\n' "$*" >"$SCREEN" 2>/dev/null; then
         :
     fi
@@ -348,7 +348,7 @@ mount_early() {
     done
 }
 
-# parse_knobs TEXT SOURCE: apply the t715.* words of TEXT.
+# parse_knobs TEXT SOURCE: apply the t810.* words of TEXT.
 parse_knobs() {
     _pk_src=$2
     set -f
@@ -357,40 +357,40 @@ parse_knobs() {
     set +f
     for _pk in "$@"; do
         case $_pk in
-        t715.rootimg=*)
+        t810.rootimg=*)
             ROOTIMG=${_pk#*=}
             ROOTIMG_KNOB=1
             ;;
-        t715.shell | t715.shell=1 | t715.shell=y | t715.shell=yes | t715.shell=on | t715.shell=true)
+        t810.shell | t810.shell=1 | t810.shell=y | t810.shell=yes | t810.shell=on | t810.shell=true)
             SHELL_MODE=1
             ;;
-        t715.shell=0 | t715.shell=n | t715.shell=no | t715.shell=off | t715.shell=false)
+        t810.shell=0 | t810.shell=n | t810.shell=no | t810.shell=off | t810.shell=false)
             SHELL_MODE=0
             ;;
-        t715.failwait=* | t715.rootwait=* | t715.returnafter=*)
+        t810.failwait=* | t810.rootwait=* | t810.returnafter=*)
             if _pk_v=$(uint "${_pk#*=}"); then
                 case $_pk in
-                t715.failwait=*) FAILWAIT=$_pk_v ;;
-                t715.returnafter=*) RETURNAFTER=$_pk_v ;;
+                t810.failwait=*) FAILWAIT=$_pk_v ;;
+                t810.returnafter=*) RETURNAFTER=$_pk_v ;;
                 *) ROOTWAIT=$_pk_v ;;
                 esac
             else
                 warn "$_pk_src: ignoring invalid '$_pk' (seconds expected)"
             fi
             ;;
-        t715.wdtguard=0 | t715.wdtguard=1)
+        t810.wdtguard=0 | t810.wdtguard=1)
             WDTGUARD=${_pk#*=}
             ;;
-        t715.crashlog=0 | t715.crashlog=1)
+        t810.crashlog=0 | t810.crashlog=1)
             CRASHLOG=${_pk#*=}
             ;;
-        t715.modules=0 | t715.modules=1)
+        t810.modules=0 | t810.modules=1)
             LOAD_MODULES=${_pk#*=}
             ;;
-        t715.autotest=0 | t715.autotest=1)
+        t810.autotest=0 | t810.autotest=1)
             AUTOTEST=${_pk#*=}
             ;;
-        t715.modblacklist=*)
+        t810.modblacklist=*)
             _pk_v=${_pk#*=}
             case $_pk_v in
             '' | ,* | *, | *,,* | *[!A-Za-z0-9_,-]*)
@@ -399,32 +399,32 @@ parse_knobs() {
             *) MODBLACKLIST=$_pk_v ;;
             esac
             ;;
-        t715.usbfn=rndis | t715.usbfn=ecm)
+        t810.usbfn=rndis | t810.usbfn=ecm)
             USBFN=${_pk#*=}
             ;;
-        t715.telnet=0 | t715.telnet=1)
+        t810.telnet=0 | t810.telnet=1)
             TELNET=${_pk#*=}
             ;;
-        t715.failreboot=0 | t715.failreboot=1)
+        t810.failreboot=0 | t810.failreboot=1)
             FAILREBOOT=${_pk#*=}
             ;;
-        t715.quiet=0 | t715.quiet=1)
+        t810.quiet=0 | t810.quiet=1)
             QUIET=${_pk#*=}
             ;;
-        t715.paramrescue=0 | t715.paramrescue=1)
+        t810.paramrescue=0 | t810.paramrescue=1)
             PARAMRESCUE=${_pk#*=}
             ;;
-        t715.golden=0 | t715.golden=1)
+        t810.golden=0 | t810.golden=1)
             GOLDEN=${_pk#*=}
             ;;
-        t715.chargemin=*)
+        t810.chargemin=*)
             if _pk_v=$(uint "${_pk#*=}") && [ "$_pk_v" -le 100 ]; then
                 CHARGEMIN=$_pk_v
             else
                 warn "$_pk_src: ignoring invalid '$_pk' (a percentage, 0-100, expected)"
             fi
             ;;
-        t715.chargepoll=*)
+        t810.chargepoll=*)
             if _pk_v=$(uint "${_pk#*=}") && [ "$_pk_v" -ge 1 ]; then
                 CHARGEPOLL=$_pk_v
             else
@@ -439,7 +439,7 @@ parse_knobs() {
             # S-Boot's own word: "charger" when it started the tablet on a charger
             SBOOT_MODE=${_pk#*=}
             ;;
-        t715.persist=*)
+        t810.persist=*)
             _pk_v=${_pk#*=}
             if [ "$_pk_v" = 0 ] || persist_name_ok "$_pk_v"; then
                 PERSIST=$_pk_v
@@ -448,7 +448,7 @@ parse_knobs() {
                 warn "$_pk_src: ignoring invalid '$_pk' (directory name or 0)"
             fi
             ;;
-        t715.*)
+        t810.*)
             warn "$_pk_src: ignoring unknown or invalid '$_pk'"
             ;;
         esac
@@ -467,7 +467,7 @@ read_knobs() {
     # sboot's own line is ~800 bytes and the kernel keeps 1023: knobs
     # appended at the end of CONFIG_CMDLINE are the first to be cut.
     if [ "${#_rk_cmdline}" -ge 1020 ]; then
-        warn "kernel command line is ${#_rk_cmdline} bytes (limit 1023): t715.* knobs at its end may have been cut off"
+        warn "kernel command line is ${#_rk_cmdline} bytes (limit 1023): t810.* knobs at its end may have been cut off"
     fi
     parse_knobs "$_rk_cmdline" "cmdline"
     log "knobs: rootimg=$ROOTIMG shell=$SHELL_MODE failwait=${FAILWAIT}s rootwait=${ROOTWAIT}s usbfn=$USBFN returnafter=${RETURNAFTER}s persist=${PERSIST:-none} quiet=$QUIET telnet=$TELNET failreboot=$FAILREBOOT crashlog=$CRASHLOG paramrescue=$PARAMRESCUE golden=$GOLDEN chargemin=$CHARGEMIN chargepoll=${CHARGEPOLL}s"
@@ -596,7 +596,7 @@ write_issue() {
     fi
     cat >/etc/issue.net <<EOF
 
-SM-T715 initramfs debug shell (busybox, t715.telnet=1). Log: $LOGFILE
+SM-T810 initramfs debug shell (busybox, t810.telnet=1). Log: $LOGFILE
   touch $CONTINUE_FLAG   switch_root to the prepared $NEWROOT
   touch $STAY_FLAG       cancel the reboot timer after a failure
   reboot -f                  reboot (back to Android)
@@ -662,9 +662,9 @@ net_up() {
     if [ "$TELNET" = 1 ]; then
         start_telnetd
     else
-        # t715.telnet=0: the link and DHCP still come up (Arch's own
+        # t810.telnet=0: the link and DHCP still come up (Arch's own
         # services use them after the hand-over), only the shell is off.
-        log "telnet shell off (t715.telnet=1 turns it on)"
+        log "telnet shell off (t810.telnet=1 turns it on)"
     fi
     sleep 1
     check_daemon udhcpd "$UDHCPD_PID" "$RUNDIR/udhcpd.log" || UDHCPD_PID=
@@ -672,7 +672,7 @@ net_up() {
         check_daemon telnetd "$TELNETD_PID" "$RUNDIR/telnetd.log" || TELNETD_PID=
         log "debug link up: $NET_IFACE $NET_CIDR, DHCP $DHCP_START-$DHCP_END, shell: telnet $NET_IP"
     else
-        log "debug link up: $NET_IFACE $NET_CIDR, DHCP $DHCP_START-$DHCP_END, no shell (t715.telnet=0)"
+        log "debug link up: $NET_IFACE $NET_CIDR, DHCP $DHCP_START-$DHCP_END, no shell (t810.telnet=0)"
     fi
 }
 
@@ -691,7 +691,7 @@ stop_daemon() {
 }
 
 # kill_others SIGNAL: signal every user-space process but PID 1 and the
-# t715.returnafter timer; kernel threads (empty cmdline) are left alone,
+# t810.returnafter timer; kernel threads (empty cmdline) are left alone,
 # as killall5 does.
 kill_others() {
     for _ko in /proc/[0-9]*; do
@@ -745,7 +745,7 @@ check_rootimg() {
     done
     case "/$_cr/" in
     // | */../* | */./* | *//*)
-        err "invalid t715.rootimg '$ROOTIMG' (relative path inside USERDATA, no . or .. components)"
+        err "invalid t810.rootimg '$ROOTIMG' (relative path inside USERDATA, no . or .. components)"
         FAIL_REASON="Omarchy could not start: the image setting is wrong. Hold Power and Volume down to restart."
         return 1
         ;;
@@ -979,10 +979,10 @@ mount_newroot() {
         FAIL_REASON="Omarchy could not start: the Linux image file is damaged. Copy it to the tablet again, then restart. Hold Power and Volume down to restart."
         return 1
     fi
-    run mount -t tmpfs -o mode=0755 t715-rw "$RWDIR" || return 1
+    run mount -t tmpfs -o mode=0755 t810-rw "$RWDIR" || return 1
     mkdir -p "$RWDIR/upper" "$RWDIR/work"
     if ! run mount -t overlay -o "lowerdir=$LOWER,upperdir=$RWDIR/upper,workdir=$RWDIR/work" \
-        t715-root "$NEWROOT"; then
+        t810-root "$NEWROOT"; then
         FAIL_REASON="Omarchy could not start: a system limit was hit. Hold Power and Volume down to restart."
         return 1
     fi
@@ -994,7 +994,7 @@ mount_newroot() {
 # kernel) is copied into the overlay's tmpfs layer, where udev finds it
 # after the switch_root (Bluetooth, Wi-Fi...).  An image with its own tree
 # for this release keeps it.  On a persistent root the copy carries a stamp
-# (.t715-initramfs: this initramfs' build id, which names the modules'
+# (.t810-initramfs: this initramfs' build id, which names the modules'
 # tarball) and is replaced when the stamp differs; a tree without the stamp
 # is not ours and is kept.  Never fatal: without it, only the modules
 # loaded here (GPU) are available.
@@ -1002,13 +1002,13 @@ install_modules() {
     _im_rel=$(uname -r)
     [ -d "/lib/modules/$_im_rel" ] || return 0
     _im_dst=$NEWROOT/lib/modules/$_im_rel
-    _im_id=$(cat /etc/t715-initramfs.id 2>/dev/null)
+    _im_id=$(cat /etc/t810-initramfs.id 2>/dev/null)
     if [ -e "$_im_dst" ]; then
-        if [ -z "$PERSIST_ON" ] || [ ! -f "$_im_dst/.t715-initramfs" ]; then
+        if [ -z "$PERSIST_ON" ] || [ ! -f "$_im_dst/.t810-initramfs" ]; then
             log "modules: the root has its own lib/modules/$_im_rel, kept"
             return 0
         fi
-        if [ "$(cat "$_im_dst/.t715-initramfs" 2>/dev/null)" = "$_im_id" ]; then
+        if [ "$(cat "$_im_dst/.t810-initramfs" 2>/dev/null)" = "$_im_id" ]; then
             log "modules: lib/modules/$_im_rel up to date in the persistent root"
             return 0
         fi
@@ -1021,7 +1021,7 @@ install_modules() {
     if run mkdir -p "$NEWROOT/lib/modules" &&
         run cp -a "/lib/modules/$_im_rel" "$NEWROOT/lib/modules/"; then
         if [ -n "$PERSIST_ON" ]; then
-            printf '%s\n' "$_im_id" >"$_im_dst/.t715-initramfs" ||
+            printf '%s\n' "$_im_id" >"$_im_dst/.t810-initramfs" ||
                 warn "modules: could not write the stamp"
             log "modules: lib/modules/$_im_rel installed in the persistent root"
         else
@@ -1088,56 +1088,56 @@ import_device_files() {
     fi
 }
 
-# write_modblacklist: t715.modblacklist, see the knob list at the top.
+# write_modblacklist: t810.modblacklist, see the knob list at the top.
 # Into /run/modprobe.d (moved into the new root with /run, read by kmod):
 # a knob must not outlive its boot on a persistent root.
 write_modblacklist() {
     [ -n "$MODBLACKLIST" ] || return 0
-    _wb_f=/run/modprobe.d/t715-knob-blacklist.conf
+    _wb_f=/run/modprobe.d/t810-knob-blacklist.conf
     if ! run mkdir -p /run/modprobe.d; then
-        warn "t715.modblacklist: could not create /run/modprobe.d"
+        warn "t810.modblacklist: could not create /run/modprobe.d"
         return 0
     fi
     {
-        echo "# t715.modblacklist (initramfs knob): no autoload, modprobe still works"
+        echo "# t810.modblacklist (initramfs knob): no autoload, modprobe still works"
         printf '%s\n' "$MODBLACKLIST" | tr ',' '\n' | sed 's/^/blacklist /'
-    } >"$_wb_f" || warn "t715.modblacklist: could not write $_wb_f"
-    log "t715.modblacklist: autoload disabled for $MODBLACKLIST"
+    } >"$_wb_f" || warn "t810.modblacklist: could not write $_wb_f"
+    log "t810.modblacklist: autoload disabled for $MODBLACKLIST"
 }
 
-# write_autotest: t715.autotest, see the knob list at the top.  The unit is
+# write_autotest: t810.autotest, see the knob list at the top.  The unit is
 # Type=simple so that the boot transaction completes; the script itself
 # waits for the system to settle.  Paths are the ones Arch sees once /run
 # has been moved into the new root.  Unit and drop-in go to /run/systemd
 # (runtime units), like the blacklist: nothing of a knob stays in the root.
 write_autotest() {
     [ "$AUTOTEST" = 1 ] || return 0
-    _wa_script=$RUNDIR/userdata/${ROOTIMG%/*}/t715-autotest.sh
-    _wa_unit=/run/systemd/system/t715-autotest.service
+    _wa_script=$RUNDIR/userdata/${ROOTIMG%/*}/t810-autotest.sh
+    _wa_unit=/run/systemd/system/t810-autotest.service
     if ! run mkdir -p /run/systemd/system/multi-user.target.wants \
         /run/systemd/journald.conf.d; then
-        warn "t715.autotest: could not create the systemd directories"
+        warn "t810.autotest: could not create the systemd directories"
         return 0
     fi
     printf '[Journal]\nForwardToKMsg=yes\nMaxLevelKMsg=info\n' \
-        >/run/systemd/journald.conf.d/90-t715-kmsg.conf ||
-        warn "t715.autotest: could not enable journal forwarding to the kernel log"
+        >/run/systemd/journald.conf.d/90-t810-kmsg.conf ||
+        warn "t810.autotest: could not enable journal forwarding to the kernel log"
     {
-        echo "# t715.autotest (initramfs knob): test images only"
+        echo "# t810.autotest (initramfs knob): test images only"
         echo "[Unit]"
-        echo "Description=t715.autotest script from the Android storage"
+        echo "Description=t810.autotest script from the Android storage"
         echo "ConditionPathExists=$_wa_script"
         echo "[Service]"
         echo "Type=simple"
         echo "ExecStart=/bin/sh $_wa_script"
         echo "StandardOutput=journal"
         echo "StandardError=journal"
-        echo "SyslogIdentifier=t715-autotest"
-    } >"$_wa_unit" || { warn "t715.autotest: could not write $_wa_unit"; return 0; }
-    run ln -sfn ../t715-autotest.service \
-        /run/systemd/system/multi-user.target.wants/t715-autotest.service ||
-        warn "t715.autotest: could not enable t715-autotest.service"
-    log "t715.autotest: t715-autotest.service runs $_wa_script once Arch is up"
+        echo "SyslogIdentifier=t810-autotest"
+    } >"$_wa_unit" || { warn "t810.autotest: could not write $_wa_unit"; return 0; }
+    run ln -sfn ../t810-autotest.service \
+        /run/systemd/system/multi-user.target.wants/t810-autotest.service ||
+        warn "t810.autotest: could not enable t810-autotest.service"
+    log "t810.autotest: t810-autotest.service runs $_wa_script once Arch is up"
 }
 
 # ---------------------------------------------------------------------------
@@ -1146,7 +1146,7 @@ write_autotest() {
 # fsck_userdata: e2fsck -p (preen) before the read-write mount.  Exit 0-3:
 # clean or fixed (USERDATA is not mounted, so no reboot is needed); 4 and
 # up: errors left, no read-write mount.  Its full output stays in
-# /run/t715/e2fsck.log (file names can appear in it), the log gets the
+# /run/t810/e2fsck.log (file names can appear in it), the log gets the
 # summary line.
 fsck_userdata() {
     if [ ! -x /sbin/e2fsck ]; then
@@ -1181,7 +1181,7 @@ seed_cleanup() {
 
 # seed_persist: first boot of a persistent root.  Each top-level entry of
 # the image (lost+found aside) is copied by the image's own /usr/bin/cp,
-# chrooted into the image, onto /mnt, where USERDATA/.NAME.t715-seed is
+# chrooted into the image, onto /mnt, where USERDATA/.NAME.t810-seed is
 # bind-mounted; /mnt itself is created empty.  The marker goes in last,
 # then the directory is renamed NAME.  An interrupted seed leaves only the
 # hidden directory, which the next attempt removes.  The owner watching
@@ -1189,7 +1189,7 @@ seed_cleanup() {
 # the copy takes minutes, and the screen is the only feedback without a
 # USB cable.
 seed_persist() {
-    _sp_tmp=$UD_MNT/.$PERSIST.t715-seed
+    _sp_tmp=$UD_MNT/.$PERSIST.t810-seed
     log "seeding USERDATA/$PERSIST from $ROOTIMG (first boot of this persistent root)"
     say "Setting up Omarchy (first boot), this takes a few minutes"
     attach_image || return 1
@@ -1280,19 +1280,19 @@ seed_persist() {
     kill "$_sp_prog" 2>/dev/null
     wait "$_sp_prog" 2>/dev/null
     if [ "$_sp_rc" != 0 ]; then
-        err "copying the image into USERDATA/.$PERSIST.t715-seed failed"
+        err "copying the image into USERDATA/.$PERSIST.t810-seed failed"
         seed_cleanup
         return 1
     fi
     run umount "$LOWER/mnt" || _sp_rc=1
     if [ "$_sp_rc" != 0 ]; then
-        err "copying the image into USERDATA/.$PERSIST.t715-seed failed"
+        err "copying the image into USERDATA/.$PERSIST.t810-seed failed"
         seed_cleanup
         return 1
     fi
     {
         printf 'persistent root %s, seeded from %s\n' "$PERSIST" "$ROOTIMG"
-        printf 'kernel %s, %s\n' "$(uname -r)" "$(cat /etc/t715-initramfs.id 2>/dev/null)"
+        printf 'kernel %s, %s\n' "$(uname -r)" "$(cat /etc/t810-initramfs.id 2>/dev/null)"
         printf 'date %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
     } >"$_sp_tmp/$PERSIST_MARK" || _sp_rc=1
     sync
@@ -1435,7 +1435,7 @@ prepare_root() {
     mount_userdata || return 1
     select_rootimg
     if [ "$PERSIST" = 0 ]; then
-        log "t715.persist=0: image mode, USERDATA read-only"
+        log "t810.persist=0: image mode, USERDATA read-only"
     elif [ -n "$PERSIST" ]; then
         if persist_root; then
             install_modules
@@ -1458,7 +1458,7 @@ prepare_root() {
 # hand-over, failure path
 
 # handoff: only returns on failure.
-# t715.returnafter: unattended test boots.  Once switch_root has run, no
+# t810.returnafter: unattended test boots.  Once switch_root has run, no
 # file of the initramfs can be executed any more, so the timer is a
 # subshell using only ash builtins (printf, read -t) on descriptors opened
 # here: /proc/sysrq-trigger, a FIFO for the 5 s waits and /dev/kmsg.  When
@@ -1470,13 +1470,13 @@ prepare_root() {
 return_timer_start() {
     [ "$RETURNAFTER" -gt 0 ] || return 0
     if [ ! -w /proc/sysrq-trigger ]; then
-        warn "t715.returnafter: no /proc/sysrq-trigger (CONFIG_MAGIC_SYSRQ), no automatic return to Android"
+        warn "t810.returnafter: no /proc/sysrq-trigger (CONFIG_MAGIC_SYSRQ), no automatic return to Android"
         return 0
     fi
     if ! run mkdir -p "$NEWROOT/etc/systemd/journald.conf.d" ||
         ! printf '[Journal]\nForwardToKMsg=yes\nMaxLevelKMsg=info\n' \
-            >"$NEWROOT/etc/systemd/journald.conf.d/90-t715-kmsg.conf"; then
-        warn "t715.returnafter: could not enable journal forwarding to the kernel log"
+            >"$NEWROOT/etc/systemd/journald.conf.d/90-t810-kmsg.conf"; then
+        warn "t810.returnafter: could not enable journal forwarding to the kernel log"
     fi
     run mkfifo "$RUNDIR/return-tick" || return 0
     (
@@ -1487,11 +1487,11 @@ return_timer_start() {
             read -r -t 5 _rt_x <&4
             _rt=$((_rt + 5))
         done
-        printf '<5>t715-initramfs: returnafter: %ss elapsed, restarting (back to Android)\n' "$RETURNAFTER" >&5
+        printf '<5>t810-initramfs: returnafter: %ss elapsed, restarting (back to Android)\n' "$RETURNAFTER" >&5
         printf b >&3
     ) </dev/null >/dev/null 2>&1 &
     RETURN_TIMER_PID=$!
-    log "t715.returnafter: software restart (back to Android) ${RETURNAFTER}s after the hand-over; journal forwarded to the kernel log"
+    log "t810.returnafter: software restart (back to Android) ${RETURNAFTER}s after the hand-over; journal forwarded to the kernel log"
 }
 
 handoff() {
@@ -1549,10 +1549,10 @@ handoff() {
 }
 
 # Shell mode: everything is ready, wait for the debug shell's go-ahead.
-# Like fail_wait, it reboots after t715.failwait seconds unless the debug
+# Like fail_wait, it reboots after t810.failwait seconds unless the debug
 # shell cancels the timer, so an unattended test still returns to Android.
 shell_wait() {
-    log "t715.shell=1: root ready on $NEWROOT, staying in the initramfs (telnet $NET_IP; touch $CONTINUE_FLAG to switch_root, $STAY_FLAG to cancel the ${FAILWAIT}s reboot timer)"
+    log "t810.shell=1: root ready on $NEWROOT, staying in the initramfs (telnet $NET_IP; touch $CONTINUE_FLAG to switch_root, $STAY_FLAG to cancel the ${FAILWAIT}s reboot timer)"
     _sw_left=$FAILWAIT
     _sw_stay=
     while [ ! -e "$CONTINUE_FLAG" ]; do
@@ -1572,11 +1572,11 @@ shell_wait() {
 
 # fail_wait: returns 0 when the debug shell asks to retry the hand-over,
 # 1 when the reboot timer expired.  The reason goes on screen first, then
-# what happens next: "rebooting in N seconds", or, with t715.failreboot=0,
+# what happens next: "rebooting in N seconds", or, with t810.failreboot=0,
 # an endless wait (the owner decides when to restart: hold Power and
 # Volume down; a battery drained on an error screen is better than five
 # minutes of reboot loop in a bag).  The touch flags still work when the
-# shell is up (t715.telnet=1).
+# shell is up (t810.telnet=1).
 fail_wait() {
     if [ -z "$FAIL_REASON" ]; then
         FAIL_REASON="Omarchy could not start. Hold Power and Volume down to restart."
@@ -1584,7 +1584,7 @@ fail_wait() {
     say "$FAIL_REASON"
     if [ "$FAILREBOOT" = 0 ]; then
         say "waiting: hold Power and Volume down to restart"
-        log "boot stopped: waiting on screen instead of rebooting (t715.failreboot=0; $CONTINUE_FLAG retries the switch_root)"
+        log "boot stopped: waiting on screen instead of rebooting (t810.failreboot=0; $CONTINUE_FLAG retries the switch_root)"
         # Host-test: exit 97 right after the message, so a test can see it.
         if [ -n "$TEST" ]; then
             exit 97
@@ -1653,7 +1653,7 @@ do_poweroff() {
     done
 }
 
-# param_rescue: t715.paramrescue, for a tablet whose only system is started
+# param_rescue: t810.paramrescue, for a tablet whose only system is started
 # by a loader in PARAM (bnuuyloader: it starts the arm64 kernel of a slot of
 # CACHE) and that keeps no other.  S-Boot boots this kernel (BOOT) when the
 # loader hands the boot back, because the arm64 system did not come up, and
@@ -1683,13 +1683,13 @@ param_rescue() {
     [ "$PARAMRESCUE" = 1 ] || return 0
     if [ ! -s "$PARAMRESCUE_DIR/param.img.gz" ] || [ ! -s "$PARAMRESCUE_DIR/loader.sha256" ] ||
         [ ! -s "$PARAMRESCUE_DIR/stock.sha256" ]; then
-        warn "t715.paramrescue: $PARAMRESCUE_DIR lacks a file, nothing done"
+        warn "t810.paramrescue: $PARAMRESCUE_DIR lacks a file, nothing done"
         return 0
     fi
     _pr_known=$(cut -d' ' -f1 "$PARAMRESCUE_DIR/loader.sha256")
     _pr_stock=$(cut -d' ' -f1 "$PARAMRESCUE_DIR/stock.sha256")
     if [ "$(zcat "$PARAMRESCUE_DIR/param.img.gz" | sha256sum | cut -d' ' -f1)" != "$_pr_known" ]; then
-        warn "t715.paramrescue: param.img.gz is not the image loader.sha256 announces, nothing done"
+        warn "t810.paramrescue: param.img.gz is not the image loader.sha256 announces, nothing done"
         return 0
     fi
     _pr_hits=$(list_partnames | while read -r _pr_d _pr_n; do
@@ -1700,7 +1700,7 @@ param_rescue() {
     set -- $_pr_hits
     set +f
     if [ "$#" -ne 1 ] || [ ! -b "/dev/$1" ]; then
-        warn "t715.paramrescue: no single partition named PARAM (${_pr_hits:-none}), nothing done"
+        warn "t810.paramrescue: no single partition named PARAM (${_pr_hits:-none}), nothing done"
         return 0
     fi
     _pr_dev=/dev/$1
@@ -1708,30 +1708,30 @@ param_rescue() {
     [ -n "$_pr_size" ] || _pr_size=$(zcat "$PARAMRESCUE_DIR/param.img.gz" | wc -c)
     case $_pr_size in
     '' | *[!0-9]*)
-        warn "t715.paramrescue: the loader's length is not a number ('$_pr_size'), nothing done"
+        warn "t810.paramrescue: the loader's length is not a number ('$_pr_size'), nothing done"
         return 0
         ;;
     esac
     _pr_sum=$(head -c "$_pr_size" "$_pr_dev" | sha256sum | cut -d' ' -f1)
     if [ "$_pr_sum" = "$_pr_known" ]; then
-        log "t715.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold the loader known to work, nothing to do"
+        log "t810.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold the loader known to work, nothing to do"
         return 0
     fi
     if [ "$_pr_sum" = "$_pr_stock" ]; then
-        log "t715.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold the stock image, no loader: nothing to do"
+        log "t810.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold the stock image, no loader: nothing to do"
         return 0
     fi
     if [ -s "$PARAMRESCUE_DIR/also.sha256" ] && grep -qx "$_pr_sum" "$PARAMRESCUE_DIR/also.sha256"; then
-        log "t715.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold another loader known to work, nothing to do"
+        log "t810.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) hold another loader known to work, nothing to do"
         return 0
     fi
     say "Rescue: PARAM does not hold the loader known to work. Writing it back."
-    log "t715.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) read back $_pr_sum: neither the loader known to work nor the stock image, writing the loader"
+    log "t810.paramrescue: the first $_pr_size bytes of PARAM ($_pr_dev) read back $_pr_sum: neither the loader known to work nor the stock image, writing the loader"
     # Where it differs from the loader, for the record.
     _pr_diff=$(zcat "$PARAMRESCUE_DIR/param.img.gz" | cmp -l - "$_pr_dev" 2>/dev/null | head -n 4096)
     _pr_n=$(printf '%s\n' "$_pr_diff" | grep -c .)
     _pr_at=$(printf '%s\n' "$_pr_diff" | head -n 1 | cut -d' ' -f1)
-    log "t715.paramrescue: at least $_pr_n byte(s) of PARAM differ from the loader, the first at byte ${_pr_at:-none} (what follows the loader is not compared)"
+    log "t810.paramrescue: at least $_pr_n byte(s) of PARAM differ from the loader, the first at byte ${_pr_at:-none} (what follows the loader is not compared)"
     if [ -n "$_pr_at" ]; then
         _pr_skip=$(( (_pr_at - 1) / 16 ))
         log "  PARAM there:      $(dd if="$_pr_dev" bs=16 skip=$_pr_skip count=4 2>/dev/null | od -An -tx1 | tr -s ' \n' ' ')"
@@ -1741,23 +1741,23 @@ param_rescue() {
     # a partition's flag is cleared here, a whole disk's is not.
     if [ "$(cat "/sys/class/block/${_pr_dev#/dev/}/ro" 2>/dev/null)" = 1 ]; then
         if run blockdev --setrw "$_pr_dev"; then
-            log "t715.paramrescue: PARAM was read-only, made writable"
+            log "t810.paramrescue: PARAM was read-only, made writable"
         else
-            err "t715.paramrescue: PARAM is read-only and could not be made writable"
+            err "t810.paramrescue: PARAM is read-only and could not be made writable"
         fi
     fi
     if ! zcat "$PARAMRESCUE_DIR/param.img.gz" | dd of="$_pr_dev" bs=1M conv=fsync 2>/dev/null; then
-        err "t715.paramrescue: the write to $_pr_dev failed"
+        err "t810.paramrescue: the write to $_pr_dev failed"
     fi
     sync
     _pr_sum=$(head -c "$_pr_size" "$_pr_dev" | sha256sum | cut -d' ' -f1)
     if [ "$_pr_sum" != "$_pr_known" ]; then
         say "Rescue: PARAM could not be restored. Hold Power and Volume down to restart."
-        err "t715.paramrescue: PARAM reads back $_pr_sum after the write, not the loader known to work"
+        err "t810.paramrescue: PARAM reads back $_pr_sum after the write, not the loader known to work"
         return 1
     fi
     say "Rescue: the loader known to work is back in PARAM. Restarting."
-    log "t715.paramrescue: PARAM reads back as the loader known to work: restarting"
+    log "t810.paramrescue: PARAM reads back as the loader known to work: restarting"
     [ -n "$TEST" ] || sleep 5
     if [ -n "$TEST" ]; then
         exit 98
@@ -1765,7 +1765,7 @@ param_rescue() {
     do_reboot
 }
 
-# save_crashlog: t715.crashlog, see the knob list at the top.  Called by
+# save_crashlog: t810.crashlog, see the knob list at the top.  Called by
 # wdt_guard after a watchdog reset, just before its restart, whose own short
 # boot would otherwise overwrite the pstore console of the boot that hung
 # (2026-11-09).  On a test image USERDATA stayed read-only during that boot,
@@ -1777,39 +1777,39 @@ param_rescue() {
 save_crashlog() {
     [ "$CRASHLOG" = 1 ] || return 0
     if [ ! -d /sys/fs/pstore ]; then
-        warn "t715.crashlog: no /sys/fs/pstore in this kernel, nothing saved"
+        warn "t810.crashlog: no /sys/fs/pstore in this kernel, nothing saved"
         return 0
     fi
     if ! is_mounted /sys/fs/pstore &&
         ! run mount -t pstore -o nosuid,nodev,noexec pstore /sys/fs/pstore; then
-        warn "t715.crashlog: pstore not mounted, nothing saved"
+        warn "t810.crashlog: pstore not mounted, nothing saved"
         return 0
     fi
     set -- /sys/fs/pstore/*-ramoops-*
     if [ ! -e "$1" ]; then
-        log "t715.crashlog: no pstore record of the previous boot"
+        log "t810.crashlog: no pstore record of the previous boot"
         return 0
     fi
     find_userdata || return 0
     fsck_userdata || return 0
     mkdir -p "$UD_MNT"
     if ! run mount -t ext4 -o rw,noatime,nosuid,nodev,noexec "$UD_DEV" "$UD_MNT"; then
-        warn "t715.crashlog: USERDATA not mounted read-write, nothing saved"
+        warn "t810.crashlog: USERDATA not mounted read-write, nothing saved"
         return 0
     fi
-    _sc_dir=$UD_MNT/media/0/linux/t715-crash
+    _sc_dir=$UD_MNT/media/0/linux/t810-crash
     if run mkdir -p "$_sc_dir"; then
         for _sc_f in "$@"; do
             grep -v -i -E 'kernel command line|androidboot\.' "$_sc_f" |
                 grep -v -E '^\[ *[0-9.]+\] {4,}[A-Za-z_]+=' |
                 sed -E 's/([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}/<addr>/g' \
                     >"$_sc_dir/${_sc_f##*/}.txt" ||
-                warn "t715.crashlog: could not save ${_sc_f##*/}"
+                warn "t810.crashlog: could not save ${_sc_f##*/}"
         done
-        log "t715.crashlog: $# pstore record(s) of the previous boot saved in media/0/linux/t715-crash/"
+        log "t810.crashlog: $# pstore record(s) of the previous boot saved in media/0/linux/t810-crash/"
     fi
     sync
-    run umount "$UD_MNT" || warn "t715.crashlog: USERDATA still mounted"
+    run umount "$UD_MNT" || warn "t810.crashlog: USERDATA still mounted"
 }
 
 # wdt_guard: a watchdog reset clears INFORM3, and sboot then boots the
@@ -1830,7 +1830,7 @@ wdt_guard() {
     '' | *[!0-9]*) warn "unreadable watchdog bootstatus '$_wg_v'"; return 0 ;;
     esac
     if [ $((_wg_v & 32)) -ne 0 ]; then
-        err "the previous reset was the watchdog (bootstatus $_wg_v): restarting to Android instead of booting (t715.wdtguard=0 to boot anyway)"
+        err "the previous reset was the watchdog (bootstatus $_wg_v): restarting to Android instead of booting (t810.wdtguard=0 to boot anyway)"
         [ -n "$TEST" ] && exit 98
         save_crashlog
         do_reboot
@@ -1838,13 +1838,13 @@ wdt_guard() {
     log "watchdog bootstatus $_wg_v: not a watchdog reset"
 }
 
-# quiet_console: t715.quiet, see the knob list at the top.  Errors still
-# reach the kernel log and /run/t715/initramfs.log.
+# quiet_console: t810.quiet, see the knob list at the top.  Errors still
+# reach the kernel log and /run/t810/initramfs.log.
 quiet_console() {
     [ "$QUIET" = 1 ] || return 0
-    log "t715.quiet: console loglevel 3, VT cleared"
+    log "t810.quiet: console loglevel 3, VT cleared"
     [ -n "$TEST" ] && return 0
-    dmesg -n 3 2>/dev/null || warn "t715.quiet: could not set the console loglevel"
+    dmesg -n 3 2>/dev/null || warn "t810.quiet: could not set the console loglevel"
     if [ -c /dev/tty0 ]; then
         printf '\033[2J\033[H\033[?25l' >/dev/tty0 2>/dev/null || true
     fi
@@ -1857,7 +1857,7 @@ quiet_console() {
 # looped).  The modules stay loaded after switch_root.
 load_modules() {
     [ "$LOAD_MODULES" = 1 ] || return 0
-    for _lm in /lib/t715-modules/*.ko; do
+    for _lm in /lib/t810-modules/*.ko; do
         [ -e "$_lm" ] || continue
         if insmod "$_lm"; then
             log "module ${_lm##*/} loaded"
@@ -1868,7 +1868,7 @@ load_modules() {
 }
 
 # ---------------------------------------------------------------------------
-# Golden: the installer of the 64-bit system (t715.golden=1)
+# Golden: the installer of the 64-bit system (t810.golden=1)
 #
 # This initramfs, in BOOT and RECOVERY, installs the 64-bit Omarchy
 # (omarchy-tab-s2's arm64/: an aarch64 root image that carries its kernel's
@@ -1883,12 +1883,12 @@ load_modules() {
 #      one bootloader's addresses), PARAM's first EXTENT bytes are the stock
 #      image, one of those this installer knows (stock.sha256), the battery,
 #      the image's checksum (the sidecar is required), the image (an aarch64
-#      root carrying usr/lib/t715-golden/kernel.slot);
+#      root carrying usr/lib/t810-golden/kernel.slot);
 #   2. the image's tree into USERDATA/omarchy-arm64 (the arm64 kernel's
-#      t715.persist), through USERDATA/.omarchy-arm64.t715-seed, by busybox
+#      t810.persist), through USERDATA/.omarchy-arm64.t810-seed, by busybox
 #      tar: owners, modes, links and hard links.  tar carries no extended
 #      attribute: the image lists its file capabilities, which its own
-#      t715-golden-caps.service sets again at the first boot, and its only
+#      t810-golden-caps.service sets again at the first boot, and its only
 #      ACLs are set again by systemd-tmpfiles at every boot (arm64/release
 #      makes the list and checks there is nothing else).  Then the Wi-Fi NVRAM and the
 #      Bluetooth patch RAM from SYSTEM, and an SSH key when one lies next to
@@ -1899,22 +1899,22 @@ load_modules() {
 #      use, one generation above the other, and read back;
 #   4. PARAM: the whole stock image saved (USERDATA/media/0/linux/
 #      PARAM-stock-backup.img, the owner's way back through download mode,
-#      and the root's /var/lib/t715/PARAM-stock.img, this rescue's), the
+#      and the root's /var/lib/t810/PARAM-stock.img, this rescue's), the
 #      loader forged from it (golden_forge: Samsung's logo.jpg replaced by
-#      the loader's, lib/t715-golden/logo.jpg), refused unless it is exactly
+#      the loader's, lib/t810-golden/logo.jpg), refused unless it is exactly
 #      the loader of the same line of loader.sha256, written over those first EXTENT bytes
 #      only (S-Boot keeps data of its own after them), read back;
-#   5. the root's .t715-golden marker, the log next to the image, restart:
+#   5. the root's .t810-golden marker, the log next to the image, restart:
 #      the loader starts the 64-bit kernel of the slot, which boots the root.
 # Each step that is done already is skipped, so an interrupted install
 # goes on where it stopped at the next start.  PARAM is the last write: until
 # then every start comes back here, the stock way.
 # With the loader in PARAM and the root installed, a start here is the
 # loader's hand-back: the reason goes on screen and the board restarts after
-# t715.failwait seconds, which gives the loader its next try.  In S-Boot's
+# t810.failwait seconds, which gives the loader its next try.  In S-Boot's
 # charger mode (androidboot.mode=charger: the tablet was started on a
 # charger with an empty battery) the start is held here instead, to charge
-# up to t715.chargemin % first (golden_charge), and restarts into Omarchy at
+# up to t810.chargemin % first (golden_charge), and restarts into Omarchy at
 # that level -- unless a file
 # linux/reinstall in the internal storage asks for a reinstall (an upgrade
 # from an earlier release, reached through the loader's hand-back): then, once the image is
@@ -1927,7 +1927,7 @@ load_modules() {
 # is forged again from it and written back (the rescue).  Every refusal
 # writes nothing and waits on screen.
 #
-# The firmware T715XXU2CRH1 leaves PARAM in two states, and this installer
+# The firmware T810XXS2DTK2 leaves PARAM in two states, and this installer
 # knows two of them (stock.sha256, loader.sha256: one line per state, paired by line
 # number; golden_sums_ok checks that).  A tablet updated over the air keeps
 # the pictures of 2016; one flashed with Odin gets the firmware's own
@@ -1935,14 +1935,14 @@ load_modules() {
 # same order and differ in logo.jpg's data and in the headers' dates, so the
 # loaders forged from them differ too, in the same fields: the loader of
 # stock line N is loader line N, never another line.
-GOLDEN_DIR=/lib/t715-golden         # logo.jpg, stock.sha256, loader.sha256, extent, bootloader, release
+GOLDEN_DIR=/lib/t810-golden         # logo.jpg, stock.sha256, loader.sha256, extent, bootloader, release
 GOLDEN_NAME=omarchy-arm64           # the root's directory on USERDATA
 GOLDEN_IMG_NAME=omarchy-arm64.img   # the image, in a folder "linux"
-GOLDEN_MARK=.t715-golden            # in the root: installed by this installer
+GOLDEN_MARK=.t810-golden            # in the root: installed by this installer
 GOLDEN_BACKUP=media/0/linux/PARAM-stock-backup.img
 GOLDEN_EFS=media/0/linux/EFS-backup.img     # read only: EFS is never written
 GOLDEN_LOG=media/0/linux/omarchy-arm64-install.log
-GOLDEN_SAVED=var/lib/t715/PARAM-stock.img   # in the root
+GOLDEN_SAVED=var/lib/t810/PARAM-stock.img   # in the root
 GOLDEN_REINSTALL=media/0/linux/reinstall   # asks a reinstall over an installed system
 GOLDEN_PREVIOUS=omarchy-arm64.previous     # where that reinstall sets the installed system aside
 # What the reinstall carries over from $GOLDEN_PREVIOUS into the new root
@@ -1966,7 +1966,7 @@ GOLDEN_PREVIOUS=omarchy-arm64.previous     # where that reinstall sets the insta
 #                          the password is still the image's placeholder
 #                          (etc/shadow, above).  Its PIN step
 #                          (omamobile-set-pin --inner, 0007) runs
-#                          t715-sudo-asks-password (arm64/rootfs/
+#                          t810-sudo-asks-password (arm64/rootfs/
 #                          overlay-omarchy), which writes this file: sudo
 #                          asks for the password from then on, where the
 #                          image's asks for nothing.  The rest of what the
@@ -1981,7 +1981,7 @@ GOLDEN_CARRY="home/ etc/NetworkManager/system-connections/ var/lib/bluetooth/ et
 # On USERDATA, from the moment the installed system is set aside until its
 # files and settings are in the new root: a reinstall that stops in between
 # carries them over at the next start, where it goes on as a plain install.
-GOLDEN_CARRY_MARK=.omarchy-arm64.t715-carry
+GOLDEN_CARRY_MARK=.omarchy-arm64.t810-carry
 GOLDEN_MIN_BATTERY=30
 GOLDEN_IMG=                         # the image found (golden_find_image)
 GOLDEN_SD=                          # 1 once a microSD card is mounted on $SD_MNT
@@ -1989,12 +1989,12 @@ SD_MNT=/sdcard
 PARAM_DEV=
 EXTENT=
 # The kernel's slots in CACHE, in sectors of the partition (the loader's
-# layout, elkir0/bnuuyloader t715/docs/PRODUCTION-LOADER.md): a file system
+# layout, BruninTech/bnuuyloader-t810 t810/docs/PRODUCTION-LOADER.md): a file system
 # in the first 64 MiB, slot A at 64 MiB, slot B at 128 MiB, 64 MiB each.  A
-# slot: a 4 KiB header ("T7K1", version 1, generation, flags, the image's and
+# slot: a 4 KiB header ("T8K1", version 1, generation, flags, the image's and
 # the device tree's sizes and addresses and FNV-1a 64, then the FNV-1a 64 of
 # those 0x30 bytes), the arm64 Image, the device tree.
-SLOT_MAGIC=827012948                # 0x314B3754, "T7K1"
+SLOT_MAGIC=827013012                # 0x314B3854, "T8K1"
 SLOT_A=131072
 SLOT_B=262144
 SLOT_SECTORS=131072
@@ -2184,7 +2184,7 @@ slot_gen() {
 # first EXTENT bytes are a tar archive (the pictures S-Boot shows); each
 # member before and after logo.jpg is copied as it is, logo.jpg's header gets
 # the new size and checksum, the archive is padded with zeros to EXTENT
-# (elkir0/bnuuyloader's build_calib.py replace_logo, the same bytes).  Only
+# (BruninTech/bnuuyloader-t810's build_calib.py replace_logo, the same bytes).  Only
 # golden_param's sha256 check says whether OUT is the loader.
 golden_forge() {
     _gf_in=$1
@@ -2571,7 +2571,7 @@ golden_charge() {
         return 0
     fi
     if [ "$CHARGEMIN" -le 0 ]; then
-        log "golden: t715.chargemin=0, the charger mode is off"
+        log "golden: t810.chargemin=0, the charger mode is off"
         return 0
     fi
     if ! _gch_c=$(golden_capacity); then
@@ -2591,10 +2591,10 @@ golden_charge() {
     fi
     if [ "$_gch_c" -ge "$CHARGEMIN" ]; then
         say "Battery at $_gch_c %, charger connected: starting Omarchy."
-        log "golden: charger mode: the battery is at $_gch_c %, at or above t715.chargemin=$CHARGEMIN: starting Omarchy"
+        log "golden: charger mode: the battery is at $_gch_c %, at or above t810.chargemin=$CHARGEMIN: starting Omarchy"
         do_reboot
     fi
-    log "golden: charger mode: charging from $_gch_c % up to $CHARGEMIN % (t715.chargemin), a read every $CHARGEPOLL s (t715.chargepoll)"
+    log "golden: charger mode: charging from $_gch_c % up to $CHARGEMIN % (t810.chargemin), a read every $CHARGEPOLL s (t810.chargepoll)"
     golden_charge_cpus
     _gch_off=0
     # The first read is shown at once, then one every CHARGEPOLL seconds.
@@ -2624,7 +2624,7 @@ golden_charge() {
         log "golden: charger mode: capacity $_gch_c %, voltage ${_gch_v:-?} uV, current ${_gch_i:-?} uA, temp ${_gch_t:-?} tenths of a degree, input limit ${_gch_l:-?} uA, charger online $_gch_on"
         if [ "$_gch_c" -ge "$CHARGEMIN" ]; then
             say "Charged to $_gch_c %: starting Omarchy."
-            log "golden: charger mode: charged to $_gch_c %, at or above t715.chargemin=$CHARGEMIN: starting Omarchy"
+            log "golden: charger mode: charged to $_gch_c %, at or above t810.chargemin=$CHARGEMIN: starting Omarchy"
             do_reboot
         fi
         if [ "$_gch_off" -ge 2 ]; then
@@ -2750,8 +2750,8 @@ golden_mount_image() {
         seed_cleanup
         return 1
     fi
-    if [ ! -s "$LOWER/usr/lib/t715-golden/kernel.slot" ]; then
-        err "golden: the image carries no usr/lib/t715-golden/kernel.slot"
+    if [ ! -s "$LOWER/usr/lib/t810-golden/kernel.slot" ]; then
+        err "golden: the image carries no usr/lib/t810-golden/kernel.slot"
         seed_cleanup
         return 1
     fi
@@ -2761,7 +2761,7 @@ golden_mount_image() {
 # this part).  The progress on screen as seed_persist shows it.
 golden_seed() {
     _gs_root=$UD_MNT/$GOLDEN_NAME
-    _gs_tmp=$UD_MNT/.$GOLDEN_NAME.t715-seed
+    _gs_tmp=$UD_MNT/.$GOLDEN_NAME.t810-seed
     _gs_used=$(df -Pk "$LOWER" | awk 'NR == 2 { print $3 }')
     _gs_free=$(df -Pk "$UD_MNT" | awk 'NR == 2 { print $4 }')
     case $_gs_used$_gs_free in
@@ -2953,7 +2953,7 @@ golden_slot() {
     log "golden: the kernel's slot reads back as written"
 }
 
-# golden_efs_backup: EFS (the IMEI, the one partition no tool can rebuild)
+# golden_efs_backup: EFS (device Wi-Fi/BT calibration, never written)
 # copied, read only, next to PARAM's copy, for the owner to keep on a
 # computer.  Never fatal: EFS is not written by anything here.
 golden_efs_backup() {
@@ -3068,7 +3068,7 @@ golden_carry_size() {
 # added.  Fails when a password could not be carried over.
 golden_carry_shadow() {
     _gcs_to=$2/etc/shadow
-    _gcs_tmp=$2/etc/shadow.t715-carry
+    _gcs_tmp=$2/etc/shadow.t810-carry
     _gcs_st=$RUNDIR/shadow-carry
     _gcs_rc=0
     _gcs_user=$(awk -F: '$3 == 1000 { print $1; exit }' "$1/etc/passwd" 2>/dev/null)
@@ -3213,7 +3213,7 @@ golden_install() {
         log "golden: USERDATA/$GOLDEN_NAME is there already (an earlier start copied it)"
         golden_userdata_rw || return 1
     fi
-    if ! golden_slot "$_gi_root/usr/lib/t715-golden/kernel.slot"; then
+    if ! golden_slot "$_gi_root/usr/lib/t810-golden/kernel.slot"; then
         FAIL_REASON="The kernel could not be written to the CACHE partition. PARAM was not changed: the tablet comes back here."
         return 1
     fi
@@ -3269,7 +3269,7 @@ golden_reinstall() {
     fi
     if [ -e "$_gr_prev" ] || [ -L "$_gr_prev" ]; then
         err "golden: USERDATA/$GOLDEN_PREVIOUS is there already"
-        FAIL_REASON="A reinstall is asked, but the system an earlier reinstall set aside, $GOLDEN_PREVIOUS, is still there. Delete it from Omarchy (sudo rm -rf /run/t715/userdata/$GOLDEN_PREVIOUS), or delete linux/reinstall. Nothing was written."
+        FAIL_REASON="A reinstall is asked, but the system an earlier reinstall set aside, $GOLDEN_PREVIOUS, is still there. Delete it from Omarchy (sudo rm -rf /run/t810/userdata/$GOLDEN_PREVIOUS), or delete linux/reinstall. Nothing was written."
         return 1
     fi
     if ! golden_find_image; then
@@ -3458,12 +3458,12 @@ main() {
     if [ -z "$TEST" ] && (exec </dev/console >/dev/console) 2>/dev/null; then
         exec </dev/console >/dev/console 2>&1
     fi
-    log "starting (pid $$, kernel $(uname -r 2>/dev/null), build $(cat /etc/t715-initramfs.id 2>/dev/null))"
+    log "starting (pid $$, kernel $(uname -r 2>/dev/null), build $(cat /etc/t810-initramfs.id 2>/dev/null))"
     read_knobs
     quiet_console
     wdt_guard
     [ -n "$TEST" ] || load_modules
-    # The debug link (DHCP with telnet off, telnetd with t715.telnet=1) is
+    # The debug link (DHCP with telnet off, telnetd with t810.telnet=1) is
     # up before the first seed: its progress takes minutes.
     net_up || warn "USB debug link not available, booting without it"
     # The loader first: when it has to be put back in PARAM, the restart that

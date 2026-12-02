@@ -1,4 +1,4 @@
-# SM-T715 arm64 build of Omarchy Mobile's omamobile-remote 0.1.3, from omarchy-mobile commit
+# SM-T810 arm64 build of Omarchy Mobile's omamobile-remote 0.1.3, from omarchy-mobile commit
 # 899184543d60 (2026-11-25), whose signed stable repository (pkgs.omamobile.org) still publishes
 # 0.1.2. Upstream's own recipe (packages/omamobile-remote/PKGBUILD: test/all, install),
 # run from the pinned tarball instead of a checkout; nothing changed. Build:

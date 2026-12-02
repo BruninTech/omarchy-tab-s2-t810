@@ -8,7 +8,7 @@ After=graphical-session.target
 PartOf=graphical-session.target
 
 [Service]
-ExecStart=/usr/local/bin/t715-rotate
+ExecStart=/usr/local/bin/t810-rotate
 Restart=on-failure
 RestartSec=5
 

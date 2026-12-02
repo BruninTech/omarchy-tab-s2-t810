@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Patch the stock SM-T715 BOOT image so Android stops re-flashing RECOVERY.
+# Patch the stock SM-T810 BOOT image so Android stops re-flashing RECOVERY.
 #
 # The stock ramdisk's init.rc defines
 #     service flash_recovery /system/bin/install-recovery.sh
@@ -55,7 +55,7 @@ python3 -I "$CPIO_TOOL" extract-file "$WORK/ramdisk.cpio" init.rc > "$WORK/init.
 #     class main
 # with
 #     disabled
-#     # t715: disabled so RECOVERY keeps the test kernel
+#     # t810: disabled so RECOVERY keeps the test kernel
 # ---------------------------------------------------------------------------
 echo "== Patching flash_recovery"
 python3 - "$WORK/init.rc.orig" "$WORK/init.rc.new" <<'PYEOF'
@@ -70,7 +70,7 @@ OLD = (b"service flash_recovery /system/bin/install-recovery.sh\n"
        b"    class main\n")
 NEW = (b"service flash_recovery /system/bin/install-recovery.sh\n"
        b"    disabled\n"
-       b"    # t715: disabled so RECOVERY keeps the test kernel\n")
+       b"    # t810: disabled so RECOVERY keeps the test kernel\n")
 
 count = data.count(OLD)
 if count != 1:

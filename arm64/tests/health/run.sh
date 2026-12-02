@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# tests/run.sh — off-device verification suite for tools/t715-arm64-health
+# tests/run.sh — off-device verification suite for tools/t810-arm64-health
 
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-HEALTH="${REPO_ROOT}/tools/t715-arm64-health"
+HEALTH="${REPO_ROOT}/tools/t810-arm64-health"
 GOOD="${SCRIPT_DIR}/fixtures/good"
 BAD="${SCRIPT_DIR}/fixtures/bad"
 
@@ -31,7 +31,7 @@ pass() {
 run_health() {
     local root="$1"
     shift
-    T715_ROOT="$root" T715_BIN="${root}/bin" bash "$HEALTH" "$@"
+    T810_ROOT="$root" T810_BIN="${root}/bin" bash "$HEALTH" "$@"
 }
 
 # 1. Good fixture (text mode)
@@ -51,8 +51,8 @@ else
     pass "good fixture produced no FAIL lines"
 fi
 
-if printf '%s\n' "$good_out" | grep -q '^SUMMARY pass=24 warn=0 fail=0$'; then
-    pass "good fixture summary is pass=24 warn=0 fail=0"
+if printf '%s\n' "$good_out" | grep -q '^SUMMARY pass=23 warn=0 fail=0$'; then
+    pass "good fixture summary is pass=23 warn=0 fail=0"
 else
     fail "good fixture unexpected summary: $(printf '%s\n' "$good_out" | tail -n 1)"
 fi
@@ -114,10 +114,10 @@ else
     fail "bad fixture did not report WARN/FAIL for wifi"
 fi
 
-if printf '%s\n' "$bad_out" | grep -q '^WARN kboot-mark: .*t715\.kbootmark=0'; then
-    pass "bad fixture reported t715.kbootmark=0 reason on kboot-mark"
+if printf '%s\n' "$bad_out" | grep -q '^WARN kboot-mark: .*t810\.kbootmark=0'; then
+    pass "bad fixture reported t810.kbootmark=0 reason on kboot-mark"
 else
-    fail "bad fixture did not report t715.kbootmark=0 on kboot-mark"
+    fail "bad fixture did not report t810.kbootmark=0 on kboot-mark"
 fi
 
 if printf '%s\n' "$bad_out" | grep -qE 'serialno|XYZ'; then
@@ -187,7 +187,7 @@ fi
 # no cpufreq/policy*, no cdev* symlinks in the thermal zones (the guard took the cooling
 # devices away), and a dmesg stub with the safe mode lines.
 # The ring buffer has dropped the guard's lines (an hour or two of uptime): the journal has them.
-ROT="$(mktemp -d "${TMPDIR:-/tmp}/t715-health-rot.XXXXXX")"
+ROT="$(mktemp -d "${TMPDIR:-/tmp}/t810-health-rot.XXXXXX")"
 cp -R "$GOOD/." "$ROT/"
 printf '#!/usr/bin/env bash\necho "[ 9000.000000] usb 1-1: new device"\n' > "$ROT/bin/dmesg"
 printf '#!/usr/bin/env bash\ncat <<JEOF\nexynos5433-asv: table version 8, groups fused: a57 1/1/1, a53 1/1/1, g3d 1/1/1; locks 0/0/0; ema 3/3; fused body bias 0, a57 limit 0\nexynos5433-asv: reference values\nKBOOT: up\nJEOF\n' > "$ROT/bin/journalctl"
@@ -201,7 +201,7 @@ else
     printf '%s\n' "$rot_out" >&2
 fi
 
-SAFE="$(mktemp -d "${TMPDIR:-/tmp}/t715-health-safe.XXXXXX")"
+SAFE="$(mktemp -d "${TMPDIR:-/tmp}/t810-health-safe.XXXXXX")"
 trap 'rm -rf "$SAFE"' EXIT
 cp -R "$GOOD/." "$SAFE/"
 rm -rf "$SAFE/sys/devices/system/cpu/cpufreq/policy0" "$SAFE/sys/devices/system/cpu/cpufreq/policy4"
@@ -237,8 +237,8 @@ else
     pass "safe fixture produced no FAIL lines"
 fi
 
-if printf '%s\n' "$safe_out" | grep -q '^SUMMARY pass=21 warn=3 fail=0$'; then
-    pass "safe fixture summary is pass=21 warn=3 fail=0"
+if printf '%s\n' "$safe_out" | grep -q '^SUMMARY pass=20 warn=3 fail=0$'; then
+    pass "safe fixture summary is pass=20 warn=3 fail=0"
 else
     fail "safe fixture unexpected summary: $(printf '%s\n' "$safe_out" | tail -n 1)"
 fi
@@ -327,7 +327,7 @@ fi
 rm -f "$SAFE/bin/dmesg" "$SAFE/bin/dmesg.bak" "$SAFE/bin/dmesg.ok"
 
 # 6. Missing external tool handled with WARN (no crash)
-missing_out="$(T715_ROOT="$GOOD" T715_BIN="${GOOD}/bin" T715_CMD_DMESG="nonexistent-dmesg-bin" bash "$HEALTH" --only kernel-log)"
+missing_out="$(T810_ROOT="$GOOD" T810_BIN="${GOOD}/bin" T810_CMD_DMESG="nonexistent-dmesg-bin" bash "$HEALTH" --only kernel-log)"
 missing_rc=$?
 if [ "$missing_rc" -ne 0 ]; then
     fail "missing dmesg exited $missing_rc (expected 0 with WARN)"

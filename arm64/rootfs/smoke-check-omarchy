@@ -1,5 +1,5 @@
 # smoke-check-omarchy — the Omarchy image's part of the smoke check, sourced
-# by /usr/lib/t715-arm64/smoke-check when omarchy is installed (the functions
+# by /usr/lib/t810-arm64/smoke-check when omarchy is installed (the functions
 # pass/fail/warn/info/run, $U and $tmp come from it).
 #
 # Adapted from omarchy-tab-s2/image/rootfs/smoke-check.sh (read-only):
@@ -14,24 +14,24 @@
 #       Hyprland, quickshell, uwsm or sddm cannot report a version; quickshell
 #       was not built against the installed qt6-base; ldd misses
 #       a library of Hyprland, quickshell, sddm or squeekboard; the dmabuf-check
-#       shim is not wired; the touch layer is not in place (t715-keys --check,
+#       shim is not wired; the touch layer is not in place (t810-keys --check,
 #       the on-screen keyboard's gsettings, terminal layouts, session
 #       environment, the keyboard layout picker's patch); the touch shell is not (omamobile-omarchy's patch series,
 #       the QML modules its plugins import, the user's profile or plugin links);
 #       PipeWire's BlueZ plugin is missing; the Wi-Fi guard or the sleep is not
-#       in place (t715-wifi-guard, t715-sleep, their units enabled, suspend and
+#       in place (t810-wifi-guard, t810-sleep, their units enabled, suspend and
 #       sleep not masked, logind's lid drop-in); UPower not set to power off at
 #       a critical battery (CriticalPowerAction=PowerOff, PercentageAction=3);
 #       the user's Hyprland config
 #       does not verify; mpv does not resolve the MFC settings
-#       (/etc/mpv/t715-video.conf through Omarchy's /etc/mpv/mpv.conf), or
+#       (/etc/mpv/t810-video.conf through Omarchy's /etc/mpv/mpv.conf), or
 #       GStreamer's video4linux2 plugin (gst-plugins-good) or the
 #       videoparsersbad one (gst-plugins-bad-libs, h264parse) is missing or
 #       misses a library;
 #       the Android (Waydroid) integration is not in place: waydroid or
 #       python-pyclip not installed, a tool of overlay-omarchy missing or not
-#       parsing (t715-android-firstrun included), the two user units not
-#       enabled for every user, t715-android.service without its low-battery
+#       parsing (t810-android-firstrun included), the two user units not
+#       enabled for every user, t810-android.service without its low-battery
 #       ExecCondition=, no configure --boot before waydroid-container.service,
 #       waydroid-container.service enabled, an Android image or config in
 #       /var/lib/waydroid, or the Android tile missing from the touch shell.
@@ -66,31 +66,22 @@ expect_version ollama '0\.35\.0-1'
 expect_version omamobile-settings '0\.1\.4-1\.1'
 expect_version omamobile-remote '0\.1\.3-1\.1'
 expect_version wlrctl '0\.2\.2-1'
-expect_version omatel-agent '0\.2\.4-1\.1'
-expect_version t715-modem '0\.1\.0-10'
-expect_version t715-camera '0\.2\.3-3'
+expect_version t810-camera '0\.2\.3-3'
 expect_version libcamera '0\.7\.2-4\.3'
 expect_version omacam '0\.3\.3-3'
 expect_version quickshell '0\.3\.2-1\.1'
-# The modem chain: enabled, started only after this boot's mark, ModemManager masked, the user in radio.
-for u in shannon-nv-provision shannon-modem-prepare; do
-    [ "$(systemctl is-enabled "$u.service" 2>/dev/null)" = enabled ] && pass "$u.service enabled" || fail "$u.service not enabled"
-done
 # The cameras: the tables unit enabled (it makes the sensors' mode tables on
 # the tablet, from its own ISP firmware: they are in no package and no image).
-[ "$(systemctl is-enabled t715-camera-tables.service 2>/dev/null)" = enabled ] \
-    && pass "t715-camera-tables.service enabled" || fail "t715-camera-tables.service not enabled"
-d=/etc/systemd/system/shannon-modem-prepare.service.d/10-t715-arm64-after-mark.conf
-grep -qx 'Requisite=t715-kboot-mark.service' "$d" 2>/dev/null && grep -q '^After=.*t715-kboot-mark.service' "$d" \
-    && pass "the modem chain waits for KBOOT: up ($d)" || fail "no boot-mark ordering for the modem chain ($d)"
+[ "$(systemctl is-enabled t810-camera-tables.service 2>/dev/null)" = enabled ] \
+    && pass "t810-camera-tables.service enabled" || fail "t810-camera-tables.service not enabled"
+# Wi-Fi-only SM-T810: no cellular modem or ModemManager facade.
 if [ ! -e /usr/lib/systemd/system/ModemManager.service ]; then
-    pass "ModemManager is not installed (shannond's facade is the only ModemManager1)"
+    pass "ModemManager is not installed (Wi-Fi-only SM-T810)"
 elif [ "$(systemctl is-enabled ModemManager.service 2>/dev/null)" = masked ]; then
-    pass "ModemManager.service masked (shannond's facade)"
+    pass "ModemManager.service masked"
 else
     fail "ModemManager.service installed and not masked"
 fi
-id -nG "$U" | tr ' ' '\n' | grep -qx radio && pass "$U is in radio (shannonctl)" || fail "$U is not in radio"
 # hyprgraphics from Arch Linux ARM: 0.7 has the lost-wakeup fix (hyprwm/hyprgraphics#53) that
 # the image rebuilt 0.6.0 for until 2.0.0
 expect_version hyprgraphics '0\.7\.[0-9]+-[0-9.]+'
@@ -109,20 +100,20 @@ elif [ "$nmig" -gt 0 ] && [ "$(ls /home/$U/.local/state/omarchy/migrations/ 2>/d
 else
     fail "omarchy-migrate --pending: none, but only $(ls /home/$U/.local/state/omarchy/migrations/ 2>/dev/null | wc -l) of $nmig markers"
 fi
-hold=/usr/share/t715-omarchy/omarchy-migrations.hold
-if [ -s "$hold" ] && bash -n /usr/local/bin/t715-omarchy-migrations-hold 2>/dev/null; then
+hold=/usr/share/t810-omarchy/omarchy-migrations.hold
+if [ -s "$hold" ] && bash -n /usr/local/bin/t810-omarchy-migrations-hold 2>/dev/null; then
     missing=""
     while read -r name _; do
         case "$name" in ''|'#'*) continue ;; esac
         [ -f "/usr/share/omarchy/migrations/$name" ] || missing="$missing $name"
     done < "$hold"
     if [ -z "$missing" ]; then
-        pass "the migration hold list: $(grep -c '^[0-9]*\.sh' "$hold") migrations, each shipped by this Omarchy; t715-omarchy-migrations-hold parses"
+        pass "the migration hold list: $(grep -c '^[0-9]*\.sh' "$hold") migrations, each shipped by this Omarchy; t810-omarchy-migrations-hold parses"
     else
         warn "the hold list names migrations this Omarchy does not ship:$missing"
     fi
 else
-    fail "no migration hold list ($hold) or t715-omarchy-migrations-hold"
+    fail "no migration hold list ($hold) or t810-omarchy-migrations-hold"
 fi
 # SDDM logs the user into Omarchy's session, as on the owner's armv7h tablet.
 al=/etc/sddm.conf.d/autologin.conf
@@ -198,7 +189,7 @@ echo "== Hyprland dmabuf-check shim =="
 # The wrapper must come first in the session's PATH, the shim must take
 # Hyprland's drmPrimeFDToHandle (Arch links with -z now, so LD_DEBUG shows
 # the binding at start-up), and Hyprland's children must not inherit it.
-shim=/usr/local/lib/t715-dmabuf-check-shim.so
+shim=/usr/local/lib/t810-dmabuf-check-shim.so
 hyprland_cmd="$(run sh -c 'command -v Hyprland')"
 if [ "$hyprland_cmd" = /usr/local/bin/Hyprland ]; then
     pass "Hyprland in PATH is the wrapper ($hyprland_cmd)"
@@ -245,7 +236,7 @@ libs() {
 }
 # The binary itself: "Hyprland" in PATH is the shim's shell wrapper.
 libs /usr/bin/Hyprland 1
-libs /usr/local/lib/t715-dmabuf-check-shim.so 1
+libs /usr/local/lib/t810-dmabuf-check-shim.so 1
 libs quickshell 1
 libs sddm 1
 libs squeekboard 1
@@ -298,13 +289,13 @@ else
 fi
 
 echo "== touch layer P1 (docs/image/ROOTFS.md) =="
-# t715-keys: its interpreter runs, the event size matches the kernel's, the
+# t810-keys: its interpreter runs, the event size matches the kernel's, the
 # commands it calls exist (no key device in a container: listed as none).
-out="$(run /usr/local/bin/t715-keys --check 2>&1)"; rc=$?
+out="$(run /usr/local/bin/t810-keys --check 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ]; then
-    pass "t715-keys --check: $(printf '%s\n' "$out" | head -n1 | sed 's/^t715-keys: //')"
+    pass "t810-keys --check: $(printf '%s\n' "$out" | head -n1 | sed 's/^t810-keys: //')"
 else
-    fail "t715-keys --check (exit $rc): $(printf '%s\n' "$out" | grep -m1 FAIL || printf '%s\n' "$out" | tail -n1)"
+    fail "t810-keys --check (exit $rc): $(printf '%s\n' "$out" | grep -m1 FAIL || printf '%s\n' "$out" | tail -n1)"
 fi
 # The on-screen keyboard shows itself only with this gsetting on (alarm's
 # dconf database, written at build time).
@@ -314,9 +305,9 @@ if [ "$osk" = true ]; then
 else
     fail "the user's gsetting screen-keyboard-enabled: ${osk:-unreadable}, not true"
 fi
-# Its layout: the first input source, locale.env's T715_XKB.
-T715_XKB=$(sed -n 's/^T715_XKB=//p' /usr/share/t715-omarchy/locale.env 2>/dev/null)
-if [ "$T715_XKB" = fr ]; then
+# Its layout: the first input source, locale.env's T810_XKB.
+T810_XKB=$(sed -n 's/^T810_XKB=//p' /usr/share/t810-omarchy/locale.env 2>/dev/null)
+if [ "$T810_XKB" = fr ]; then
     want="[('xkb', 'fr'), ('xkb', 'us')]"
 else
     want="[('xkb', 'us'), ('xkb', 'fr')]"
@@ -473,7 +464,7 @@ else
     fail "Omarchy's dictation default is not voxtype: $(cat "/home/$U/.config/omarchy/defaults/dictation" 2>/dev/null || echo none)"
 fi
 # The first-run onboarding (0015): shipped, and started at login by the tablet's
-# Hyprland block (t715-tablet.lua) for a user without a name or with the placeholder.
+# Hyprland block (t810-tablet.lua) for a user without a name or with the placeholder.
 if [ -x /usr/bin/omamobile-onboarding ] && grep -q 'omamobile-onboarding --nudge' "/home/$U/.config/hypr/hyprland.lua" 2>/dev/null; then
     pass "omamobile-onboarding shipped and its nudge started at login (hyprland.lua)"
 else
@@ -512,44 +503,44 @@ if pacman -Q python-pyclip >/dev/null 2>&1; then
 else
     fail "python-pyclip is not installed (packages.mobile, pkg/python-pyclip)"
 fi
-for f in /usr/local/bin/t715-android /usr/local/bin/waydroid /usr/local/sbin/t715-android-setup; do
+for f in /usr/local/bin/t810-android /usr/local/bin/waydroid /usr/local/sbin/t810-android-setup; do
     if [ -x "$f" ]; then
         pass "$f present, mode $(stat -c %a "$f")"
     else
         fail "$f missing or not executable (overlay-omarchy)"
     fi
 done
-if [ -x /usr/local/bin/t715-android-firstrun ]; then
-    pass "/usr/local/bin/t715-android-firstrun present, mode $(stat -c %a /usr/local/bin/t715-android-firstrun)"
+if [ -x /usr/local/bin/t810-android-firstrun ]; then
+    pass "/usr/local/bin/t810-android-firstrun present, mode $(stat -c %a /usr/local/bin/t810-android-firstrun)"
 else
-    fail "/usr/local/bin/t715-android-firstrun missing or not executable (overlay-omarchy)"
+    fail "/usr/local/bin/t810-android-firstrun missing or not executable (overlay-omarchy)"
 fi
 # Before every start of the container the image points Waydroid at the GPU
 # again: the two render nodes change numbers from one boot to the next, and
 # a set-up that went through Waydroid's own entry has no drm_device at all
 # (2026-11-29: llvmpipe, surfaceflinger aborting every 5 s).
-wdi=/etc/systemd/system/waydroid-container.service.d/10-t715-configure.conf
-if grep -qx 'ExecStartPre=-/usr/local/sbin/t715-android-setup configure --boot' "$wdi" 2>/dev/null; then
-    pass "waydroid-container.service runs t715-android-setup configure --boot before each start ($wdi)"
+wdi=/etc/systemd/system/waydroid-container.service.d/10-t810-configure.conf
+if grep -qx 'ExecStartPre=-/usr/local/sbin/t810-android-setup configure --boot' "$wdi" 2>/dev/null; then
+    pass "waydroid-container.service runs t810-android-setup configure --boot before each start ($wdi)"
 else
-    fail "no ExecStartPre=-/usr/local/sbin/t715-android-setup configure --boot in $wdi: Waydroid can start on the CPU only"
+    fail "no ExecStartPre=-/usr/local/sbin/t810-android-setup configure --boot in $wdi: Waydroid can start on the CPU only"
 fi
-if bash -n /usr/local/sbin/t715-android-setup 2>/dev/null; then
-    pass "t715-android-setup parses (bash -n)"
+if bash -n /usr/local/sbin/t810-android-setup 2>/dev/null; then
+    pass "t810-android-setup parses (bash -n)"
 else
-    fail "t715-android-setup does not parse"
+    fail "t810-android-setup does not parse"
 fi
-if bash -n /usr/local/bin/t715-android-firstrun 2>/dev/null; then
-    pass "t715-android-firstrun parses (bash -n)"
+if bash -n /usr/local/bin/t810-android-firstrun 2>/dev/null; then
+    pass "t810-android-firstrun parses (bash -n)"
 else
-    fail "t715-android-firstrun does not parse"
+    fail "t810-android-firstrun does not parse"
 fi
-if python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' /usr/local/lib/t715-android/launchd.py 2>/dev/null; then
+if python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' /usr/local/lib/t810-android/launchd.py 2>/dev/null; then
     pass "launchd.py parses (ast)"
 else
     fail "launchd.py does not parse"
 fi
-for u in t715-android t715-android-launchd; do
+for u in t810-android t810-android-launchd; do
     t="/etc/systemd/user/graphical-session.target.wants/$u.service"
     if [ "$(readlink "$t" 2>/dev/null)" = "/etc/systemd/user/$u.service" ]; then
         pass "$u.service enabled for every user (graphical-session.target.wants)"
@@ -557,26 +548,26 @@ for u in t715-android t715-android-launchd; do
         fail "$u.service not enabled for every user ($t)"
     fi
 done
-r=/etc/udev/rules.d/60-t715-big-cores.rules
+r=/etc/udev/rules.d/60-t810-big-cores.rules
 if grep -q 'KERNEL=="cpu\[4-7\]".*chgrp wheel /sys%p/online.*chmod 0664 /sys%p/online' "$r" 2>/dev/null; then
-    pass "the A57 online files are made writable for wheel, for t715-keys ($r)"
+    pass "the A57 online files are made writable for wheel, for t810-keys ($r)"
 else
     fail "no rule makes the A57 online files writable for wheel ($r)"
 fi
-u=/etc/systemd/user/t715-keys.service
-if grep -q '^[^#]*T715_KEYS_BIG_CORES' "$u" 2>/dev/null; then
-    fail "t715-keys.service still sets T715_KEYS_BIG_CORES: the A57 stay online with the screen dark ($u)"
+u=/etc/systemd/user/t810-keys.service
+if grep -q '^[^#]*T810_KEYS_BIG_CORES' "$u" 2>/dev/null; then
+    fail "t810-keys.service still sets T810_KEYS_BIG_CORES: the A57 stay online with the screen dark ($u)"
 else
-    pass "t715-keys.service leaves T715_KEYS_BIG_CORES unset: the A57 go offline with the screen dark"
+    pass "t810-keys.service leaves T810_KEYS_BIG_CORES unset: the A57 go offline with the screen dark"
 fi
-u=/etc/systemd/user/t715-android.service
-if grep -qx 'ExecCondition=/usr/local/bin/t715-android autostart-ok' "$u" 2>/dev/null; then
-    pass "t715-android.service skips its login start on a low battery (ExecCondition= autostart-ok in $u)"
+u=/etc/systemd/user/t810-android.service
+if grep -qx 'ExecCondition=/usr/local/bin/t810-android autostart-ok' "$u" 2>/dev/null; then
+    pass "t810-android.service skips its login start on a low battery (ExecCondition= autostart-ok in $u)"
 else
-    fail "t715-android.service has no ExecCondition=/usr/local/bin/t715-android autostart-ok ($u)"
+    fail "t810-android.service has no ExecCondition=/usr/local/bin/t810-android autostart-ok ($u)"
 fi
 if [ "$(systemctl is-enabled waydroid-container.service 2>/dev/null)" = enabled ]; then
-    fail "waydroid-container.service is enabled (it must stay disabled until t715-android-setup all)"
+    fail "waydroid-container.service is enabled (it must stay disabled until t810-android-setup all)"
 else
     pass "waydroid-container.service not enabled"
 fi
@@ -592,8 +583,8 @@ fi
 qs=/usr/share/omamobile/shell/plugins/omamobile.quicksettings
 if grep -q '"android": android' "$qs/QuickSettings.qml" 2>/dev/null \
         && grep -q 'id: android' "$qs/QuickSettings.qml" 2>/dev/null \
-        && grep -q 'have t715-android' "$qs/tile-state.sh" 2>/dev/null \
-        && grep -q 't715-android start' "$qs/tile-action.sh" 2>/dev/null; then
+        && grep -q 'have t810-android' "$qs/tile-state.sh" 2>/dev/null \
+        && grep -q 't810-android start' "$qs/tile-action.sh" 2>/dev/null; then
     pass "the Android quick-settings tile is in the touch shell (0016)"
 else
     fail "the Android tile is missing from the touch shell (0016-tablet-android-tile.patch)"
@@ -601,15 +592,15 @@ fi
 
 echo "== Bluetooth (docs/image/ROOTFS.md) =="
 fw=/usr/lib/firmware/brcm
-if [ -s "$fw/BCM4358A3.hcd" ] && [ "$(readlink "$fw/BCM.samsung,gts28ltexx.hcd")" = BCM4358A3.hcd ]; then
-    pass "BCM4358 patch RAM: $fw/BCM4358A3.hcd ($(wc -c < "$fw/BCM4358A3.hcd") bytes), BCM.samsung,gts28ltexx.hcd -> BCM4358A3.hcd"
+if [ -s "$fw/BCM4358A3.hcd" ] && [ "$(readlink "$fw/BCM.samsung,gts210wifi.hcd")" = BCM4358A3.hcd ]; then
+    pass "BCM4358 patch RAM: $fw/BCM4358A3.hcd ($(wc -c < "$fw/BCM4358A3.hcd") bytes), BCM.samsung,gts210wifi.hcd -> BCM4358A3.hcd"
 else
     warn "PLACEHOLDER: no Bluetooth patch RAM in $fw (it comes from the tablet's SYSTEM partition at the first boot)"
 fi
-if sh -n /usr/local/sbin/t715-bt-addr 2>/dev/null && command -v btmgmt >/dev/null; then
-    pass "t715-bt-addr parses; btmgmt present"
+if sh -n /usr/local/sbin/t810-bt-addr 2>/dev/null && command -v btmgmt >/dev/null; then
+    pass "t810-bt-addr parses; btmgmt present"
 else
-    fail "t715-bt-addr does not parse, or no btmgmt (bluez-utils)"
+    fail "t810-bt-addr does not parse, or no btmgmt (bluez-utils)"
 fi
 libs /usr/lib/bluetooth/bluetoothd 0
 # Bluetooth audio: wireplumber needs PipeWire's BlueZ SPA plugin (pipewire-audio).
@@ -622,152 +613,152 @@ fi
 
 echo "== Wi-Fi (docs/image/ROOTFS.md) =="
 # The NVRAM holds the tablet's MAC address: only its presence and size here.
-if [ -s "$fw/brcmfmac4358-pcie.bin" ] && [ -s "$fw/samsung-gts28/nvram_net.txt" ] \
-        && [ "$(readlink "$fw/brcmfmac4358-pcie.txt")" = samsung-gts28/nvram_net.txt ]; then
-    pass "BCM4358 Wi-Fi: $fw/brcmfmac4358-pcie.bin ($(wc -c < "$fw/brcmfmac4358-pcie.bin") bytes), brcmfmac4358-pcie.txt -> samsung-gts28/nvram_net.txt ($(wc -c < "$fw/samsung-gts28/nvram_net.txt") bytes)"
+if [ -s "$fw/brcmfmac4358-pcie.bin" ] && [ -s "$fw/samsung-gts210wifi/nvram_net.txt" ] \
+        && [ "$(readlink "$fw/brcmfmac4358-pcie.txt")" = samsung-gts210wifi/nvram_net.txt ]; then
+    pass "BCM4358 Wi-Fi: $fw/brcmfmac4358-pcie.bin ($(wc -c < "$fw/brcmfmac4358-pcie.bin") bytes), brcmfmac4358-pcie.txt -> samsung-gts210wifi/nvram_net.txt ($(wc -c < "$fw/samsung-gts210wifi/nvram_net.txt") bytes)"
 else
     warn "PLACEHOLDER: no Wi-Fi NVRAM in $fw (it comes from the tablet's SYSTEM partition at the first boot); brcmfmac4358-pcie.txt -> $(readlink "$fw/brcmfmac4358-pcie.txt")"
 fi
-# t715-wifi-addr runs from udev and logs to the journal with logger.
-if sh -n /usr/local/sbin/t715-wifi-addr 2>/dev/null && command -v logger >/dev/null \
+# t810-wifi-addr runs from udev and logs to the journal with logger.
+if sh -n /usr/local/sbin/t810-wifi-addr 2>/dev/null && command -v logger >/dev/null \
         && command -v wpa_supplicant >/dev/null; then
-    pass "t715-wifi-addr parses; logger and wpa_supplicant present"
+    pass "t810-wifi-addr parses; logger and wpa_supplicant present"
 else
-    fail "t715-wifi-addr does not parse, or no logger or wpa_supplicant"
+    fail "t810-wifi-addr does not parse, or no logger or wpa_supplicant"
 fi
 
 echo "== Wi-Fi guard (docs/image/ROOTFS.md) =="
 # The 32-bit image's checks (its tests/verify-rootfs.sh, "Wi-Fi guard"), in
 # the image's own container: the script, its mode, the enabled unit.
-WG=/usr/local/sbin/t715-wifi-guard
-wgu=/etc/systemd/system/t715-wifi-guard.service
+WG=/usr/local/sbin/t810-wifi-guard
+wgu=/etc/systemd/system/t810-wifi-guard.service
 if [ "$(stat -c %a "$WG" 2>/dev/null)" = 755 ] && sh -n "$WG" 2>/dev/null; then
     pass "$WG: mode 0755, parses"
 else
     fail "$WG: missing, not mode 0755, or does not parse"
 fi
-[ "$(readlink /etc/systemd/system/multi-user.target.wants/t715-wifi-guard.service)" = "$wgu" ] \
-    && pass "t715-wifi-guard.service enabled (multi-user.target.wants)" \
-    || fail "t715-wifi-guard.service not enabled (multi-user.target.wants -> $(readlink /etc/systemd/system/multi-user.target.wants/t715-wifi-guard.service || echo missing))"
-if grep -qx 'Type=simple' "$wgu" && grep -qx 'ExecStart=/usr/local/sbin/t715-wifi-guard run' "$wgu" \
+[ "$(readlink /etc/systemd/system/multi-user.target.wants/t810-wifi-guard.service)" = "$wgu" ] \
+    && pass "t810-wifi-guard.service enabled (multi-user.target.wants)" \
+    || fail "t810-wifi-guard.service not enabled (multi-user.target.wants -> $(readlink /etc/systemd/system/multi-user.target.wants/t810-wifi-guard.service || echo missing))"
+if grep -qx 'Type=simple' "$wgu" && grep -qx 'ExecStart=/usr/local/sbin/t810-wifi-guard run' "$wgu" \
    && grep -qx 'After=NetworkManager.service bluetooth.service' "$wgu" \
    && grep -qx 'Restart=always' "$wgu" && grep -qx 'WantedBy=multi-user.target' "$wgu"; then
-    pass "t715-wifi-guard.service: simple, runs run, after NetworkManager and bluetooth, restarts whatever its exit"
+    pass "t810-wifi-guard.service: simple, runs run, after NetworkManager and bluetooth, restarts whatever its exit"
 else
-    fail "t715-wifi-guard.service is not as the 32-bit image has it ($wgu)"
+    fail "t810-wifi-guard.service is not as the 32-bit image has it ($wgu)"
 fi
 if ! grep -v '^[[:space:]]*#' "$WG" | grep -Eq 'rfkill|nmcli|NetworkManager|ModemManager'; then
-    pass "t715-wifi-guard: writes only the two drivers' bind and unbind files, never rfkill or NetworkManager's"
+    pass "t810-wifi-guard: writes only the two drivers' bind and unbind files, never rfkill or NetworkManager's"
 else
-    fail "t715-wifi-guard names rfkill, nmcli, NetworkManager or ModemManager outside a comment"
+    fail "t810-wifi-guard names rfkill, nmcli, NetworkManager or ModemManager outside a comment"
 fi
 # arm64: the A57 boost is off by default (the image leaves the cores and
 # their frequencies to the kernel).
 if grep -qxF "    aarch64|arm64) WG_BOOST_DEFAULT='' ;;" "$WG"; then
-    pass "t715-wifi-guard: the A57 boost off by default on aarch64"
+    pass "t810-wifi-guard: the A57 boost off by default on aarch64"
 else
-    fail "t715-wifi-guard: no aarch64 default for the A57 boost"
+    fail "t810-wifi-guard: no aarch64 default for the A57 boost"
 fi
 
 echo "== Sleep (docs/image/ROOTFS.md) =="
 # The 32-bit image's checks (its tests/verify-rootfs.sh, "Sleep"): the
 # script, its three units, their enabling, the targets, logind's lid drop-in.
-SL=/usr/local/sbin/t715-sleep
+SL=/usr/local/sbin/t810-sleep
 sdir=/etc/systemd/system
 if [ "$(stat -c %a "$SL" 2>/dev/null)" = 755 ] && sh -n "$SL" 2>/dev/null; then
     pass "$SL: mode 0755, parses"
 else
     fail "$SL: missing, not mode 0755, or does not parse"
 fi
-[ "$(readlink "$sdir/multi-user.target.wants/t715-sleep.service")" = "$sdir/t715-sleep.service" ] \
-    && pass "t715-sleep.service enabled (multi-user.target.wants)" \
-    || fail "t715-sleep.service not enabled (multi-user.target.wants -> $(readlink "$sdir/multi-user.target.wants/t715-sleep.service" || echo missing))"
-[ "$(readlink "$sdir/sleep.target.wants/t715-sleep-prepare.service")" = "$sdir/t715-sleep-prepare.service" ] \
-    && pass "t715-sleep-prepare.service enabled (sleep.target.wants)" \
-    || fail "t715-sleep-prepare.service not wanted by sleep.target (-> $(readlink "$sdir/sleep.target.wants/t715-sleep-prepare.service" || echo missing))"
-u="$sdir/t715-sleep.service"
-if grep -qx 'Type=simple' "$u" && grep -qx 'ExecStart=/usr/local/sbin/t715-sleep run' "$u" \
-   && grep -qx 'After=t715-wifi-guard.service' "$u" && grep -qx 'Restart=on-failure' "$u" \
+[ "$(readlink "$sdir/multi-user.target.wants/t810-sleep.service")" = "$sdir/t810-sleep.service" ] \
+    && pass "t810-sleep.service enabled (multi-user.target.wants)" \
+    || fail "t810-sleep.service not enabled (multi-user.target.wants -> $(readlink "$sdir/multi-user.target.wants/t810-sleep.service" || echo missing))"
+[ "$(readlink "$sdir/sleep.target.wants/t810-sleep-prepare.service")" = "$sdir/t810-sleep-prepare.service" ] \
+    && pass "t810-sleep-prepare.service enabled (sleep.target.wants)" \
+    || fail "t810-sleep-prepare.service not wanted by sleep.target (-> $(readlink "$sdir/sleep.target.wants/t810-sleep-prepare.service" || echo missing))"
+u="$sdir/t810-sleep.service"
+if grep -qx 'Type=simple' "$u" && grep -qx 'ExecStart=/usr/local/sbin/t810-sleep run' "$u" \
+   && grep -qx 'After=t810-wifi-guard.service' "$u" && grep -qx 'Restart=on-failure' "$u" \
    && grep -qx 'WantedBy=multi-user.target' "$u"; then
-    pass "t715-sleep.service: simple, runs run, after the Wi-Fi guard, restarts on failure"
+    pass "t810-sleep.service: simple, runs run, after the Wi-Fi guard, restarts on failure"
 else
-    fail "t715-sleep.service is not as the 32-bit image has it"
+    fail "t810-sleep.service is not as the 32-bit image has it"
 fi
-u="$sdir/t715-sleep-prepare.service"
+u="$sdir/t810-sleep-prepare.service"
 if grep -qx 'Before=sleep.target' "$u" && grep -qx 'StopWhenUnneeded=yes' "$u" \
    && grep -qx 'Type=oneshot' "$u" && grep -qx 'RemainAfterExit=yes' "$u" \
-   && grep -qx 'ExecStart=/usr/local/sbin/t715-sleep prepare' "$u" \
-   && grep -qx 'ExecStop=/usr/local/sbin/t715-sleep resume' "$u" \
+   && grep -qx 'ExecStart=/usr/local/sbin/t810-sleep prepare' "$u" \
+   && grep -qx 'ExecStop=/usr/local/sbin/t810-sleep resume' "$u" \
    && grep -qx 'WantedBy=sleep.target' "$u"; then
-    pass "t715-sleep-prepare.service: before sleep.target, oneshot kept active, prepare then resume"
+    pass "t810-sleep-prepare.service: before sleep.target, oneshot kept active, prepare then resume"
 else
-    fail "t715-sleep-prepare.service is not as the 32-bit image has it"
+    fail "t810-sleep-prepare.service is not as the 32-bit image has it"
 fi
-u="$sdir/t715-sleep-restore.service"
-if grep -qx 'Type=oneshot' "$u" && grep -qx 'ExecStart=/usr/local/sbin/t715-sleep restore' "$u" \
+u="$sdir/t810-sleep-restore.service"
+if grep -qx 'Type=oneshot' "$u" && grep -qx 'ExecStart=/usr/local/sbin/t810-sleep restore' "$u" \
    && ! grep -q '^\[Install\]' "$u"; then
-    pass "t715-sleep-restore.service: oneshot, runs restore, no Install section"
+    pass "t810-sleep-restore.service: oneshot, runs restore, no Install section"
 else
-    fail "t715-sleep-restore.service is not as the 32-bit image has it"
+    fail "t810-sleep-restore.service is not as the 32-bit image has it"
 fi
-if ! grep -v '^[[:space:]]*#' "$SL" | grep -Eq 'rfkill|t715-modem-power (on|off)|/etc/NetworkManager'; then
-    pass "t715-sleep: never writes rfkill, NetworkManager's settings or the modem's own switch"
+if ! grep -v '^[[:space:]]*#' "$SL" | grep -Eq 'rfkill|/etc/NetworkManager'; then
+    pass "t810-sleep: never writes rfkill or NetworkManager's settings"
 else
-    fail "t715-sleep names rfkill, t715-modem-power on/off or /etc/NetworkManager outside a comment"
+    fail "t810-sleep names rfkill or /etc/NetworkManager outside a comment"
 fi
 for target in suspend sleep; do
     if [ "$(readlink "$sdir/$target.target" 2>/dev/null)" != /dev/null ]; then
-        pass "$target.target not masked (t715-sleep masks it at run time on a kernel without system sleep)"
+        pass "$target.target not masked (t810-sleep masks it at run time on a kernel without system sleep)"
     else
-        fail "$target.target is masked: every suspend of t715-sleep would be refused"
+        fail "$target.target is masked: every suspend of t810-sleep would be refused"
     fi
 done
-lid=/etc/systemd/logind.conf.d/90-t715-lid.conf
+lid=/etc/systemd/logind.conf.d/90-t810-lid.conf
 if grep -qx 'HandleLidSwitch=ignore' "$lid" 2>/dev/null && grep -qx 'HandleLidSwitchExternalPower=ignore' "$lid" \
    && grep -qx 'HandleLidSwitchDocked=ignore' "$lid"; then
-    pass "logind ignores the lid switch ($lid): the sleep is t715-sleep's"
+    pass "logind ignores the lid switch ($lid): the sleep is t810-sleep's"
 else
     fail "logind's lid drop-in $lid does not ignore the switch"
 fi
 # Omarchy locks before every suspend through omarchy-sleep-lock.service, a
-# monitor that exits once it has locked and is restarted; t715-sleep's
+# monitor that exits once it has locked and is restarted; t810-sleep's
 # prepare step keeps logind preparing for seconds, so the drop-in makes the
 # restart wait for the sleep to end and lifts the start limit.
-di=/etc/systemd/user/omarchy-sleep-lock.service.d/t715-sleep.conf
+di=/etc/systemd/user/omarchy-sleep-lock.service.d/t810-sleep.conf
 if grep -qx 'StartLimitIntervalSec=0' "$di" 2>/dev/null && grep -q '^ExecStartPre=.*PreparingForSleep' "$di" \
    && grep -qx 'TimeoutStartSec=infinity' "$di"; then
     pass "omarchy-sleep-lock waits for the sleep to end before it restarts, with no start limit ($di)"
 else
-    fail "the drop-in $di that keeps Omarchy's sleep lock alive through t715-sleep's prepare step is missing or changed"
+    fail "the drop-in $di that keeps Omarchy's sleep lock alive through t810-sleep's prepare step is missing or changed"
 fi
 # status only reads (in a container the kernel has no system sleep).
 out="$("$SL" status 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | head -n1 | grep -qE '^sleep: (on|switched off)$'; then
-    pass "t715-sleep status runs: $(printf '%s\n' "$out" | sed -n '1p;3p' | tr '\n' ' ')"
+    pass "t810-sleep status runs: $(printf '%s\n' "$out" | sed -n '1p;3p' | tr '\n' ' ')"
 else
-    fail "t715-sleep status (exit $rc): $(printf '%s\n' "$out" | head -n1)"
+    fail "t810-sleep status (exit $rc): $(printf '%s\n' "$out" | head -n1)"
 fi
 
 echo "== Video decoding (MFC; docs/image/VIDEO-DECODE.md) =="
 # configure-omarchy.sh ends Omarchy's /etc/mpv/mpv.conf with the include= line.
 mc=/etc/mpv/mpv.conf
-if [ "$(tail -n 1 "$mc" 2>/dev/null)" = 'include=/etc/mpv/t715-video.conf' ] && [ -s /etc/mpv/t715-video.conf ]; then
-    pass "$mc ends with include=/etc/mpv/t715-video.conf"
+if [ "$(tail -n 1 "$mc" 2>/dev/null)" = 'include=/etc/mpv/t810-video.conf' ] && [ -s /etc/mpv/t810-video.conf ]; then
+    pass "$mc ends with include=/etc/mpv/t810-video.conf"
 else
-    fail "$mc does not end with include=/etc/mpv/t715-video.conf (configure-omarchy.sh)"
+    fail "$mc does not end with include=/etc/mpv/t810-video.conf (configure-omarchy.sh)"
 fi
 # What mpv makes of the system-wide files, as the user with no config of its
 # own, on a generated picture (no MFC here: software decoding). The ${...}
 # are mpv's property expansions, not the shell's.
 # shellcheck disable=SC2016
 mo="$(run mpv --vo=null --ao=null --frames=1 \
-      '--term-playing-msg=t715-mpv hwdec=${hwdec} codecs=${hwdec-codecs} o=${vd-lavc-o} ytdl=${ytdl-format}' \
+      '--term-playing-msg=t810-mpv hwdec=${hwdec} codecs=${hwdec-codecs} o=${vd-lavc-o} ytdl=${ytdl-format}' \
       'av://lavfi:testsrc=size=64x64:rate=5:duration=1' 2>&1)"; rc=$?
-want='t715-mpv hwdec=v4l2m2m-copy codecs=h264,vp8,mpeg2video,mpeg4 o=num_output_buffers=6 ytdl=bestvideo[vcodec^=avc1][height<=1080]+bestaudio/best'
+want='t810-mpv hwdec=v4l2m2m-copy codecs=h264,vp8,mpeg2video,mpeg4 o=num_output_buffers=6 ytdl=bestvideo[vcodec^=avc1][height<=1080]+bestaudio/best'
 if [ "$rc" -eq 0 ] && printf '%s\n' "$mo" | grep -qxF "$want"; then
     pass "mpv resolves hwdec=v4l2m2m-copy, hwdec-codecs, vd-lavc-o and ytdl-format from /etc/mpv"
 else
-    fail "mpv (exit $rc): $(printf '%s\n' "$mo" | grep '^t715-mpv' | head -n 1 | cut -c1-200)"
+    fail "mpv (exit $rc): $(printf '%s\n' "$mo" | grep '^t810-mpv' | head -n 1 | cut -c1-200)"
 fi
 gv=/usr/lib/gstreamer-1.0/libgstvideo4linux2.so
 if [ -f "$gv" ] && missing="$(ldd "$gv" 2>&1 | awk '/not found/ {print $1}' | tr '\n' ' ')" && [ -z "$missing" ]; then

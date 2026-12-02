@@ -1,0 +1,13 @@
+[Unit]
+Description=Screen off after two minutes idle (SM-T810: hypridle signals t810-keys)
+Documentation=file:///usr/share/t810-omarchy/hypridle.conf
+PartOf=graphical-session.target
+After=graphical-session.target t810-keys.service
+
+[Service]
+ExecStart=/usr/bin/hypridle -c /usr/share/t810-omarchy/hypridle.conf
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

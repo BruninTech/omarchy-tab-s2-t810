@@ -10,12 +10,12 @@
 #     linux-firmware-other 20261124-1 (2026-11-28), the same bytes as
 #     linux-firmware upstream's s5p-mfc-v8.fw; a later package with the same
 #     file passes, one that changes the file stops the build until the pin is
-#     reviewed (t715-video-check and smoke-check.sh carry the same pin).
+#     reviewed (t810-video-check and smoke-check.sh carry the same pin).
 #   - LICENSE.s5p-mfc, Samsung's redistribution terms for the file (WHENCE:
 #     "Redistributable. See LICENSE.s5p-mfc"), from the same package, at the
 #     package's own path.
 # Records, for finalize.sh and the MANIFEST:
-#   /usr/share/t715-arm64/build/mfc.tsv   step, status, detail
+#   /usr/share/t810-arm64/build/mfc.tsv   step, status, detail
 # docs/image/VIDEO-DECODE.md ("In the 64-bit image").
 set -euo pipefail
 
@@ -24,7 +24,7 @@ FW_NAME=s5p-mfc-v8.fw
 FW_SHA256=172f80840891c51c2c1e66f93eef35ce15c6c738a0050f1e26da9c6f9908fe5d
 FW_DIR=/usr/lib/firmware
 CACHE=/var/cache/pacman/pkg
-B=/usr/share/t715-arm64/build
+B=/usr/share/t810-arm64/build
 
 die() { printf 'install-mfc: %s\n' "$*" >&2; exit 1; }
 
@@ -40,14 +40,14 @@ repo="$(pacman -Sdd --print --print-format '%r' "$FW_PKG")"
 pacman -Swdd --noconfirm "$FW_PKG"
 [ -f "$CACHE/$file" ] || die "pacman did not download $file"
 install -d -m 0755 "$FW_DIR"
-bsdtar -xOf "$CACHE/$file" "usr/lib/firmware/$FW_NAME" > "$FW_DIR/$FW_NAME.t715" \
-    || { rm -f "$FW_DIR/$FW_NAME.t715"; die "no usr/lib/firmware/$FW_NAME in $file"; }
-sha="$(sha256sum "$FW_DIR/$FW_NAME.t715" | cut -d' ' -f1)"
+bsdtar -xOf "$CACHE/$file" "usr/lib/firmware/$FW_NAME" > "$FW_DIR/$FW_NAME.t810" \
+    || { rm -f "$FW_DIR/$FW_NAME.t810"; die "no usr/lib/firmware/$FW_NAME in $file"; }
+sha="$(sha256sum "$FW_DIR/$FW_NAME.t810" | cut -d' ' -f1)"
 if [ "$sha" != "$FW_SHA256" ]; then
-    rm -f "$FW_DIR/$FW_NAME.t715"
+    rm -f "$FW_DIR/$FW_NAME.t810"
     die "$FW_NAME from $file: sha256 $sha, expected $FW_SHA256"
 fi
-mv -f "$FW_DIR/$FW_NAME.t715" "$FW_DIR/$FW_NAME"
+mv -f "$FW_DIR/$FW_NAME.t810" "$FW_DIR/$FW_NAME"
 chmod 0644 "$FW_DIR/$FW_NAME"
 printf 'firmware: %s\tok\tfrom %s/%s %s (signed; the package is not installed), %s bytes, sha256 %s\n' \
     "$FW_NAME" "$repo" "$FW_PKG" "$ver" "$(wc -c < "$FW_DIR/$FW_NAME")" "$sha" > "$B/mfc.tsv"

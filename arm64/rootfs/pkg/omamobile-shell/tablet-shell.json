@@ -11,8 +11,8 @@
     "clockFormat": "HH:mm",
     "showBatteryPercent": true,
     "quickSettings": "omamobile.quicksettings",
-    "cellWatch": true,
-    "callWatch": true,
+    "cellWatch": false,
+    "callWatch": false,
     "layout": {
       "left": [],
       "center": [],
@@ -22,9 +22,6 @@
   "plugins": [
     {
       "id": "omamobile.quicksettings"
-    },
-    {
-      "id": "omamobile.call"
     },
     {
       "id": "omamobile.home"

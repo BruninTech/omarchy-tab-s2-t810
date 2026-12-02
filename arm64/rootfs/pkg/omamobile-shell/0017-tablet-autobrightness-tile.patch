@@ -1,13 +1,13 @@
-The Auto brightness tile, over t715-autobrightness.service
+The Auto brightness tile, over t810-autobrightness.service
 
-The panel's backlight following the ambient light (the CM36652, in the root
+The panel's backlight following the ambient light (the CS5032, in the root
 image's overlay), after the Android tile: on while the system unit is active,
-off when it is not. A tap switches it through t715-autobrightness on|off,
-which as the session user starts t715-autobrightness@on|off.service through
-polkit (etc/polkit-1/rules.d/51-t715-autobrightness.rules, in the image's
-overlay) and runs enable/disable --now t715-autobrightness.service as root;
+off when it is not. A tap switches it through t810-autobrightness on|off,
+which as the session user starts t810-autobrightness@on|off.service through
+polkit (etc/polkit-1/rules.d/51-t810-autobrightness.rules, in the image's
+overlay) and runs enable/disable --now t810-autobrightness.service as root;
 the sheet probes again 3 s later. The tile is shown only when the light
-sensor exists (an iio:deviceN named cm36652 under /sys/bus/iio/devices,
+sensor exists (an iio:deviceN named cs5032 under /sys/bus/iio/devices,
 probed in tile-state.sh): on a kernel without the driver no key is probed and
 the tile is not shown at all, not even under "Add tiles" (QuickSettings
 filters the layout it shows; the saved layout keeps the tile, so it comes
@@ -22,7 +22,7 @@ index a3b6689..146dc46 100644
 @@ -275,7 +275,7 @@ Item {
    // (related settings) come with openDetails().
    readonly property var backends: ({
-     "wifi": wifi, "bluetooth": bluetooth, "mobile-data": mobileData, "airplane": airplane, "modem": modem,
+     "wifi": wifi, "bluetooth": bluetooth, "mobile-data": mobileData, "airplane": airplane,
 -    "sdcard": sdcard, "android": android, "hotspot": hotspot, "dnd": dnd, "torch": torch, "rotation-lock": rotationLock, "rotate": rotate,
 +    "sdcard": sdcard, "android": android, "autobrightness": autobrightness, "hotspot": hotspot, "dnd": dnd, "torch": torch, "rotation-lock": rotationLock, "rotate": rotate,
      "location": location, "nfc": nfc, "battery-saver": batterySaver, "dark-theme": darkTheme,
@@ -32,7 +32,7 @@ index a3b6689..146dc46 100644
    property bool expanded: false
    property bool editing: false
    property var layout: TilesModel.defaults()
-+  // SM-T715 tablet: the Auto brightness tile exists only with the CM36652
++  // SM-T810 tablet: the Auto brightness tile exists only with the CS5032
 +  // light sensor (tile-state.sh probes it); on a kernel without the driver
 +  // the tile is not shown at all, not even under "Add tiles". The saved
 +  // layout keeps the tile, so it comes back with the sensor.
@@ -53,11 +53,11 @@ index a3b6689..146dc46 100644
      onTriggered: root.refreshProbe()
    }
  
-+  // SM-T715 tablet: the panel's backlight following the ambient light
-+  // (t715-autobrightness.service, a system unit; as the session user the tap
-+  // starts t715-autobrightness@on|off.service through polkit, which runs
-+  // `t715-autobrightness on|off` as root). On while the unit runs. The tile
-+  // is only shown with the CM36652 light sensor (shownLayout above).
++  // SM-T810 tablet: the panel's backlight following the ambient light
++  // (t810-autobrightness.service, a system unit; as the session user the tap
++  // starts t810-autobrightness@on|off.service through polkit, which runs
++  // `t810-autobrightness on|off` as root). On while the unit runs. The tile
++  // is only shown with the CS5032 light sensor (shownLayout above).
 +  QtObject {
 +    id: autobrightness
 +    readonly property bool available: root.probedHas("autobrightness")
@@ -89,32 +89,36 @@ diff --git a/plugins/omamobile.quicksettings/TilesModel.js b/plugins/omamobile.q
 index e7bedba..f7cdfbb 100644
 --- a/plugins/omamobile.quicksettings/TilesModel.js
 +++ b/plugins/omamobile.quicksettings/TilesModel.js
-@@ -23,7 +23,10 @@ var VERSION = 1
- // repository), and Rotate a quarter turn by hand through t715-rotate. SD card
- // is the microSD slot's mount, t715-sdcard (udiskie mounts a card that goes
- // in; the tile shows and changes the state). Android is Waydroid's session,
--// t715-android (on while running, dimmed when not installed).
-+// t715-android (on while running, dimmed when not installed). Auto brightness
-+// is the panel's backlight following the ambient light sensor,
-+// t715-autobrightness.service (on while the unit runs; shown only with the
-+// CM36652 sensor, so a kernel without the driver has no tile).
+@@ -23,18 +23,20 @@ var VERSION = 1
+ // repository), and Rotate a quarter turn by hand through t810-rotate. SD card
+ // is the microSD slot's mount, t810-sdcard (udiskie mounts a card that goes
+ // t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
+ // Rotate a quarter turn by hand through t810-rotate. SD card is the microSD
+ // slot's mount, t810-sdcard (udiskie mounts a card that goes in; the tile
+-// shows and changes the state). Android is Waydroid's session, t810-android
+-// (on while running, dimmed when not installed).
++// shows and changes the state). Android is Waydroid's session, t810-android
++// (on while running, dimmed when not installed). Auto brightness is the
++// panel's backlight following the ambient light sensor,
+ // t810-autobrightness.service (on while the unit runs; shown only with the
+ // CS5032 sensor, so a kernel without the driver has no tile).
  var CATALOG = [
    { id: "wifi", label: "Wi-Fi" },
    { id: "bluetooth", label: "Bluetooth" },
-@@ -32,6 +35,7 @@ var CATALOG = [
-   { id: "modem", label: "Modem" },
+   { id: "airplane", label: "Airplane mode" },
    { id: "sdcard", label: "SD card" },
    { id: "android", label: "Android" },
 +  { id: "autobrightness", label: "Auto brightness" },
    { id: "hotspot", label: "Hotspot" },
    { id: "rotation-lock", label: "Rotation" },
    { id: "rotate", label: "Rotate" },
-@@ -58,7 +62,7 @@ var DEFAULT_LAYOUT = [
-   "wifi", "bluetooth", "mobile-data", "dnd",
-   "airplane", "rotation-lock", "rotate", "battery-saver",
-   "dark-theme", "night-light", "keyboard", "clipboard",
--  "screenshot", "sdcard", "android", "modem"
-+  "screenshot", "sdcard", "android", "modem", "autobrightness"
+@@ -53,8 +55,8 @@ var CATALOG = [
+ var DEFAULT_LAYOUT = [
+   "wifi", "bluetooth", "dnd", "airplane",
+   "rotation-lock", "rotate", "battery-saver", "dark-theme",
+   "night-light", "keyboard", "clipboard", "screenshot",
+-  "sdcard", "android"
++  "sdcard", "android", "autobrightness"
  ]
  
  var QUICK_COUNT = 4
@@ -127,27 +131,27 @@ index eca7b34..8025f58 100755
  # tile-action.sh TILE on|off: switch one of the quick-settings tiles that
  # tile-state.sh reads. Run as the session user; nothing here needs root
 -# except what polkit already guards (systemctl for mobile data).
-+# except what polkit already guards (systemctl for mobile data, the
-+# auto-brightness switch unit t715-autobrightness@on|off.service).
++# except what polkit already guards (the auto-brightness switch unit
++# t810-autobrightness@on|off.service).
  set -u
  
  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omamobile"
-@@ -111,6 +112,15 @@ case $tile in
+@@ -106,6 +107,15 @@ case $tile in
      # container in the background; stopping shuts the session down.
-     if [ "$want" = on ]; then exec t715-android start; else exec t715-android stop; fi
+     if [ "$want" = on ]; then exec t810-android start; else exec t810-android stop; fi
      ;;
 +  autobrightness)
-+    # SM-T715: the panel's backlight following the light sensor
-+    # (t715-autobrightness.service, a system unit). On enables and starts it,
++    # SM-T810: the panel's backlight following the light sensor
++    # (t810-autobrightness.service, a system unit). On enables and starts it,
 +    # off stops and disables it; as the session user this starts
-+    # t715-autobrightness@on|off.service through polkit
-+    # (etc/polkit-1/rules.d/51-t715-autobrightness.rules), which runs the
++    # t810-autobrightness@on|off.service through polkit
++    # (etc/polkit-1/rules.d/51-t810-autobrightness.rules), which runs the
 +    # verb as root.
-+    exec t715-autobrightness "$want"
++    exec t810-autobrightness "$want"
 +    ;;
-   modem)
-     # SM-T715: the modem's own switch (t715-modem-power, through polkit). Off
-     # powers the CP down and keeps it off across a reboot; on boots it again.
+   mobile-data)
+     exec omamobile-sit data "$want"
+     ;;
 diff --git a/plugins/omamobile.quicksettings/tile-state.sh b/plugins/omamobile.quicksettings/tile-state.sh
 index e9d6539..61c631e 100755
 --- a/plugins/omamobile.quicksettings/tile-state.sh
@@ -156,36 +160,36 @@ index e9d6539..61c631e 100755
  #                 command or when Waydroid is not installed
  #   android_container  the container's state while installed: running, frozen or
  #                      stopped
-+#   autobrightness_sensor  SM-T715: yes when the CM36652 light sensor is there
-+#                      (an iio:deviceN named cm36652 under
++#   autobrightness_sensor  SM-T810: yes when the CS5032 light sensor is there
++#                      (an iio:deviceN named cs5032 under
 +#                      /sys/bus/iio/devices/); no line without it, and the
 +#                      Auto brightness tile is not shown at all then
-+#   autobrightness  SM-T715: on while t715-autobrightness.service is active,
++#   autobrightness  SM-T810: on while t810-autobrightness.service is active,
 +#                  off when it is not; no line without the sensor
  #   dictation     voxtype: on while recording, busy while transcribing, off
  #                 when idle; down when its user service isn't running, none
  #                 without voxtype (in the root image; Remove > Dictation
-@@ -142,6 +148,29 @@ if have t715-android; then
+@@ -142,6 +148,29 @@ if have t810-android; then
    esac
  fi
  
-+# autobrightness: the CM36652 light sensor (an iio:deviceN whose name is
-+# cm36652) and t715-autobrightness.service's state. No key at all without
-+# the sensor, so a kernel without the driver shows no tile. T715_AB_SYS
++# autobrightness: the CS5032 light sensor (an iio:deviceN whose name is
++# cs5032) and t810-autobrightness.service's state. No key at all without
++# the sensor, so a kernel without the driver shows no tile. T810_AB_SYS
 +# overrides the sysfs root (the daemon's own test hook).
-+if have t715-autobrightness; then
-+  sys=${T715_AB_SYS:-/sys}
++if have t810-autobrightness; then
++  sys=${T810_AB_SYS:-/sys}
 +  sensor=no
 +  for iio in "$sys"/bus/iio/devices/iio:device*; do
 +    [ -f "$iio/name" ] || continue
-+    if [ "$(cat "$iio/name" 2>/dev/null)" = cm36652 ]; then
++    if [ "$(cat "$iio/name" 2>/dev/null)" = cs5032 ]; then
 +      sensor=yes
 +      break
 +    fi
 +  done
 +  if [ "$sensor" = yes ]; then
 +    echo "autobrightness_sensor=yes"
-+    case $(t systemctl is-active t715-autobrightness.service) in
++    case $(t systemctl is-active t810-autobrightness.service) in
 +      active) echo "autobrightness=on" ;;
 +      *) echo "autobrightness=off" ;;
 +    esac
@@ -204,33 +208,33 @@ index e5ddeee..2bc8b5f 100755
  done
  pass "dictation follows voxtype's service and state, opens and finishes the voice bar by direction"
 +
-+# The Auto brightness tile (SM-T715 tablet build, patch 0017): shown only
-+# with the cm36652 light sensor, on/off from t715-autobrightness.service,
-+# toggled through t715-autobrightness on|off (polkit when not root).
-+stub t715-autobrightness 'echo "autobrightness $*" >>'"$log"''
++# The Auto brightness tile (SM-T810 tablet build, patch 0017): shown only
++# with the cs5032 light sensor, on/off from t810-autobrightness.service,
++# toggled through t810-autobrightness on|off (polkit when not root).
++stub t810-autobrightness 'echo "autobrightness $*" >>'"$log"''
 +stub systemctl '
 +case "$*" in
-+  "is-active t715-autobrightness.service")
++  "is-active t810-autobrightness.service")
 +    cat '"$tmp"'/state/ab-unit 2>/dev/null || echo inactive
 +    ;;
 +  *)
 +    [ -e '"$tmp"'/state/voxtype-up ] || exit 3
 +    echo "systemctl $*" >>'"$log"'
 +esac'
-+run_ab() { env -i HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" PATH="$fake:$basic" T715_AB_SYS="$tmp/sys" sh "$@"; }
++run_ab() { env -i HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" PATH="$fake:$basic" T810_AB_SYS="$tmp/sys" sh "$@"; }
 +
 +# No sensor: no autobrightness key at all, so the tile is not shown.
 +out=$(run_ab "$dir/tile-state.sh")
 +[[ $(grep -c '^autobrightness' <<<"$out") -eq 0 ]] \
 +  || fail "no light sensor prints no autobrightness key (got: $(tr '\n' ' ' <<<"$out"))"
-+pass "the Auto brightness tile is hidden without the cm36652 sensor"
++pass "the Auto brightness tile is hidden without the cs5032 sensor"
 +
 +# Sensor present: the sensor key, and on/off from the unit's state.
 +mkdir -p "$tmp/sys/bus/iio/devices/iio:device0"
-+printf 'cm36652\n' >"$tmp/sys/bus/iio/devices/iio:device0/name"
++printf 'cs5032\n' >"$tmp/sys/bus/iio/devices/iio:device0/name"
 +printf 'inactive\n' >"$tmp/state/ab-unit"
 +out=$(run_ab "$dir/tile-state.sh")
-+expect "$out" "autobrightness_sensor=yes" "the cm36652 sensor is found"
++expect "$out" "autobrightness_sensor=yes" "the cs5032 sensor is found"
 +expect "$out" "autobrightness=off" "the tile is off while the unit is not active"
 +printf 'active\n' >"$tmp/state/ab-unit"
 +out=$(run_ab "$dir/tile-state.sh")
@@ -239,39 +243,41 @@ index e5ddeee..2bc8b5f 100755
 +out=$(run_ab "$dir/tile-state.sh")
 +[[ $(grep -c '^autobrightness' <<<"$out") -eq 0 ]] \
 +  || fail "a sensor with another name shows no tile (got: $(tr '\n' ' ' <<<"$out"))"
-+printf 'cm36652\n' >"$tmp/sys/bus/iio/devices/iio:device0/name"
++printf 'cs5032\n' >"$tmp/sys/bus/iio/devices/iio:device0/name"
 +run_ab "$dir/tile-action.sh" autobrightness on
 +grep -cxF "autobrightness on" "$log" >/dev/null || fail "tile-action.sh runs: autobrightness on"
 +run_ab "$dir/tile-action.sh" autobrightness off
 +grep -cxF "autobrightness off" "$log" >/dev/null || fail "tile-action.sh runs: autobrightness off"
-+pass "the Auto brightness tile follows t715-autobrightness.service"
++pass "the Auto brightness tile follows t810-autobrightness.service"
 diff --git a/test/tiles-model.js b/test/tiles-model.js
 index f0f6228..90378d3 100644
 --- a/test/tiles-model.js
 +++ b/test/tiles-model.js
 @@ -26,7 +26,7 @@ test("the sheet has a backend for every catalog tile", () => {
- // 0001-tablet-quick-settings-tiles; mobile data is back in 0010), and the
- // phone's other tiles are not even in the catalog.
+-// 0001-tablet-quick-settings-tiles), and the phone's tiles are not even in
+-// the catalog.
++// 0001-tablet-quick-settings-tiles), and the phone's tiles are not even in
++// the catalog.
  test("the default keeps the tablet's tiles and leads with the most used", () => {
--  for (const id of ["wifi", "bluetooth", "mobile-data", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver", "dark-theme", "night-light", "keyboard", "clipboard", "screenshot", "sdcard", "modem"])
-+  for (const id of ["wifi", "bluetooth", "mobile-data", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver", "dark-theme", "night-light", "keyboard", "clipboard", "screenshot", "sdcard", "modem", "autobrightness"])
+-  for (const id of ["wifi", "bluetooth", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver", "dark-theme", "night-light", "keyboard", "clipboard", "screenshot", "sdcard"])
++  for (const id of ["wifi", "bluetooth", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver", "dark-theme", "night-light", "keyboard", "clipboard", "screenshot", "sdcard", "android", "autobrightness"])
      assert.ok(M.DEFAULT_LAYOUT.includes(id), id)
-   assert.deepStrictEqual(M.quickRow(M.defaults()), ["wifi", "bluetooth", "mobile-data", "dnd"])
-   for (const id of ["torch", "location", "nfc", "fingerprint"])
+   assert.deepStrictEqual(M.quickRow(M.defaults()), ["wifi", "bluetooth", "dnd", "airplane"])
+-  for (const id of ["mobile-data", "torch", "location", "nfc", "fingerprint"])
++  for (const id of ["mobile-data", "torch", "location", "nfc", "fingerprint"])
 @@ -34,14 +34,15 @@ test("the default keeps the tablet's tiles and leads with the most used", () =>
  })
  
  test("Clipboard and Dictation close the default's second page, leaving the first as it was", () => {
--  // the tablet's default fills one page and starts a second with Dark theme,
--  // Night light, Keyboard, Clipboard, Screenshot, SD card and Modem
-+  // the tablet's default fills two pages and starts a third with Auto
-+  // brightness (patch 0017)
+-  // the tablet's default fills one page and starts a second with Night
+-  // light, Keyboard, Clipboard, Screenshot and SD card
++  // the tablet's default fills one page and finishes the second with Night
++  // light, Keyboard, Clipboard, Screenshot, SD card, Android and Auto brightness
    assert.deepStrictEqual(M.pages(M.defaults())[0],
-     ["wifi", "bluetooth", "mobile-data", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver"])
--  assert.strictEqual(M.DEFAULT_LAYOUT.slice(-1)[0], "modem")
--  assert.strictEqual(M.pages(M.defaults()).length, 2)
+     ["wifi", "bluetooth", "dnd", "airplane", "rotation-lock", "rotate", "battery-saver", "dark-theme"])
+-  assert.strictEqual(M.DEFAULT_LAYOUT.slice(-1)[0], "sdcard")
 +  assert.strictEqual(M.DEFAULT_LAYOUT.slice(-1)[0], "autobrightness")
-+  assert.strictEqual(M.pages(M.defaults()).length, 3)
+   assert.strictEqual(M.pages(M.defaults()).length, 2)
    assert.strictEqual(M.label("clipboard"), "Clipboard")
    assert.strictEqual(M.label("dictation"), "Dictation")
 +  assert.strictEqual(M.label("autobrightness"), "Auto brightness")

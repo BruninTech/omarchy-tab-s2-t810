@@ -1,8 +1,8 @@
 #!/bin/bash
-# smoke-check — "does the image hold together" check of the SM-T715 arm64
+# smoke-check — "does the image hold together" check of the SM-T810 arm64
 # images (run at the end of the build, in the image's own container: no
 # hardware, no watchdog, no compositor), installed as
-# /usr/lib/t715-arm64/smoke-check. It starts nothing and writes only to a
+# /usr/lib/t810-arm64/smoke-check. It starts nothing and writes only to a
 # temporary directory. Adapted from omarchy-tab-s2/image/rootfs/
 # smoke-check.sh.
 #
@@ -12,14 +12,14 @@
 #                (the mark's exact line, the keeper feeds a running watchdog
 #                and never starts a stopped one); the units are not enabled
 #                or do not pass systemd-analyze verify; the bring-up knobs
-#                (t715.kbootmark=0, t715.return=MIN) are not in place or do
+#                (t810.kbootmark=0, t810.return=MIN) are not in place or do
 #                not behave; root is not locked or the user is not as
 #                documented (alarm, uid 1000, not ALARM's password); the SSH
 #                key is not installed for both root and the user, or sshd
 #                would take a password; a kernel, modules
 #                or host keys shipped; the Wi-Fi firmware or the MFC's
 #                (s5p-mfc-v8.fw) is not the pinned one, or the MFC's licence
-#                is missing; t715-video-check does not run as the user; the
+#                is missing; t810-video-check does not run as the user; the
 #                Omarchy session binaries (when omarchy is installed) cannot
 #                run or miss a library.
 # WARN/INFO (never fail): what depends on the tablet (vendor files, the
@@ -35,8 +35,8 @@ info() { printf 'INFO  %s\n' "$*"; }
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 chmod 0755 "$tmp"
-U="$(sed -n 's/^T715_USER=//p' /usr/share/t715-arm64/user.env 2>/dev/null)"
-[ -n "$U" ] || fail "no user name in /usr/share/t715-arm64/user.env"
+U="$(sed -n 's/^T810_USER=//p' /usr/share/t810-arm64/user.env 2>/dev/null)"
+[ -n "$U" ] || fail "no user name in /usr/share/t810-arm64/user.env"
 mkdir -p "$tmp/home" "$tmp/run"
 chmod 0700 "$tmp/run"
 # The session's binaries run as the user, not as root (Hyprland refuses to).
@@ -72,7 +72,7 @@ info "packages installed: $(pacman -Q | wc -l), explicit: $(pacman -Qe | wc -l);
 echo "== systemd units =="
 # Every unit of ours: it parses and what it needs exists.
 unit_dir=/etc/systemd/system
-units="$(ls "$unit_dir"/t715-*.service "$unit_dir"/usb-rndis.service 2>/dev/null)"
+units="$(ls "$unit_dir"/t810-*.service "$unit_dir"/usb-rndis.service 2>/dev/null)"
 if [ -n "$units" ] && out="$(run systemd-analyze verify $units 2>&1)"; then
     pass "systemd-analyze verify: $(printf '%s\n' "$units" | xargs -n1 basename | tr '\n' ' ')"
 else
@@ -80,8 +80,8 @@ else
 fi
 enabled_ok=1
 for unit in sshd.service NetworkManager.service usb-rndis.service \
-            t715-kboot-mark.service t715-watchdog-keeper.service t715-vendor-firmware.service \
-            run-t715-userdata.mount; do
+            t810-kboot-mark.service t810-watchdog-keeper.service t810-vendor-firmware.service \
+            run-t810-userdata.mount; do
     if [ "$(run systemctl is-enabled "$unit" 2>/dev/null)" = enabled ]; then
         pass "$unit is enabled"
     else
@@ -89,7 +89,7 @@ for unit in sshd.service NetworkManager.service usb-rndis.service \
     fi
 done
 for target in suspend sleep hibernate hybrid-sleep suspend-then-hibernate; do
-    # The Omarchy image unmasks suspend and sleep for t715-sleep: its part of
+    # The Omarchy image unmasks suspend and sleep for t810-sleep: its part of
     # the check (smoke-check-omarchy, "Sleep") checks them.
     case "$target" in
         suspend|sleep) pacman -Q omarchy >/dev/null 2>&1 && continue ;;
@@ -105,149 +105,137 @@ pacman -Q omarchy >/dev/null 2>&1 && want_target=graphical.target
 # 0 is systemd's default: no active line, or active lines that all say 0.
 if ! grep -hE '^\s*RuntimeWatchdogSec\s*=' /etc/systemd/system.conf /etc/systemd/system.conf.d/*.conf 2>/dev/null \
         | grep -qvE '^\s*RuntimeWatchdogSec\s*=\s*0\b'; then
-    pass "systemd's RuntimeWatchdogSec is 0 (only t715-watchdog-keeper feeds the watchdog)"
+    pass "systemd's RuntimeWatchdogSec is 0 (only t810-watchdog-keeper feeds the watchdog)"
 else
     fail "RuntimeWatchdogSec is not 0 in /etc/systemd/system.conf"
 fi
 # systemd expands a lone %d in a unit to the credentials directory: a printf-style
-# "%d" meant for a program must be written "%%d" (t715-keys crashed at every
+# "%d" meant for a program must be written "%%d" (t810-keys crashed at every
 # screen-off for want of it, 2026-11-25).
-lone_pct_d="$(grep -HnE '^[^#;%]([^%]|%%)*%d' /etc/systemd/system/t715-*.service /etc/systemd/user/t715-*.service 2>/dev/null)"
+lone_pct_d="$(grep -HnE '^[^#;%]([^%]|%%)*%d' /etc/systemd/system/t810-*.service /etc/systemd/user/t810-*.service 2>/dev/null)"
 if [ -z "$lone_pct_d" ]; then
-    pass "no lone %d specifier in the t715 units"
+    pass "no lone %d specifier in the t810 units"
 else
-    fail "a lone %d in a t715 unit (systemd expands it): $lone_pct_d"
+    fail "a lone %d in a t810 unit (systemd expands it): $lone_pct_d"
 fi
-# The modem's modules never load by themselves: spi_s3c64xx would set the SPI4
-# pins at every boot with the modem unpowered (2026-11-25).
-missing_bl=""
-for m in exynos5433_mipi_lli sec_modem_v1 spi_s3c64xx; do
-    grep -qx "blacklist $m" /etc/modprobe.d/t715-modem.conf 2>/dev/null || missing_bl="$missing_bl $m"
-done
-if [ -z "$missing_bl" ]; then
-    pass "the modem modules are blacklisted (/etc/modprobe.d/t715-modem.conf)"
-else
-    fail "modem modules not blacklisted:$missing_bl"
-fi
-
-keeper=/usr/local/sbin/t715-watchdog-keeper   # also set below, where its own checks start
+keeper=/usr/local/sbin/t810-watchdog-keeper   # also set below, where its own checks start
 if [ -x "$keeper" ] && out="$(run "$keeper" --check 2>&1)" && printf '%s\n' "$out" | grep -q 'ok'; then
-    pass "t715-watchdog-keeper --check runs (the boot mark unit's ExecStartPre)"
+    pass "t810-watchdog-keeper --check runs (the boot mark unit's ExecStartPre)"
 else
-    fail "t715-watchdog-keeper --check does not run: $out"
+    fail "t810-watchdog-keeper --check does not run: $out"
 fi
-grep -q '^ConditionPathExists=/dev/watchdog$' "$unit_dir/t715-kboot-mark.service" \
+grep -q '^ConditionPathExists=/dev/watchdog$' "$unit_dir/t810-kboot-mark.service" \
     && pass "the boot mark is conditioned on the watchdog device (no device: no mark, the loader falls back)" \
-    || fail "t715-kboot-mark.service has no ConditionPathExists=/dev/watchdog"
+    || fail "t810-kboot-mark.service has no ConditionPathExists=/dev/watchdog"
 
-echo "== the bring-up knobs: t715.kbootmark=0 and t715.return=MIN =="
-mk="$unit_dir/t715-kboot-mark.service"
-grep -qx 'ConditionKernelCommandLine=!t715.kbootmark=0' "$mk" \
-    && pass "t715.kbootmark=0 keeps the mark from running (ConditionKernelCommandLine=!t715.kbootmark=0)" \
-    || fail "t715-kboot-mark.service has no ConditionKernelCommandLine=!t715.kbootmark=0"
+echo "== the bring-up knobs: t810.kbootmark=0 and t810.return=MIN =="
+mk="$unit_dir/t810-kboot-mark.service"
+grep -qx 'ConditionKernelCommandLine=!t810.kbootmark=0' "$mk" \
+    && pass "t810.kbootmark=0 keeps the mark from running (ConditionKernelCommandLine=!t810.kbootmark=0)" \
+    || fail "t810-kboot-mark.service has no ConditionKernelCommandLine=!t810.kbootmark=0"
 req="$(sed -n 's/^Requires=//p' "$mk" | tr ' ' '\n')"
 aft="$(sed -n 's/^After=//p' "$mk" | tr ' ' '\n')"
 ok=1
-for u in sshd.service usb-rndis.service t715-watchdog-keeper.service; do
+for u in sshd.service usb-rndis.service t810-watchdog-keeper.service; do
     printf '%s\n' "$req" | grep -qx "$u" || ok=0
     printf '%s\n' "$aft" | grep -qx "$u" || ok=0
 done
 [ "$ok" = 1 ] && pass "the mark requires and follows sshd.service, usb-rndis.service and the keeper (the owner can reach the system first)" \
-    || fail "t715-kboot-mark.service does not require and follow sshd, usb-rndis and the keeper: Requires=$(echo $req) After=$(echo $aft)"
+    || fail "t810-kboot-mark.service does not require and follow sshd, usb-rndis and the keeper: Requires=$(echo $req) After=$(echo $aft)"
 if grep -qE '^(Before=.*basic\.target|DefaultDependencies=no)' "$mk"; then
-    fail "t715-kboot-mark.service is still ordered before basic.target (a cycle with sshd.service)"
+    fail "t810-kboot-mark.service is still ordered before basic.target (a cycle with sshd.service)"
 else
     pass "the mark has the default dependencies and no Before=basic.target (no ordering cycle with sshd)"
 fi
-[ -L /etc/systemd/system/multi-user.target.wants/t715-kboot-mark.service ] \
-    && pass "the mark is wanted by multi-user.target" || fail "t715-kboot-mark.service is not in multi-user.target.wants"
-kp="$unit_dir/t715-watchdog-keeper.service"
-if grep -E '^(Requires|After|BindsTo|Wants)=' "$kp" | grep -q 't715-kboot-mark'; then
+[ -L /etc/systemd/system/multi-user.target.wants/t810-kboot-mark.service ] \
+    && pass "the mark is wanted by multi-user.target" || fail "t810-kboot-mark.service is not in multi-user.target.wants"
+kp="$unit_dir/t810-watchdog-keeper.service"
+if grep -E '^(Requires|After|BindsTo|Wants)=' "$kp" | grep -q 't810-kboot-mark'; then
     fail "the keeper still waits for the mark (it must start before basic.target)"
 else
     grep -q '^Before=basic.target$' "$kp" && pass "the keeper starts early, before basic.target, without waiting for the mark" \
-        || fail "t715-watchdog-keeper.service is not Before=basic.target"
+        || fail "t810-watchdog-keeper.service is not Before=basic.target"
 fi
-gen=/etc/systemd/system-generators/t715-return-generator
-rt="$unit_dir/t715-return.timer"; rs="$unit_dir/t715-return.service"
-if [ -x "$gen" ] && sh -n "$gen" && [ -f "$rt" ] && [ -f "$rs" ] && [ -x /usr/local/sbin/t715-return ] && sh -n /usr/local/sbin/t715-return; then
-    pass "t715.return: the generator, t715-return.timer, t715-return.service and /usr/local/sbin/t715-return are in place and parse"
+gen=/etc/systemd/system-generators/t810-return-generator
+rt="$unit_dir/t810-return.timer"; rs="$unit_dir/t810-return.service"
+if [ -x "$gen" ] && sh -n "$gen" && [ -f "$rt" ] && [ -f "$rs" ] && [ -x /usr/local/sbin/t810-return ] && sh -n /usr/local/sbin/t810-return; then
+    pass "t810.return: the generator, t810-return.timer, t810-return.service and /usr/local/sbin/t810-return are in place and parse"
 else
-    fail "t715.return: the generator, the timer, the service or the script is missing or does not parse"
+    fail "t810.return: the generator, the timer, the service or the script is missing or does not parse"
 fi
 if out="$(run systemd-analyze verify "$rt" "$rs" 2>&1)"; then
-    pass "systemd-analyze verify: t715-return.timer t715-return.service"
+    pass "systemd-analyze verify: t810-return.timer t810-return.service"
 else
-    fail "systemd-analyze verify of t715-return.*: $(printf '%s\n' "$out" | grep -v '^$' | head -n3 | tr '\n' ' ' | cut -c1-300)"
+    fail "systemd-analyze verify of t810-return.*: $(printf '%s\n' "$out" | grep -v '^$' | head -n3 | tr '\n' ' ' | cut -c1-300)"
 fi
-grep -qx 'ConditionKernelCommandLine=t715.return' "$rt" && grep -qx 'ConditionKernelCommandLine=t715.return' "$rs" \
-    && pass "the timer and the service run only with t715.return on the command line" \
-    || fail "t715-return.timer or .service lacks ConditionKernelCommandLine=t715.return"
-if ls /etc/systemd/system/*.wants/t715-return.* >/dev/null 2>&1; then
-    fail "t715-return.timer is enabled in the image (only its generator may enable it, with the knob)"
+grep -qx 'ConditionKernelCommandLine=t810.return' "$rt" && grep -qx 'ConditionKernelCommandLine=t810.return' "$rs" \
+    && pass "the timer and the service run only with t810.return on the command line" \
+    || fail "t810-return.timer or .service lacks ConditionKernelCommandLine=t810.return"
+if ls /etc/systemd/system/*.wants/t810-return.* >/dev/null 2>&1; then
+    fail "t810-return.timer is enabled in the image (only its generator may enable it, with the knob)"
 else
-    pass "t715-return.timer is not enabled in the image: without the knob nothing happens"
+    pass "t810-return.timer is not enabled in the image: without the knob nothing happens"
 fi
 gen_case() { # NAME CMDLINE: the generator's output tree in $tmp/gen-NAME
     printf '%s\n' "$2" > "$tmp/cmdline-$1"
-    T715_CMDLINE="$tmp/cmdline-$1" T715_KMSG="$tmp/kmsg-$1" sh "$gen" "$tmp/gen-$1"
+    T810_CMDLINE="$tmp/cmdline-$1" T810_KMSG="$tmp/kmsg-$1" sh "$gen" "$tmp/gen-$1"
 }
-gen_case none 'console=tty1 t715.persist=omarchy-arm64 t715.kbootmark=0'
-gen_case seven 'console=tty1 t715.kbootmark=0 t715.return=7'
-gen_case bad 'console=tty1 t715.return=soon'
-if [ ! -e "$tmp/gen-none" ]; then pass "generator, no t715.return: writes nothing"
-else fail "generator, no t715.return: wrote $(find "$tmp/gen-none" | tr '\n' ' ')"; fi
-if [ "$(readlink "$tmp/gen-seven/timers.target.wants/t715-return.timer")" = "$rt" ] \
-   && grep -qx 'OnBootSec=7min' "$tmp/gen-seven/t715-return.timer.d/50-t715-return-cmdline.conf" \
-   && grep -qx 'OnBootSec=' "$tmp/gen-seven/t715-return.timer.d/50-t715-return-cmdline.conf"; then
-    pass "generator, t715.return=7: the timer enabled (timers.target.wants), OnBootSec reset to 7min"
+gen_case none 'console=tty1 t810.persist=omarchy-arm64 t810.kbootmark=0'
+gen_case seven 'console=tty1 t810.kbootmark=0 t810.return=7'
+gen_case bad 'console=tty1 t810.return=soon'
+if [ ! -e "$tmp/gen-none" ]; then pass "generator, no t810.return: writes nothing"
+else fail "generator, no t810.return: wrote $(find "$tmp/gen-none" | tr '\n' ' ')"; fi
+if [ "$(readlink "$tmp/gen-seven/timers.target.wants/t810-return.timer")" = "$rt" ] \
+   && grep -qx 'OnBootSec=7min' "$tmp/gen-seven/t810-return.timer.d/50-t810-return-cmdline.conf" \
+   && grep -qx 'OnBootSec=' "$tmp/gen-seven/t810-return.timer.d/50-t810-return-cmdline.conf"; then
+    pass "generator, t810.return=7: the timer enabled (timers.target.wants), OnBootSec reset to 7min"
 else
-    fail "generator, t715.return=7: $(find "$tmp/gen-seven" 2>/dev/null | tr '\n' ' ')"
+    fail "generator, t810.return=7: $(find "$tmp/gen-seven" 2>/dev/null | tr '\n' ' ')"
 fi
-if [ -L "$tmp/gen-bad/timers.target.wants/t715-return.timer" ] && [ ! -e "$tmp/gen-bad/t715-return.timer.d" ] \
+if [ -L "$tmp/gen-bad/timers.target.wants/t810-return.timer" ] && [ ! -e "$tmp/gen-bad/t810-return.timer.d" ] \
    && grep -q 'not 1 to 1440' "$tmp/kmsg-bad"; then
-    pass "generator, t715.return=soon: the timer enabled with its own 10 min (fail safe), said in the kernel log"
+    pass "generator, t810.return=soon: the timer enabled with its own 10 min (fail safe), said in the kernel log"
 else
-    fail "generator, t715.return=soon: $(find "$tmp/gen-bad" 2>/dev/null | tr '\n' ' ')"
+    fail "generator, t810.return=soon: $(find "$tmp/gen-bad" 2>/dev/null | tr '\n' ' ')"
 fi
-grep -qx 'OnBootSec=10min' "$rt" && pass "the timer's own OnBootSec is 10min" || fail "t715-return.timer has no OnBootSec=10min"
+grep -qx 'OnBootSec=10min' "$rt" && pass "the timer's own OnBootSec is 10min" || fail "t810-return.timer has no OnBootSec=10min"
 : > "$tmp/stay"
-out="$(T715_STAY="$tmp/stay" T715_KMSG="$tmp/kmsg-r1" T715_REBOOT="echo REBOOT" sh /usr/local/sbin/t715-return 2>&1)"; rc=$?
+out="$(T810_STAY="$tmp/stay" T810_KMSG="$tmp/kmsg-r1" T810_REBOOT="echo REBOOT" sh /usr/local/sbin/t810-return 2>&1)"; rc=$?
 if [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q REBOOT && grep -q 'this boot stays' "$tmp/kmsg-r1"; then
-    pass "t715-return with /run/t715-stay: no reboot, said in the kernel log"
+    pass "t810-return with /run/t810-stay: no reboot, said in the kernel log"
 else
-    fail "t715-return with the stay file: exit $rc, $out"
+    fail "t810-return with the stay file: exit $rc, $out"
 fi
-out="$(T715_STAY="$tmp/no-stay" T715_KMSG="$tmp/kmsg-r2" T715_REBOOT="echo REBOOT" sh /usr/local/sbin/t715-return 2>&1)"; rc=$?
+out="$(T810_STAY="$tmp/no-stay" T810_KMSG="$tmp/kmsg-r2" T810_REBOOT="echo REBOOT" sh /usr/local/sbin/t810-return 2>&1)"; rc=$?
 if [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx REBOOT && grep -q 'rebooting' "$tmp/kmsg-r2"; then
-    pass "t715-return without /run/t715-stay: systemctl reboot (stubbed here), said in the kernel log"
+    pass "t810-return without /run/t810-stay: systemctl reboot (stubbed here), said in the kernel log"
 else
-    fail "t715-return without the stay file: exit $rc, $out"
+    fail "t810-return without the stay file: exit $rc, $out"
 fi
-grep -q '^ExecStart=/usr/local/sbin/t715-return$' "$rs" && ! grep -q 'T715_REBOOT' "$rs" \
-    && pass "the service runs t715-return as shipped (systemctl reboot)" || fail "t715-return.service does not run /usr/local/sbin/t715-return as is"
+grep -q '^ExecStart=/usr/local/sbin/t810-return$' "$rs" && ! grep -q 'T810_REBOOT' "$rs" \
+    && pass "the service runs t810-return as shipped (systemctl reboot)" || fail "t810-return.service does not run /usr/local/sbin/t810-return as is"
 
-echo "== the boot mark (t715-kboot-mark) =="
-mark=/usr/local/sbin/t715-kboot-mark
+echo "== the boot mark (t810-kboot-mark) =="
+mark=/usr/local/sbin/t810-kboot-mark
 if [ -x "$mark" ] && sh -n "$mark" && "$mark" "$tmp/kmsg" && [ "$(cat "$tmp/kmsg")" = '<3>KBOOT: up' ] \
    && [ "$(wc -c < "$tmp/kmsg")" -eq 13 ]; then
-    pass "t715-kboot-mark writes exactly '<3>KBOOT: up' and a newline (13 bytes)"
+    pass "t810-kboot-mark writes exactly '<3>KBOOT: up' and a newline (13 bytes)"
 else
-    fail "t715-kboot-mark is missing, does not parse, or does not write '<3>KBOOT: up'"
+    fail "t810-kboot-mark is missing, does not parse, or does not write '<3>KBOOT: up'"
 fi
 
-echo "== the watchdog keeper (t715-watchdog-keeper) =="
-keeper=/usr/local/sbin/t715-watchdog-keeper
+echo "== the watchdog keeper (t810-watchdog-keeper) =="
+keeper=/usr/local/sbin/t810-watchdog-keeper
 if [ -x "$keeper" ] && out="$(readelf -h "$keeper" 2>&1)" \
    && printf '%s\n' "$out" | grep -q 'Machine: *AArch64' && printf '%s\n' "$out" | grep -q 'Type: *EXEC'; then
-    pass "t715-watchdog-keeper is an AArch64 executable"
+    pass "t810-watchdog-keeper is an AArch64 executable"
 else
-    fail "t715-watchdog-keeper is missing or not an AArch64 executable"
+    fail "t810-watchdog-keeper is missing or not an AArch64 executable"
 fi
 if readelf -l "$keeper" 2>/dev/null | grep -q 'Requesting program interpreter'; then
-    fail "t715-watchdog-keeper is dynamic (it must not depend on a shared library)"
+    fail "t810-watchdog-keeper is dynamic (it must not depend on a shared library)"
 else
-    pass "t715-watchdog-keeper is static"
+    pass "t810-watchdog-keeper is static"
 fi
 # The kernel's decision is s3c2410_wdt.tmr_atboot on its command line (a stand-in file here).
 # Not armed (no word, a 0, or a later 0): the keeper must not touch the device.
@@ -312,7 +300,7 @@ if [ -z "$uhash" ] || [ "$uhash" = '!' ] || [ "$uhash" = '*' ]; then
     fail "$U has no password (the lock screen and sudo need one)"
 elif [ "$uhash" = "$(openssl passwd -6 -salt "$usalt" alarm 2>/dev/null)" ]; then
     fail "$U still has ALARM's documented password (alarm)"
-elif [ "$uhash" = "$(openssl passwd -6 -salt t715placeholder changeme 2>/dev/null)" ]; then
+elif [ "$uhash" = "$(openssl passwd -6 -salt t810placeholder changeme 2>/dev/null)" ]; then
     pass "$U's password is the build's documented placeholder (changeme): not ALARM's alarm"
 else
     pass "$U's password is the hash given at the build: not ALARM's alarm"
@@ -365,28 +353,28 @@ kernel="$(pacman -Qq | grep -E '^linux' | grep -vx 'linux-api-headers' || true)"
 
 echo "== scripts and binaries load =="
 bad=""
-for f in /usr/local/sbin/usb-rndis-setup /usr/local/sbin/t715-wifi-addr /usr/local/sbin/t715-vendor-firmware \
-         /usr/local/sbin/t715-wifi-guard /usr/local/sbin/t715-sleep \
-         /usr/lib/systemd/system-shutdown/t715-stuck-procs /usr/local/bin/t715-pstore-shutdown \
-         /usr/local/bin/t715-video-check; do
+for f in /usr/local/sbin/usb-rndis-setup /usr/local/sbin/t810-wifi-addr /usr/local/sbin/t810-vendor-firmware \
+         /usr/local/sbin/t810-wifi-guard /usr/local/sbin/t810-sleep \
+         /usr/lib/systemd/system-shutdown/t810-stuck-procs /usr/local/bin/t810-pstore-shutdown \
+         /usr/local/bin/t810-video-check; do
     [ -f "$f" ] || { bad="$bad $f(missing)"; continue; }
     bash -n "$f" 2>/dev/null || bad="$bad $f"
 done
 [ -z "$bad" ] && pass "the overlay's shell scripts parse" || fail "overlay scripts:$bad"
-python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' /usr/local/sbin/t715-reboot-to 2>/dev/null \
-    && pass "t715-reboot-to parses" || fail "t715-reboot-to does not parse"
+python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' /usr/local/sbin/t810-reboot-to 2>/dev/null \
+    && pass "t810-reboot-to parses" || fail "t810-reboot-to does not parse"
 missing="$(ldd /usr/bin/NetworkManager 2>&1 /usr/bin/sudo /usr/sbin/sshd 2>/dev/null | awk '/not found/ {print $1}' | sort -u | tr '\n' ' ')"
 [ -z "$missing" ] && pass "ldd: NetworkManager, sudo, sshd miss no library" || fail "ldd: not found: $missing"
 
 echo "== network =="
 nmconf="$(run NetworkManager --print-config 2>/dev/null)"
 unmanaged="$(printf '%s\n' "$nmconf" | sed -n 's/^unmanaged-devices=//p' | tail -n1)"
-mac="$(printf '%s\n' "$nmconf" | awk '/^\[/ {s = $0} s == "[connection-t715-wifi]" && /^wifi\.cloned-mac-address=/ {print}')"
+mac="$(printf '%s\n' "$nmconf" | awk '/^\[/ {s = $0} s == "[connection-t810-wifi]" && /^wifi\.cloned-mac-address=/ {print}')"
 if printf '%s\n' "$unmanaged" | grep -q 'interface-name:usb0' && printf '%s\n' "$unmanaged" | grep -q 'interface-name:rndis0' \
    && [ "$mac" = 'wifi.cloned-mac-address=preserve' ]; then
-    pass "NetworkManager --print-config: USB link unmanaged ($unmanaged), [connection-t715-wifi] $mac"
+    pass "NetworkManager --print-config: USB link unmanaged ($unmanaged), [connection-t810-wifi] $mac"
 else
-    fail "NetworkManager --print-config: unmanaged='${unmanaged:-none}', [connection-t715-wifi] '${mac:-none}'"
+    fail "NetworkManager --print-config: unmanaged='${unmanaged:-none}', [connection-t810-wifi] '${mac:-none}'"
 fi
 
 echo "== Wi-Fi and Bluetooth files =="
@@ -397,18 +385,18 @@ if [ "$sha" = f04d8fdc0a0a301ccbbf543a2b470108c64ee341360f3450ed4fa9bbee04337c ]
 else
     fail "brcmfmac4358-pcie.bin is missing or is not the pinned file"
 fi
-[ "$(readlink "$fw/brcmfmac4358-pcie.txt")" = samsung-gts28/nvram_net.txt ] \
-    && pass "brcm/brcmfmac4358-pcie.txt -> samsung-gts28/nvram_net.txt" || fail "no brcmfmac4358-pcie.txt link"
-[ "$(readlink "$fw/BCM.samsung,gts28ltexx.hcd")" = BCM4358A3.hcd ] \
-    && pass "brcm/BCM.samsung,gts28ltexx.hcd -> BCM4358A3.hcd" || fail "no BCM.samsung,gts28ltexx.hcd link"
-if [ -f /usr/share/t715-arm64/VENDOR-FILES-MISSING ]; then
-    warn "$(sed -n '2,3p' /usr/share/t715-arm64/VENDOR-FILES-MISSING | sed 's/# *//; s/PLACEHOLDER: //' | tr '\n' ' ' | cut -c1-230)(the vendor files' placeholders)"
+[ "$(readlink "$fw/brcmfmac4358-pcie.txt")" = samsung-gts210wifi/nvram_net.txt ] \
+    && pass "brcm/brcmfmac4358-pcie.txt -> samsung-gts210wifi/nvram_net.txt" || fail "no brcmfmac4358-pcie.txt link"
+[ "$(readlink "$fw/BCM.samsung,gts210wifi.hcd")" = BCM4358A3.hcd ] \
+    && pass "brcm/BCM.samsung,gts210wifi.hcd -> BCM4358A3.hcd" || fail "no BCM.samsung,gts210wifi.hcd link"
+if [ -f /usr/share/t810-arm64/VENDOR-FILES-MISSING ]; then
+    warn "$(sed -n '2,3p' /usr/share/t810-arm64/VENDOR-FILES-MISSING | sed 's/# *//; s/PLACEHOLDER: //' | tr '\n' ' ' | cut -c1-230)(the vendor files' placeholders)"
 else
-    pass "the two vendor files were staged by the owner (sizes: NVRAM $(wc -c < "$fw/samsung-gts28/nvram_net.txt"), patch RAM $(wc -c < "$fw/BCM4358A3.hcd") bytes)"
+    pass "the two vendor files were staged by the owner (sizes: NVRAM $(wc -c < "$fw/samsung-gts210wifi/nvram_net.txt"), patch RAM $(wc -c < "$fw/BCM4358A3.hcd") bytes)"
 fi
 
 echo "== MFC (hardware video codec; docs/image/VIDEO-DECODE.md) =="
-# The pin of install-mfc.sh (and t715-video-check): change them together.
+# The pin of install-mfc.sh (and t810-video-check): change them together.
 sha="$(sha256sum /usr/lib/firmware/s5p-mfc-v8.fw 2>/dev/null | cut -d' ' -f1)"
 if [ "$sha" = 172f80840891c51c2c1e66f93eef35ce15c6c738a0050f1e26da9c6f9908fe5d ]; then
     pass "s5p-mfc-v8.fw: the pinned firmware (sha256 ok, $(wc -c < /usr/lib/firmware/s5p-mfc-v8.fw) bytes)"
@@ -421,12 +409,12 @@ else
     fail "no /usr/share/licenses/linux-firmware-other/LICENSE.s5p-mfc"
 fi
 # No MFC in a container: the tool must say so and exit 0, as the user.
-out="$(run /usr/local/bin/t715-video-check 2>&1)"; rc=$?
+out="$(run /usr/local/bin/t810-video-check 2>&1)"; rc=$?
 if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^firmware: /usr/lib/firmware/s5p-mfc-v8.fw, .*(the image.s pin)$' \
         && printf '%s\n' "$out" | grep -q '^nodes: no V4L2 node named s5p-mfc (not present)$'; then
-    pass "t715-video-check runs as $U: exit 0, the pinned firmware, no MFC node (none in a container)"
+    pass "t810-video-check runs as $U: exit 0, the pinned firmware, no MFC node (none in a container)"
 else
-    fail "t715-video-check (exit $rc): $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-200)"
+    fail "t810-video-check (exit $rc): $(printf '%s\n' "$out" | tail -n 3 | tr '\n' ' ' | cut -c1-200)"
 fi
 
 echo "== identifiers (MAC and key patterns in the image's own configuration) =="
@@ -444,7 +432,7 @@ if [ -n "$hits" ]; then warn "review: $(printf '%s' "$hits" | cut -c1-200)"; els
 
 echo "== Omarchy =="
 if pacman -Q omarchy >/dev/null 2>&1; then
-    . /usr/lib/t715-arm64/smoke-check-omarchy
+    . /usr/lib/t810-arm64/smoke-check-omarchy
 else
     info "omarchy is not installed (the base image)"
 fi

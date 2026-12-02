@@ -5,8 +5,8 @@
 # then renamed over NAME.  With --select, rootfs.select is set to NAME.
 # Usage: push-rootfs-image.sh [--select] IMAGE NAME MD5
 #   e.g. push-rootfs-image.sh --select out/rootfs-omarchy.img rootfs-omarchy.img <md5>
-# Env: T715_ADB_WIFI (tablet ip:port, required),
-#      T715_GZ_DIR (where the .gz is kept, default $TMPDIR).
+# Env: T810_ADB_WIFI (tablet ip:port, required),
+#      T810_GZ_DIR (where the .gz is kept, default $TMPDIR).
 # Never writes anything but /sdcard/linux (USERDATA).  The tablet's Wi-Fi
 # ADB needs it on the same network; see docs for the 60 s post-boot wait.
 set -u
@@ -16,10 +16,10 @@ SELECT=0
 [ $# -eq 3 ] || { sed -n '2,11p' "$0"; exit 2; }
 SRC=$1 NAME=$2 SUM=$3
 case $NAME in .* | *[!A-Za-z0-9._-]*) echo "bad NAME"; exit 2 ;; *.img) ;; *) echo "NAME must end in .img"; exit 2 ;; esac
-GZ=${T715_GZ_DIR:-${TMPDIR:-/tmp}}/$NAME-$SUM.gz
-W=${T715_ADB_WIFI:?set T715_ADB_WIFI to the tablet ip:5555}
+GZ=${T810_GZ_DIR:-${TMPDIR:-/tmp}}/$NAME-$SUM.gz
+W=${T810_ADB_WIFI:?set T810_ADB_WIFI to the tablet ip:5555}
 [ "$(md5 -q "$SRC" 2>/dev/null || md5sum "$SRC" | cut -d' ' -f1)" = "$SUM" ] || { echo "md5 of $SRC does not match"; exit 1; }
-serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T715/ {print $1}'; }
+serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T810/ {print $1}'; }
 usb_android() {
     local s=
     for _ in $(seq 1 72); do s=$(serial); [ -n "$s" ] && break; sleep 5; done
@@ -31,7 +31,7 @@ usb_android() {
 if [ ! -s "$GZ" ]; then
     gzip -1 -c "$SRC" >"$GZ.part" && mv "$GZ.part" "$GZ" || { echo "gzip failed"; exit 1; }
 fi
-echo "compressed: $(stat -f %z "$GZ") bytes at $(date +%T)"
+echo "compressed: $(stat -c %s "$GZ" 2>/dev/null || stat -f %z "$GZ") bytes at $(date +%T)"
 
 [ -n "$(serial)" ] || { "$D/tssh" 'systemctl reboot' 2>/dev/null; sleep 15; }
 usb_android; echo "android up at $(date +%T)"
@@ -40,7 +40,7 @@ adb -s "$(serial)" tcpip 5555 >/dev/null; sleep 6
 adb connect "$W" | tail -1
 adb -s "$W" shell 'df -h /sdcard | tail -1'
 
-want=$(stat -f %z "$GZ")
+want=$(stat -c %s "$GZ" 2>/dev/null || stat -f %z "$GZ")
 adb -s "$W" shell "rm -f /sdcard/linux/$NAME.new.gz /sdcard/linux/$NAME.new"
 for t in 1 2 3; do
     adb connect "$W" >/dev/null 2>&1
@@ -67,4 +67,4 @@ for _ in $(seq 1 80); do
     sleep 5
     "$D/tssh" true 2>/dev/null && { echo "ssh up after $(( $(date +%s) - T0 ))s"; break; }
 done
-"$D/tssh" 'uname -r; head -1 /etc/os-release; grep -E "rootfs.select" /run/t715/initramfs.log | cut -c1-100; systemctl is-system-running; readlink /etc/localtime'
+"$D/tssh" 'uname -r; head -1 /etc/os-release; grep -E "rootfs.select" /run/t810/initramfs.log | cut -c1-100; systemctl is-system-running; readlink /etc/localtime'

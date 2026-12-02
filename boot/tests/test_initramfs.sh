@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host-side tests for the SM-T715 initramfs (boot/initramfs/init,
+# Host-side tests for the SM-T810 initramfs (boot/initramfs/init,
 # boot/build-initramfs.sh).  Never touches the tablet.
 #
 #  1. Reproducibility: two builds into temp dirs must be byte-identical.
@@ -14,13 +14,13 @@
 #     device (partitions EFS, SYSTEM, USERDATA) carries an ext4 USERDATA
 #     with media/0/linux/rootfs.img: a tiny ext4 "rootfs" whose /sbin/init
 #     checks, after the real switch_root, what the initramfs handed over.
-#     Scenarios: shell (t715.shell=1 t715.telnet=1, DHCP lease + telnet
+#     Scenarios: shell (t810.shell=1 t810.telnet=1, DHCP lease + telnet
 #     from the "host" end of the veth, then continue), direct boot, missing
-#     image, invalid t715.rootimg, no USERDATA.  USERDATA's checksum must
+#     image, invalid t810.rootimg, no USERDATA.  USERDATA's checksum must
 #     not change in any of them.  Then the persistent root (rootfs.select
 #     line 2 persist=omarchy): first boot (e2fsck, seed over an interrupted
 #     one, read-write bind root, on-screen progress lines), second boot (no
-#     seed, state kept), rescue (t715.persist=0: image mode), a directory
+#     seed, state kept), rescue (t810.persist=0: image mode), a directory
 #     without the marker (refused, image mode), a good rootfs-alt.img.sha256
 #     sidecar (checked, seed runs), a bad one (refused: no seed directory,
 #     USERDATA untouched), the same again as written on Windows (CR LF, a
@@ -29,7 +29,7 @@
 #     USERDATA (fallback to image mode with the "Not enough free space"
 #     line).  Also the end-user defaults:
 #     no telnet on the default boot (port closed, log says so), and
-#     t715.failreboot=0 turning a failure into exit 97 with the on-screen
+#     t810.failreboot=0 turning a failure into exit 97 with the on-screen
 #     failure line.  USERDATA must stay fsck-clean.  The eMMC-only
 #     partition lookup: list_partnames, extracted from the unpacked /init,
 #     ignores a microSD card that carries a clone of a tablet's eMMC
@@ -37,7 +37,7 @@
 #     keeping the eMMC's and the test loop disk's names, and a boot with a
 #     second disk also named USERDATA is still refused.
 #
-#     The loader's rescue (t715.paramrescue: a tablet whose only system is
+#     The loader's rescue (t810.paramrescue: a tablet whose only system is
 #     started by a loader in PARAM).  The disk has an 8 MiB PARAM that starts
 #     with the loader the rescue knows, and a second initramfs is built with
 #     --paramrescue (reproducible too; the option refuses to build without the
@@ -55,15 +55,15 @@
 #     follows is kept, a loader of the list of those left alone
 #     (--paramrescue-also) is left alone, a malformed length is refused.
 #
-#     The installer of the 64-bit system (t715.golden=1, a build with --golden
+#     The installer of the 64-bit system (t810.golden=1, a build with --golden
 #     DIR): a second synthetic disk (PARAM 8 MiB, SYSTEM with the Wi-Fi NVRAM
 #     and the Bluetooth patch RAM, CACHE 200 MiB as Android leaves it: one
 #     file system spanning the partition, USERDATA with omarchy-arm64.img
 #     and its .sha256 sidecar in media/0/linux; the image is an ext4 root
-#     tree carrying usr/lib/t715-golden/kernel.slot, a generation-0 slot).
+#     tree carrying usr/lib/t810-golden/kernel.slot, a generation-0 slot).
 #     Scenarios: the fresh install, the resume (the root is there already:
 #     the copy is skipped), the loader's hand-back (exit 99 after
-#     t715.failwait), the rescue (PARAM holds neither image: the loader is
+#     t810.failwait), the rescue (PARAM holds neither image: the loader is
 #     forged again from the root's saved stock PARAM), a PARAM whose archive
 #     is the stock one with non-zero bytes left after its end (installed all
 #     the same, the loader's zeros over them; the same tolerance in the
@@ -102,12 +102,12 @@
 #     root installed): a fake /sys/class/power_supply tree is built inside
 #     the chroot (a Battery supply and a Mains one), a background writer
 #     changes its capacity and online while the init runs.  Scenarios: the
-#     battery charges up to t715.chargemin and the tablet restarts into
+#     battery charges up to t810.chargemin and the tablet restarts into
 #     Omarchy (exit 99), the charger is unplugged and the tablet switches
-#     off (exit 96), the battery is already at t715.chargemin (exit 99 at
+#     off (exit 96), the battery is already at t810.chargemin (exit 99 at
 #     once), and the three cases where the charger mode does not run (no
-#     androidboot.mode=charger, t715.chargemin=0, no battery): the old
-#     hand-back, nothing written.  Invalid t715.chargemin/t715.chargepoll
+#     androidboot.mode=charger, t810.chargemin=0, no battery): the old
+#     hand-back, nothing written.  Invalid t810.chargemin/t810.chargepoll
 #     values are warned about and ignored, as in the badpath scenario.
 #
 # Usage: bash boot/tests/test_initramfs.sh
@@ -115,8 +115,8 @@
 set -euo pipefail
 
 BASE_IMAGE="debian@sha256:8c4733a92aacd0bcff3779eadc35a4a5147f36cb20a5fcb56504cbc740212259"
-TOOLS_IMAGE="t715-initramfs-tools:1"   # built by boot/build-initramfs.sh
-TEST_IMAGE="t715-initramfs-test:2"
+TOOLS_IMAGE="t810-initramfs-tools:1"   # built by boot/build-initramfs.sh
+TEST_IMAGE="t810-initramfs-test:2"
 
 # ===========================================================================
 # inside the container (Debian armhf, root, privileged)
@@ -172,16 +172,16 @@ wait_for() {  # LOGNAME TEXT SECONDS
 prepare_boot() {
   local r="$W/root-$1"
   ip link del usb0 2>/dev/null || true
-  ip link add usb0 type veth peer name t715host0
-  ip link set dev t715host0 up
+  ip link add usb0 type veth peer name t810host0
+  ip link set dev t810host0 up
   mkdir -p "$r"
   mount -t tmpfs -o mode=0755 "initrd-$1" "$r"
   (cd "$r" && gzip -dc "$CPIO" | cpio -idm --quiet --no-absolute-filenames)
-  if [[ -n "${2:-}" ]]; then printf '%s\n' "$2" >"$r/etc/t715-knobs"; fi
+  if [[ -n "${2:-}" ]]; then printf '%s\n' "$2" >"$r/etc/t810-knobs"; fi
   # Stand-in for the module tree of build-initramfs.sh --modules, named
   # after the running kernel as /init looks it up with uname -r.
   mkdir -p "$r/lib/modules/$(uname -r)/kernel"
-  printf '# t715 test tree\n' >"$r/lib/modules/$(uname -r)/modules.dep"
+  printf '# t810 test tree\n' >"$r/lib/modules/$(uname -r)/modules.dep"
 }
 # run_init NAME CMDLINE: run the unpacked /init as PID 1 of new PID + mount
 # namespaces, chrooted (output in $W/NAME.log, its exit status returned).
@@ -223,58 +223,58 @@ field() { # MOUNTPOINT FIELD(1=source 3=fstype 4=options)
     done </proc/mounts
 }
 has_opt() { case ",$(field "$1" 4)," in *,"$2",*) return 0 ;; esac; return 1; }
-LOOP=$(field /run/t715/lower 1)
-UD=$(field /run/t715/userdata 1)
+LOOP=$(field /run/t810/lower 1)
+UD=$(field /run/t810/userdata 1)
 check "running as PID 1" '[ "$$" = 1 ]'
 if [ "$(field / 3)" = overlay ]; then
 echo "T715TEST mode=image loop=$LOOP userdata=$UD"
-check "/ is the t715 overlay, read-write" '[ "$(field / 1)" = t715-root ] && [ "$(field / 3)" = overlay ] && has_opt / rw'
-check "image mounted ro at /run/t715/lower" '[ "$(field /run/t715/lower 3)" = ext4 ] && has_opt /run/t715/lower ro'
-check "upper layer on tmpfs /run/t715/rw" '[ "$(field /run/t715/rw 3)" = tmpfs ]'
-check "USERDATA mounted ro at /run/t715/userdata" '[ "$(field /run/t715/userdata 3)" = ext4 ] && has_opt /run/t715/userdata ro'
-check "USERDATA without journal replay" 'has_opt /run/t715/userdata norecovery || has_opt /run/t715/userdata noload'
-check "USERDATA nosuid,nodev,noexec" 'has_opt /run/t715/userdata nosuid && has_opt /run/t715/userdata nodev && has_opt /run/t715/userdata noexec'
+check "/ is the t810 overlay, read-write" '[ "$(field / 1)" = t810-root ] && [ "$(field / 3)" = overlay ] && has_opt / rw'
+check "image mounted ro at /run/t810/lower" '[ "$(field /run/t810/lower 3)" = ext4 ] && has_opt /run/t810/lower ro'
+check "upper layer on tmpfs /run/t810/rw" '[ "$(field /run/t810/rw 3)" = tmpfs ]'
+check "USERDATA mounted ro at /run/t810/userdata" '[ "$(field /run/t810/userdata 3)" = ext4 ] && has_opt /run/t810/userdata ro'
+check "USERDATA without journal replay" 'has_opt /run/t810/userdata norecovery || has_opt /run/t810/userdata noload'
+check "USERDATA nosuid,nodev,noexec" 'has_opt /run/t810/userdata nosuid && has_opt /run/t810/userdata nodev && has_opt /run/t810/userdata noexec'
 check "USERDATA block device read-only (BLKROSET)" '[ "$(blockdev --getro "$UD")" = 1 ]'
 check "loop device read-only" '[ "$(cat /sys/block/${LOOP#/dev/}/ro)" = 1 ]'
-check "write to USERDATA refused" '! touch /run/t715/userdata/t715-write-test'
-check "rw remount of USERDATA refused" '! mount -o remount,rw /run/t715/userdata'
-check "USERDATA still read-only after that" 'has_opt /run/t715/userdata ro'
+check "write to USERDATA refused" '! touch /run/t810/userdata/t810-write-test'
+check "rw remount of USERDATA refused" '! mount -o remount,rw /run/t810/userdata'
+check "USERDATA still read-only after that" 'has_opt /run/t810/userdata ro'
 check "image content visible" '[ "$(cat /etc/lower-marker)" = "fake rootfs" ]'
-check "module tree installed in the root" '[ "$(cat "/lib/modules/$(uname -r)/modules.dep")" = "# t715 test tree" ]'
-check "module tree in the tmpfs layer, not the image" '[ ! -e /run/t715/lower/lib/modules ]'
-check "root writable" 'echo t715 >/etc/overlay-test && [ "$(cat /etc/overlay-test)" = t715 ]'
-check "writes land in the tmpfs, not the image" '[ -e /run/t715/rw/upper/etc/overlay-test ] && [ ! -e /run/t715/lower/etc/overlay-test ]'
+check "module tree installed in the root" '[ "$(cat "/lib/modules/$(uname -r)/modules.dep")" = "# t810 test tree" ]'
+check "module tree in the tmpfs layer, not the image" '[ ! -e /run/t810/lower/lib/modules ]'
+check "root writable" 'echo t810 >/etc/overlay-test && [ "$(cat /etc/overlay-test)" = t810 ]'
+check "writes land in the tmpfs, not the image" '[ -e /run/t810/rw/upper/etc/overlay-test ] && [ ! -e /run/t810/lower/etc/overlay-test ]'
 else
-read -r _ _ P _ </.t715-persist
+read -r _ _ P _ </.t810-persist
 P=${P%,}
 echo "T715TEST mode=persist root=$P userdata=$UD"
-check "/ is a read-write ext4 persistent root" '[ "$(field / 3)" = ext4 ] && has_opt / rw && [ -f /.t715-persist ]'
+check "/ is a read-write ext4 persistent root" '[ "$(field / 3)" = ext4 ] && has_opt / rw && [ -f /.t810-persist ]'
 check "root keeps exec, suid and devices" '! has_opt / noexec && ! has_opt / nosuid && ! has_opt / nodev'
-check "USERDATA mounted rw at /run/t715/userdata" '[ "$(field /run/t715/userdata 3)" = ext4 ] && has_opt /run/t715/userdata rw'
-check "USERDATA errors=remount-ro" 'has_opt /run/t715/userdata errors=remount-ro'
-check "USERDATA view nosuid,nodev,noexec" 'has_opt /run/t715/userdata nosuid && has_opt /run/t715/userdata nodev && has_opt /run/t715/userdata noexec'
+check "USERDATA mounted rw at /run/t810/userdata" '[ "$(field /run/t810/userdata 3)" = ext4 ] && has_opt /run/t810/userdata rw'
+check "USERDATA errors=remount-ro" 'has_opt /run/t810/userdata errors=remount-ro'
+check "USERDATA view nosuid,nodev,noexec" 'has_opt /run/t810/userdata nosuid && has_opt /run/t810/userdata nodev && has_opt /run/t810/userdata noexec'
 check "USERDATA block device writable" '[ "$(blockdev --getro "$UD")" = 0 ]'
-check "the root is USERDATA/$P" 'echo "$$" >/t715-probe && [ "$(cat "/run/t715/userdata/$P/t715-probe")" = 1 ]'
-check "no image attached" '! grep -q " /run/t715/lower " /proc/mounts'
+check "the root is USERDATA/$P" 'echo "$$" >/t810-probe && [ "$(cat "/run/t810/userdata/$P/t810-probe")" = 1 ]'
+check "no image attached" '! grep -q " /run/t810/lower " /proc/mounts'
 check "seeded image content" '[ "$(cat /etc/lower-marker)" = "fake rootfs" ]'
 check "/mnt created empty" '[ -d /mnt ] && [ -z "$(ls -A /mnt)" ]'
 check "lost+found not copied" '[ ! -e /lost+found ]'
-check "module tree installed with its stamp" '[ "$(cat "/lib/modules/$(uname -r)/modules.dep")" = "# t715 test tree" ] && [ -s "/lib/modules/$(uname -r)/.t715-initramfs" ]'
-check "e2fsck log kept in /run" '[ -f /run/t715/e2fsck.log ]'
-b=$(cat /var/t715-boots 2>/dev/null)
+check "module tree installed with its stamp" '[ "$(cat "/lib/modules/$(uname -r)/modules.dep")" = "# t810 test tree" ] && [ -s "/lib/modules/$(uname -r)/.t810-initramfs" ]'
+check "e2fsck log kept in /run" '[ -f /run/t810/e2fsck.log ]'
+b=$(cat /var/t810-boots 2>/dev/null)
 b=$((${b:-0} + 1))
-echo "$b" >/var/t715-boots
+echo "$b" >/var/t810-boots
 echo "T715TEST boots=$b"
 fi
-check "USERDATA files readable" '[ "$(cat /run/t715/userdata/media/0/Download/notes.txt)" = "synthetic owner file" ]'
+check "USERDATA files readable" '[ "$(cat /run/t810/userdata/media/0/Download/notes.txt)" = "synthetic owner file" ]'
 check "/dev /proc /sys /run moved into the new root" '[ "$(field /dev 3)" = devtmpfs ] && [ "$(field /proc 3)" = proc ] && [ "$(field /sys 3)" = sysfs ] && [ "$(field /run 3)" = tmpfs ]'
 check "/dev/pts mounted" '[ "$(field /dev/pts 3)" = devpts ]'
-check "t715.modblacklist written to /run/modprobe.d" 'grep -qx "blacklist pci_exynos" /run/modprobe.d/t715-knob-blacklist.conf && grep -qx "blacklist brcmfmac" /run/modprobe.d/t715-knob-blacklist.conf'
-check "t715.autotest unit runs the script from USERDATA" 'grep -qx "ExecStart=/bin/sh /run/t715/userdata/media/0/linux/t715-autotest.sh" /run/systemd/system/t715-autotest.service && grep -qx "Type=simple" /run/systemd/system/t715-autotest.service'
-check "t715.autotest unit enabled" '[ "$(readlink /run/systemd/system/multi-user.target.wants/t715-autotest.service)" = ../t715-autotest.service ]'
-check "t715.autotest forwards the journal to the kernel log" 'grep -qx "ForwardToKMsg=yes" /run/systemd/journald.conf.d/90-t715-kmsg.conf'
-check "no knob file in the root's /etc" '[ ! -e /etc/modprobe.d/t715-knob-blacklist.conf ] && [ ! -e /etc/systemd/system/t715-autotest.service ]'
-check "initramfs log kept in /run" 'grep -q "exec switch_root" /run/t715/initramfs.log'
+check "t810.modblacklist written to /run/modprobe.d" 'grep -qx "blacklist pci_exynos" /run/modprobe.d/t810-knob-blacklist.conf && grep -qx "blacklist brcmfmac" /run/modprobe.d/t810-knob-blacklist.conf'
+check "t810.autotest unit runs the script from USERDATA" 'grep -qx "ExecStart=/bin/sh /run/t810/userdata/media/0/linux/t810-autotest.sh" /run/systemd/system/t810-autotest.service && grep -qx "Type=simple" /run/systemd/system/t810-autotest.service'
+check "t810.autotest unit enabled" '[ "$(readlink /run/systemd/system/multi-user.target.wants/t810-autotest.service)" = ../t810-autotest.service ]'
+check "t810.autotest forwards the journal to the kernel log" 'grep -qx "ForwardToKMsg=yes" /run/systemd/journald.conf.d/90-t810-kmsg.conf'
+check "no knob file in the root's /etc" '[ ! -e /etc/modprobe.d/t810-knob-blacklist.conf ] && [ ! -e /etc/systemd/system/t810-autotest.service ]'
+check "initramfs log kept in /run" 'grep -q "exec switch_root" /run/t810/initramfs.log'
 check "debug interface gone" '! ip link show usb0'
 check "no telnetd/udhcpd left" '! grep -qsxE "telnetd|udhcpd" /proc/[0-9]*/comm'
 # Every process but PID 1 (zombies aside) must be gone; no fork here.
@@ -368,9 +368,9 @@ detach_disk() {
 # --- scenarios ---------------------------------------------------------------
 
 scenario_shell() {
-  echo "--- scenario: t715.shell=1 t715.telnet=1 (debug link, DHCP, telnet, then continue)"
+  echo "--- scenario: t810.shell=1 t810.telnet=1 (debug link, DHCP, telnet, then continue)"
   prepare_boot shell
-  run_init shell "t715.shell=1 t715.telnet=1 t715.rootwait=30 t715.failwait=120 t715.modblacklist=pci_exynos,brcmfmac t715.autotest=1" &
+  run_init shell "t810.shell=1 t810.telnet=1 t810.rootwait=30 t810.failwait=120 t810.modblacklist=pci_exynos,brcmfmac t810.autotest=1" &
   BOOT_PID=$!
   if ! wait_for shell "staying in the initramfs" 240; then
     ko "initramfs reached the shell-mode wait"; show_log shell
@@ -392,7 +392,7 @@ exit 0
 EOF
   chmod 0755 "$W/dhcp.sh"
   local lease
-  lease=$(timeout 60 "$BB" udhcpc -i t715host0 -f -q -n -t 5 -T 3 -s "$W/dhcp.sh" 2>/dev/null \
+  lease=$(timeout 60 "$BB" udhcpc -i t810host0 -f -q -n -t 5 -T 3 -s "$W/dhcp.sh" 2>/dev/null \
     | awk '/^LEASE/ {print $2, $3}') || true
   case "$lease" in
     "172.16.42."[2-9]" 255.255.255.0" | "172.16.42.10 255.255.255.0") ok "DHCP lease in 172.16.42.2-10 ($lease)" ;;
@@ -403,7 +403,7 @@ EOF
   # 42TELNET / RO2DENIED / UD1MOUNTED.
   # shellcheck disable=SC2016  # expanded by the remote shell
   { printf '%s\n' 'echo $((6*7))TELNET' \
-      'touch /userdata/t715-probe 2>/dev/null || echo RO$((1+1))DENIED' \
+      'touch /userdata/t810-probe 2>/dev/null || echo RO$((1+1))DENIED' \
       'grep -c " /userdata ext4 ro," /proc/mounts | sed s/^/UD/ | sed s/$/MOUNTED/' 'exit'
     sleep 8; } | timeout 30 "$BB" nc 172.16.42.1 23 >"$W/telnet.out" 2>&1 || true
   check "telnet debug shell answers" grep -q 42TELNET "$W/telnet.out"
@@ -413,17 +413,17 @@ EOF
   # A debug-shell leftover immune to the hang-up: the hand-over must kill it.
   cat >"$W/root-shell/tmp/plant.sh" <<'EOF'
 trap '' HUP
-echo $$ >/tmp/t715-leftover.pid
+echo $$ >/tmp/t810-leftover.pid
 exec sleep 600
 EOF
   { printf '%s\n' 'sh /tmp/plant.sh &' 'exit'; sleep 4; } \
     | timeout 15 "$BB" nc 172.16.42.1 23 >/dev/null 2>&1 || true
   # shellcheck disable=SC2016  # expanded by the remote shell
-  { printf '%s\n' 'kill -0 "$(cat /tmp/t715-leftover.pid)" && echo ALIVE$((2+3))' 'exit'; sleep 4; } \
+  { printf '%s\n' 'kill -0 "$(cat /tmp/t810-leftover.pid)" && echo ALIVE$((2+3))' 'exit'; sleep 4; } \
     | timeout 15 "$BB" nc 172.16.42.1 23 >"$W/telnet2.out" 2>&1 || true
   check "leftover process planted from the debug shell, survives its hang-up" grep -q ALIVE5 "$W/telnet2.out"
 
-  touch "$W/root-shell/tmp/t715-continue"
+  touch "$W/root-shell/tmp/t810-continue"
   local rc=0
   wait "$BOOT_PID" || rc=$?
   BOOT_PID=""
@@ -441,7 +441,7 @@ scenario_direct() {
   echo "--- scenario: default boot (no shell, no telnet)"
   prepare_boot direct
   local rc=0
-  run_init direct "t715.rootwait=30 t715.modblacklist=pci_exynos,brcmfmac t715.autotest=1 t715.quiet=1" &
+  run_init direct "t810.rootwait=30 t810.modblacklist=pci_exynos,brcmfmac t810.autotest=1 t810.quiet=1" &
   BOOT_PID=$!
   # Probe while the initramfs is up: an unattended boot reaches the
   # hand-over within seconds of "debug link up", which deletes usb0, so
@@ -467,10 +467,10 @@ scenario_direct() {
   check "BLKROSET logged" log_has direct "set read-only (BLKROSET)"
   check "rootfs.select followed" log_has direct "rootfs.select: booting rootfs-alt.img"
   check "selected image attached" log_has direct "root image media/0/linux/rootfs-alt.img:"
-  check "t715.quiet=1 read" log_has direct "t715.quiet: console loglevel 3, VT cleared"
+  check "t810.quiet=1 read" log_has direct "t810.quiet: console loglevel 3, VT cleared"
   check "knobs defaults logged" log_has direct "telnet=0 failreboot=1"
-  check "telnet shell off by default, log says so" log_has direct "telnet shell off (t715.telnet=1 turns it on)"
-  check "no shell on the debug link by default" log_has direct "no shell (t715.telnet=0)"
+  check "telnet shell off by default, log says so" log_has direct "telnet shell off (t810.telnet=1 turns it on)"
+  check "no shell on the debug link by default" log_has direct "no shell (t810.telnet=0)"
   check "DHCP server still up by default" log_has direct "DHCP 172.16.42.2-172.16.42.10, no shell"
   [[ $rc -eq 0 ]] || show_log direct
   detach_inner_loops
@@ -479,16 +479,16 @@ scenario_direct() {
 
 scenario_missing() {
   echo "--- scenario: missing image, knobs file + cmdline override"
-  prepare_boot missing "t715.failwait=2 t715.rootwait=99"
+  prepare_boot missing "t810.failwait=2 t810.rootwait=99"
   local rc=0
-  run_init missing "t715.rootimg=media/0/linux/nope.img t715.rootwait=30" || rc=$?
+  run_init missing "t810.rootimg=media/0/linux/nope.img t810.rootwait=30" || rc=$?
   check "rebooted after failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "knobs: file + cmdline merged" log_has missing "rootimg=media/0/linux/nope.img shell=0 failwait=2s rootwait=30s"
-  check "t715.rootimg= wins over rootfs.select" sh -c "! grep -q 'rootfs.select: booting' '$W/missing.log'"
+  check "t810.rootimg= wins over rootfs.select" sh -c "! grep -q 'rootfs.select: booting' '$W/missing.log'"
   check "reason logged" log_has missing "ERROR: root image 'media/0/linux/nope.img' not found in USERDATA"
   check "missing component logged" log_has missing "first missing path component: media/0/linux/nope.img"
-  check "failure said on screen" log_has missing "t715-say: Omarchy could not start: the Linux image file is missing."
-  check "rebooting-in-N said on screen" log_has missing "t715-say: rebooting in 2 seconds"
+  check "failure said on screen" log_has missing "t810-say: Omarchy could not start: the Linux image file is missing."
+  check "rebooting-in-N said on screen" log_has missing "t810-say: rebooting in 2 seconds"
   check "debug shell offered" log_has missing "boot stopped: debug shell on telnet 172.16.42.1 for 2s"
   check "reboot logged" log_has missing "rebooting (reboot -f)"
   check "owner's files not listed" sh -c "! grep -qE 'DCIM|Download|notes.txt' '$W/missing.log'"
@@ -497,29 +497,29 @@ scenario_missing() {
 }
 
 scenario_failwait_screen() {
-  echo "--- scenario: t715.failreboot=0 (failure waits on screen, exit 97)"
+  echo "--- scenario: t810.failreboot=0 (failure waits on screen, exit 97)"
   prepare_boot fwait
   local rc=0
-  run_init fwait "t715.rootimg=media/0/linux/nope.img t715.rootwait=30 t715.failreboot=0" || rc=$?
-  check "exit 97 with t715.failreboot=0 (got $rc)" test "$rc" -eq 97
-  check "failure reason said on screen" log_has fwait "t715-say: Omarchy could not start: the Linux image file is missing. Hold Power and Volume down to restart."
-  check "waiting line said on screen" log_has fwait "t715-say: waiting: hold Power and Volume down to restart"
+  run_init fwait "t810.rootimg=media/0/linux/nope.img t810.rootwait=30 t810.failreboot=0" || rc=$?
+  check "exit 97 with t810.failreboot=0 (got $rc)" test "$rc" -eq 97
+  check "failure reason said on screen" log_has fwait "t810-say: Omarchy could not start: the Linux image file is missing. Hold Power and Volume down to restart."
+  check "waiting line said on screen" log_has fwait "t810-say: waiting: hold Power and Volume down to restart"
   check "no reboot timer" sh -c "! grep -q 'boot stopped: debug shell on telnet' '$W/fwait.log'"
   [[ $rc -eq 97 ]] || show_log fwait
   ip link del usb0 2>/dev/null || true
 }
 
 scenario_badpath() {
-  echo "--- scenario: invalid t715.rootimg"
+  echo "--- scenario: invalid t810.rootimg"
   prepare_boot badpath
   local rc=0
-  run_init badpath "t715.rootimg=media/../../etc/passwd t715.failwait=1 t715.modblacklist=../x t715.chargemin=abc t715.chargemin=101 t715.chargepoll=0" || rc=$?
+  run_init badpath "t810.rootimg=media/../../etc/passwd t810.failwait=1 t810.modblacklist=../x t810.chargemin=abc t810.chargemin=101 t810.chargepoll=0" || rc=$?
   check "rebooted (exit 99, got $rc)" test "$rc" -eq 99
-  check "path refused" log_has badpath "ERROR: invalid t715.rootimg"
-  check "invalid t715.modblacklist ignored" log_has badpath "ignoring invalid 't715.modblacklist=../x'"
-  check "invalid t715.chargemin=abc ignored" log_has badpath "ignoring invalid 't715.chargemin=abc'"
-  check "invalid t715.chargemin=101 ignored" log_has badpath "ignoring invalid 't715.chargemin=101'"
-  check "invalid t715.chargepoll=0 ignored" log_has badpath "ignoring invalid 't715.chargepoll=0'"
+  check "path refused" log_has badpath "ERROR: invalid t810.rootimg"
+  check "invalid t810.modblacklist ignored" log_has badpath "ignoring invalid 't810.modblacklist=../x'"
+  check "invalid t810.chargemin=abc ignored" log_has badpath "ignoring invalid 't810.chargemin=abc'"
+  check "invalid t810.chargemin=101 ignored" log_has badpath "ignoring invalid 't810.chargemin=101'"
+  check "invalid t810.chargepoll=0 ignored" log_has badpath "ignoring invalid 't810.chargepoll=0'"
   check "chargemin and chargepoll logged at their defaults" log_has badpath "chargemin=10 chargepoll=30s"
   check "USERDATA never mounted" sh -c "! grep -q 'mounted ro,noload' '$W/badpath.log'"
   [[ $rc -eq 99 ]] || show_log badpath
@@ -559,16 +559,16 @@ prepare_rescue_boot() {  # NAME [KNOBS]: as prepare_boot, with the rescue's init
 }
 # Every scenario: the root image is missing, so a boot that goes on past the
 # rescue ends in the failure path after 2 s (exit 99).
-PR_FAIL="t715.rootimg=media/0/linux/nope.img t715.rootwait=30 t715.failwait=2"
+PR_FAIL="t810.rootimg=media/0/linux/nope.img t810.rootwait=30 t810.failwait=2"
 
 scenario_param_off() {
-  echo "--- scenario: t715.paramrescue=0: PARAM is never touched"
+  echo "--- scenario: t810.paramrescue=0: PARAM is never touched"
   set_param_other
-  prepare_rescue_boot proof "t715.paramrescue=0"
+  prepare_rescue_boot proof "t810.paramrescue=0"
   local rc=0
   run_init proof "$PR_FAIL" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
-  check "nothing done" sh -c "! grep -q 't715.paramrescue: ' '$W/proof.log'"
+  check "nothing done" sh -c "! grep -q 't810.paramrescue: ' '$W/proof.log'"
   check "PARAM still holds the other content" param_is "$W/param-other.img"
   [[ $rc -eq 99 ]] || show_log proof
   ip link del usb0 2>/dev/null || true
@@ -581,7 +581,7 @@ scenario_param_stock() {
   local rc=0
   run_init prstock "$PR_FAIL" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
-  check "the knob is on by default with --paramrescue" grep -qx t715.paramrescue=1 "$W/root-prstock/etc/t715-knobs"
+  check "the knob is on by default with --paramrescue" grep -qx t810.paramrescue=1 "$W/root-prstock/etc/t810-knobs"
   check "logged: the stock image, nothing done" log_has prstock "bytes of PARAM (/dev/loop0p4) hold the stock image, no loader: nothing to do"
   check "PARAM still holds the stock image" param_is /t/param-stock.img
   [[ $rc -eq 99 ]] || show_log prstock
@@ -608,12 +608,12 @@ scenario_param_unknown() {
   local rc=0
   run_init prunknown "$PR_FAIL" || rc=$?
   check "exit 98: the restart after the write (got $rc)" test "$rc" -eq 98
-  check "said on screen: writing it back" log_has prunknown "t715-say: Rescue: PARAM does not hold the loader known to work. Writing it back."
-  check "said on screen: back in PARAM, restarting" log_has prunknown "t715-say: Rescue: the loader known to work is back in PARAM. Restarting."
+  check "said on screen: writing it back" log_has prunknown "t810-say: Rescue: PARAM does not hold the loader known to work. Writing it back."
+  check "said on screen: back in PARAM, restarting" log_has prunknown "t810-say: Rescue: the loader known to work is back in PARAM. Restarting."
   check "logged: PARAM holds neither, writing the loader" log_has prunknown "bytes of PARAM (/dev/loop0p4) read back"
   check "logged: neither image, writing the loader" log_has prunknown "neither the loader known to work nor the stock image, writing the loader"
   check "logged: where PARAM differs" log_has prunknown "differ from the loader, the first at byte"
-  check "logged: reads back, restarting" log_has prunknown "t715.paramrescue: PARAM reads back as the loader known to work: restarting"
+  check "logged: reads back, restarting" log_has prunknown "t810.paramrescue: PARAM reads back as the loader known to work: restarting"
   check "the failure path was not reached" sh -c "! grep -q 'boot stopped' '$W/prunknown.log'"
   check "PARAM now holds the loader known to work" param_is /t/param-known.img
   [[ $rc -eq 98 ]] || show_log prunknown
@@ -625,9 +625,9 @@ scenario_param_nofiles() {
   set_param_other
   prepare_boot prnofiles
   local rc=0
-  run_init prnofiles "$PR_FAIL t715.paramrescue=1" || rc=$?
+  run_init prnofiles "$PR_FAIL t810.paramrescue=1" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
-  check "logged: a file lacks, nothing done" log_has prnofiles "t715.paramrescue: /lib/t715-paramrescue lacks a file, nothing done"
+  check "logged: a file lacks, nothing done" log_has prnofiles "t810.paramrescue: /lib/t810-paramrescue lacks a file, nothing done"
   check "PARAM still holds the other content" param_is "$W/param-other.img"
   [[ $rc -eq 99 ]] || show_log prnofiles
   ip link del usb0 2>/dev/null || true
@@ -637,11 +637,11 @@ scenario_param_wrongimage() {
   echo "--- scenario: the image is not the one loader.sha256 announces"
   set_param_other
   prepare_rescue_boot prwrong
-  printf '%064d\n' 0 >"$W/root-prwrong/lib/t715-paramrescue/loader.sha256"
+  printf '%064d\n' 0 >"$W/root-prwrong/lib/t810-paramrescue/loader.sha256"
   local rc=0
   run_init prwrong "$PR_FAIL" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
-  check "logged: not the announced image, nothing done" log_has prwrong "t715.paramrescue: param.img.gz is not the image loader.sha256 announces, nothing done"
+  check "logged: not the announced image, nothing done" log_has prwrong "t810.paramrescue: param.img.gz is not the image loader.sha256 announces, nothing done"
   check "PARAM still holds the other content" param_is "$W/param-other.img"
   [[ $rc -eq 99 ]] || show_log prwrong
   ip link del usb0 2>/dev/null || true
@@ -656,8 +656,8 @@ scenario_param_ro() {
   run_init prro "$PR_FAIL" || rc=$?
   blockdev --setrw "$(node "$OUTER")"
   check "exit 99: the failure path after the failed write (got $rc)" test "$rc" -eq 99
-  check "said on screen: could not be restored" log_has prro "t715-say: Rescue: PARAM could not be restored. Hold Power and Volume down to restart."
-  check "logged: the write failed" log_has prro "ERROR: t715.paramrescue: the write to"
+  check "said on screen: could not be restored" log_has prro "t810-say: Rescue: PARAM could not be restored. Hold Power and Volume down to restart."
+  check "logged: the write failed" log_has prro "ERROR: t810.paramrescue: the write to"
   check "PARAM still holds the other content" param_is "$W/param-other.img"
   [[ $rc -eq 99 ]] || show_log prro
   ip link del usb0 2>/dev/null || true
@@ -673,7 +673,7 @@ scenario_param_roflag() {
   run_init prflag "$PR_FAIL" || rc=$?
   blockdev --setrw "$(param_dev)"
   check "exit 98: the restart after the write (got $rc)" test "$rc" -eq 98
-  check "logged: made writable" log_has prflag "t715.paramrescue: PARAM was read-only, made writable"
+  check "logged: made writable" log_has prflag "t810.paramrescue: PARAM was read-only, made writable"
   check "PARAM now holds the loader known to work" param_is /t/param-known.img
   [[ $rc -eq 98 ]] || show_log prflag
   ip link del usb0 2>/dev/null || true
@@ -762,12 +762,12 @@ scenario_param_extent_bad() {
   echo "--- scenario: extent: the loader's length is not a number: nothing done"
   set_param_other
   RESCUE_CPIO=/t/initramfs-rescue-extent.cpio.gz prepare_rescue_boot extbad
-  printf 'abc\n' >"$W/root-extbad/lib/t715-paramrescue/extent"
+  printf 'abc\n' >"$W/root-extbad/lib/t810-paramrescue/extent"
   local rc=0
   run_init extbad "$PR_FAIL" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: the length is not a number, nothing done" \
-    log_has extbad "t715.paramrescue: the loader's length is not a number ('abc'), nothing done"
+    log_has extbad "t810.paramrescue: the loader's length is not a number ('abc'), nothing done"
   check "PARAM still holds the other content" param_is "$W/param-other.img"
   [[ $rc -eq 99 ]] || show_log extbad
   ip link del usb0 2>/dev/null || true
@@ -789,14 +789,14 @@ PARTS
   local rc=0
   run_init prnopart "$PR_FAIL" || rc=$?
   check "the boot went on to the failure path (exit 99, got $rc)" test "$rc" -eq 99
-  check "logged: no single partition named PARAM, nothing done" log_has prnopart "t715.paramrescue: no single partition named PARAM (none), nothing done"
+  check "logged: no single partition named PARAM, nothing done" log_has prnopart "t810.paramrescue: no single partition named PARAM (none), nothing done"
   [[ $rc -eq 99 ]] || show_log prnopart
   ip link del usb0 2>/dev/null || true
   detach_disk
 }
 
 # ===========================================================================
-# the installer of the 64-bit system (t715.golden): its fixtures, helpers
+# the installer of the 64-bit system (t810.golden): its fixtures, helpers
 # and scenarios.  Everything here is synthetic; the golden directory and the
 # PARAM images were generated on the host by python3 (boot/golden/check-param.py's
 # forge gives loader.sha256 and param-loader.img), and are mounted read-only
@@ -806,7 +806,7 @@ GF=/t/golden-fixtures
 GOLDEN_CPIO=/t/initramfs-golden.cpio.gz
 GEXTENT=7340032                    # the fixtures' extent (the loader's part of PARAM)
 GSLOT_SECTORS=140                  # the fixtures' kernel.slot: 71680 bytes = 140 sectors
-GOLD_CMD="androidboot.bootloader=T715XXU2CRH1 t715.golden=1 t715.rootwait=30 t715.failwait=2"
+GOLD_CMD="androidboot.bootloader=T810XXS2DTK2 t810.golden=1 t810.rootwait=30 t810.failwait=2"
 
 prepare_golden_boot() {  # NAME [KNOBS]: as prepare_boot, with the golden initramfs
   local cpio=$CPIO
@@ -870,19 +870,19 @@ gwith_userdata() {
 }
 # gplant_root KIND [SAVED_PARAM]: hand-plant an installed root on USERDATA, as
 # scenario 1's seed leaves it (the marker, the kernel's slot); with KIND=golden,
-# also the .t715-golden marker and the saved stock PARAM (the rescue's),
+# also the .t810-golden marker and the saved stock PARAM (the rescue's),
 # SAVED_PARAM by default $GF/param-stock.img.
 gplant_root() {
   # shellcheck disable=SC2016  # expanded by the sh -c script
   gwith_userdata sh -c '
     set -e
-    mkdir -p "$1/omarchy-arm64/usr/lib/t715-golden" "$1/omarchy-arm64/var/lib/t715"
-    printf "persistent root omarchy-arm64, installed from omarchy-arm64.img\ninstaller 9.9.9-test, kernel t715-test\n" >"$1/omarchy-arm64/.t715-persist"
-    cp "$2/kernel.slot" "$1/omarchy-arm64/usr/lib/t715-golden/kernel.slot"
+    mkdir -p "$1/omarchy-arm64/usr/lib/t810-golden" "$1/omarchy-arm64/var/lib/t810"
+    printf "persistent root omarchy-arm64, installed from omarchy-arm64.img\ninstaller 9.9.9-test, kernel t810-test\n" >"$1/omarchy-arm64/.t810-persist"
+    cp "$2/kernel.slot" "$1/omarchy-arm64/usr/lib/t810-golden/kernel.slot"
     if [ "$3" = golden ]; then
-      echo "Omarchy for the Galaxy Tab S2, 64 bits: installer 9.9.9-test" >"$1/omarchy-arm64/.t715-golden"
-      cp "${4:-$2/param-stock.img}" "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img"
-      chmod 0600 "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img"
+      echo "Omarchy for the Galaxy Tab S2, 64 bits: installer 9.9.9-test" >"$1/omarchy-arm64/.t810-golden"
+      cp "${4:-$2/param-stock.img}" "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img"
+      chmod 0600 "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img"
     fi
   ' sh "$W/gud" "$GF" "$1" "${2:-}"
 }
@@ -934,7 +934,7 @@ gplant_big() { gwith_userdata sh "$W/gbig.sh" "$W/gud"; }
 # notcarried, fresh, badcopy).
 gcarry() { gwith_userdata sh "$W/gcarry.sh" "$W/gud" "$1"; }
 # gno_carry_mark: no carry mark left on USERDATA.
-gno_carry_mark() { gwith_userdata test ! -e "$W/gud/.omarchy-arm64.t715-carry"; }
+gno_carry_mark() { gwith_userdata test ! -e "$W/gud/.omarchy-arm64.t810-carry"; }
 # gfill_userdata: eat the golden disk's USERDATA's free space until under
 # 1 MiB is left (the reinstall's space refusal, whatever the image's use).
 gfill_userdata() { gwith_userdata sh "$W/gfill.sh" "$W/gud"; }
@@ -943,9 +943,9 @@ gfill_userdata() { gwith_userdata sh "$W/gfill.sh" "$W/gud"; }
 gmarker_ok() {  # ROOT (a path inside $W/gud)
   # shellcheck disable=SC2016  # expanded by the sh -c script
   gwith_userdata sh -c '
-    [ -f "$1/.t715-golden" ] &&
-    [ "$(cat "$1/.t715-golden")" = "Omarchy for the Galaxy Tab S2, 64 bits: installer 9.9.9-test" ] &&
-    [ -f "$1/.t715-persist" ]
+    [ -f "$1/.t810-golden" ] &&
+    [ "$(cat "$1/.t810-golden")" = "Omarchy for the Galaxy Tab S2, 64 bits: installer 9.9.9-test" ] &&
+    [ -f "$1/.t810-persist" ]
   ' sh "$W/gud/$1"
 }
 
@@ -972,7 +972,7 @@ make_golden_fixtures() {
   # USERDATA after the seed.
   local t="$W/gtree" long
   mkdir -p "$t/usr/bin" "$t/usr/lib/systemd" "$t/usr/lib/firmware/brcm" \
-    "$t/usr/lib/t715-golden" "$t/mnt" "$t/etc" "$t/home/alarm" "$t/one" "$t/two"
+    "$t/usr/lib/t810-golden" "$t/mnt" "$t/etc" "$t/home/alarm" "$t/one" "$t/two"
   long="$t/usr/share/doc/$(printf 'a%.0s' $(seq 80))"   # a path over 100 characters
   mkdir -p "$long"
   # an ELF whose e_machine (byte 18) is 0xb7: AArch64
@@ -985,7 +985,7 @@ make_golden_fixtures() {
   ln "$t/one/data.bin" "$t/two/data.bin"                 # one file, two top-level directories
   echo doc >"$long/file.txt"
   chown -R 1000:1000 "$t/home/alarm"
-  cp "$GF/kernel.slot" "$t/usr/lib/t715-golden/kernel.slot"
+  cp "$GF/kernel.slot" "$t/usr/lib/t810-golden/kernel.slot"
   # The image's own copies of what a reinstall carries over (the reinstall
   # scenarios): the accounts, with the user of uid 1000 named owner (not
   # alarm: the carry reads the name from the kept root's etc/passwd), and
@@ -1081,9 +1081,9 @@ EOF
   cat >"$W/gcheck-tree.sh" <<'EOF'
 set -e
 r=$1/omarchy-arm64
-[ -f "$r/.t715-persist" ] && [ -f "$r/.t715-golden" ]
-[ ! -e "$1/.omarchy-arm64.t715-seed" ]
-grep -qx 'persistent root omarchy-arm64, installed from omarchy-arm64.img' "$r/.t715-persist"
+[ -f "$r/.t810-persist" ] && [ -f "$r/.t810-golden" ]
+[ ! -e "$1/.omarchy-arm64.t810-seed" ]
+grep -qx 'persistent root omarchy-arm64, installed from omarchy-arm64.img' "$r/.t810-persist"
 [ "$(stat -c %u:%g "$r/home/alarm")" = 1000:1000 ]
 [ "$(stat -c %a "$r/usr/bin/setuid-helper")" = 4755 ]
 [ "$(readlink "$r/usr/bin/init")" = ../lib/systemd/systemd ]
@@ -1102,7 +1102,7 @@ set -e
 free=$(df -Pk "$1" | awk 'NR == 2 {print $4}')
 want=$((free - 512))
 if [ "$want" -gt 0 ]; then
-  dd if=/dev/zero of="$1/t715-fill" bs=1024 count="$want" status=none
+  dd if=/dev/zero of="$1/t810-fill" bs=1024 count="$want" status=none
   sync
 fi
 [ "$(df -Pk "$1" | awk 'NR == 2 {print $4}')" -lt 1024 ]
@@ -1227,7 +1227,7 @@ shadow)
   printf '%s\n' 'root:$6$kept$root:20500::::::' 'bin:!*:20400::::::' \
     'owner:$6$kept$owner-pin:20500:0:99999:7:::' 'newsvc:!*:20400::::::' | cmp -s - "$r/etc/shadow"
   [ "$(stat -c %u:%g:%a "$r/etc/shadow")" = 0:0:600 ]
-  [ ! -e "$r/etc/shadow.t715-carry" ]
+  [ ! -e "$r/etc/shadow.t810-carry" ]
   cmp -s "$r/etc/passwd" "$g/etc/passwd"
   ;;
 firstrun)
@@ -1282,9 +1282,9 @@ grun() {
 # root-NAME's chroot (the init runs chrooted there): battery/ with type
 # Battery, capacity, voltage_now, current_now and temp, and ac/ with type
 # Mains and online (with nobattery, only ac/).  T715_TEST_POWER_SUPPLY points
-# the init at it, as /t715-power inside the chroot.
+# the init at it, as /t810-power inside the chroot.
 gmake_power() {
-  local p="$W/root-$1/t715-power"
+  local p="$W/root-$1/t810-power"
   mkdir -p "$p/ac"
   echo Mains >"$p/ac/type"
   echo 1 >"$p/ac/online"
@@ -1292,11 +1292,11 @@ gmake_power() {
   # the cores the charger mode takes offline: cpu1..cpu7, online; cpu0 has no file
   local c
   for c in 1 2 3 4 5 6 7; do
-    mkdir -p "$W/root-$1/t715-cpu/cpu$c"
-    echo 1 >"$W/root-$1/t715-cpu/cpu$c/online"
+    mkdir -p "$W/root-$1/t810-cpu/cpu$c"
+    echo 1 >"$W/root-$1/t810-cpu/cpu$c/online"
   done
-  mkdir -p "$W/root-$1/t715-cpu/cpu0"
-  T715_TEST_CPU_DIR=/t715-cpu
+  mkdir -p "$W/root-$1/t810-cpu/cpu0"
+  T715_TEST_CPU_DIR=/t810-cpu
   if [[ ${2:-} != nobattery ]]; then
     mkdir -p "$p/battery"
     echo Battery >"$p/battery/type"
@@ -1305,11 +1305,11 @@ gmake_power() {
     echo 500000 >"$p/battery/current_now"
     echo 300 >"$p/battery/temp"
   fi
-  T715_TEST_POWER_SUPPLY=/t715-power
+  T715_TEST_POWER_SUPPLY=/t810-power
 }
 # gpower_write NAME SUPPLY/FIELD VALUE: change one file of the fake tree of
 # root-NAME (from the host side; the init sees the same tmpfs).
-gpower_write() { printf '%s\n' "$3" >"$W/root-$1/t715-power/$2"; }
+gpower_write() { printf '%s\n' "$3" >"$W/root-$1/t810-power/$2"; }
 # gpower_writer NAME SNIPPET: run SNIPPET in the background while the init
 # runs, so it can change the fake tree (the snippet uses gpower_write and
 # log_has); its PID lands in GPOWER_PID.  gpower_stop kills it at the end of
@@ -1344,7 +1344,7 @@ scenario_golden_forge_python() {
 log() { :; }; err() { echo "err: $*" >&2; return 0; }; warn() { :; }
 . /work/golden-fns.sh
 RUNDIR=/work/golden-run; mkdir -p "$RUNDIR"
-GOLDEN_DIR=/work/root-gfns/lib/t715-golden
+GOLDEN_DIR=/work/root-gfns/lib/t810-golden
 EXTENT=$(golden_val extent)
 golden_forge /t/golden-fixtures/param-stock.img /work/forge-out.img || { echo "FORGE-FAILED"; exit 1; }
 head -c "$EXTENT" /t/golden-fixtures/param-loader.img >/work/loader-head.img
@@ -1379,7 +1379,7 @@ scenario_golden_members_python() {
 log() { :; }; err() { echo "err: $*" >&2; return 0; }; warn() { :; }
 . /work/golden-fns.sh
 RUNDIR=/work/golden-run; mkdir -p "$RUNDIR"
-GOLDEN_DIR=/work/root-gfns/lib/t715-golden
+GOLDEN_DIR=/work/root-gfns/lib/t810-golden
 EXTENT=$(golden_val extent)
 golden_members /t/golden-fixtures/param-stock.img >/work/gmembers-stock.out
 golden_archive /t/golden-fixtures/param-golden-tail.img
@@ -1420,12 +1420,12 @@ scenario_golden_fresh() {
   check "CACHE's file system replaced by a 64 MiB one" log_has gfresh "golden: CACHE's file system covers the slots: a new one of 64 MiB"
   check "logged: slot A, generation 1" log_has gfresh "golden: the kernel's slot, generation 1, to sector 131072 of CACHE"
   check "the slot reads back as written" log_has gfresh "golden: the kernel's slot reads back as written"
-  check "the stock PARAM saved" log_has gfresh "golden: the stock PARAM saved in media/0/linux/PARAM-stock-backup.img and the root's /var/lib/t715/PARAM-stock.img"
+  check "the stock PARAM saved" log_has gfresh "golden: the stock PARAM saved in media/0/linux/PARAM-stock-backup.img and the root's /var/lib/t810/PARAM-stock.img"
   check "the loader forged as expected" log_has gfresh "golden: the loader forged from the stock PARAM is the expected one"
   check "PARAM holds the loader" log_has gfresh "golden: PARAM holds the loader (sha256"
-  check "said on screen: installing" log_has gfresh "t715-say: Installing Omarchy, this takes about ten minutes"
-  check "said on screen: writing the loader" log_has gfresh "t715-say: Writing the loader..."
-  check "said on screen: installed, restarting" log_has gfresh "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installing" log_has gfresh "t810-say: Installing Omarchy, this takes about ten minutes"
+  check "said on screen: writing the loader" log_has gfresh "t810-say: Writing the loader..."
+  check "said on screen: installed, restarting" log_has gfresh "t810-say: Omarchy is installed. Restarting into it..."
   check "reboot logged" log_has gfresh "rebooting (reboot -f)"
   # the disk state
   check "PARAM's first $GEXTENT bytes hash to loader.sha256" \
@@ -1446,8 +1446,8 @@ scenario_golden_fresh() {
   ' sh "$W/gud" "$GF"
   # shellcheck disable=SC2016  # expanded by the sh -c script
   check "the root's saved PARAM is the stock image, mode 0600" gwith_userdata sh -c '
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$2/param-stock.img"
-    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$2/param-stock.img"
+    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud" "$GF"
   check "the install log is next to the image" gwith_userdata test -s "$W/gud/media/0/linux/omarchy-arm64-install.log"
   [[ $rc -eq 99 ]] || show_log gfresh
@@ -1466,12 +1466,12 @@ scenario_golden_resume() {
   check "the copy was skipped" sh -c "! grep -q 'entries copied in' '$W/gresume.log'"
   check "logged: slot A, generation 1" log_has gresume "golden: the kernel's slot, generation 1, to sector 131072 of CACHE"
   check "PARAM holds the loader" log_has gresume "golden: PARAM holds the loader (sha256"
-  check "said on screen: installed, restarting" log_has gresume "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installed, restarting" log_has gresume "t810-say: Omarchy is installed. Restarting into it..."
   check "slot A is a valid header of generation 1" test "$(gslot_gen "$(g_cache_dev)" 131072)" = 1
   check "CACHE's file system is now 16384 blocks of 4096 bytes" test "$(gcache_blocks)" = "16384 2"
   check "PARAM's first $GEXTENT bytes hash to loader.sha256" \
     test "$(gparam_loader_sum)" = "$(head -c "$GEXTENT" "$(g_param_dev)" | sha256sum | cut -d' ' -f1)"
-  check "the .t715-golden marker was written" gwith_userdata test -f "$W/gud/omarchy-arm64/.t715-golden"
+  check "the .t810-golden marker was written" gwith_userdata test -f "$W/gud/omarchy-arm64/.t810-golden"
   [[ $rc -eq 99 ]] || show_log gresume
   detach_inner_loops
   ip link del usb0 2>/dev/null || true
@@ -1487,11 +1487,11 @@ scenario_golden_handback() {
   grun ghand
   local rc=$GRC
   after=$(gdisk_sums)
-  check "restart after t715.failwait (exit 99, got $rc)" test "$rc" -eq 99
+  check "restart after t810.failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: the loader handed this start back" log_has ghand "the loader is in PARAM and USERDATA/omarchy-arm64 is installed: the loader handed this start back"
   check "no reinstall asked (no request file)" sh -c "! grep -q 'asks for a reinstall' '$W/ghand.log'"
-  check "said on screen: did not finish starting last time" log_has ghand "t715-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
-  check "rebooting-in-N said on screen" log_has ghand "t715-say: rebooting in 2 seconds"
+  check "said on screen: did not finish starting last time" log_has ghand "t810-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
+  check "rebooting-in-N said on screen" log_has ghand "t810-say: rebooting in 2 seconds"
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 99 ]] || show_log ghand
   detach_inner_loops
@@ -1505,7 +1505,7 @@ scenario_golden_handback() {
 # init runs, a background writer (gpower_writer).
 
 scenario_golden_charge_up() {
-  echo "--- scenario: golden, charger mode, the battery charges from 4 % up to t715.chargemin (exit 99)"
+  echo "--- scenario: golden, charger mode, the battery charges from 4 % up to t810.chargemin (exit 99)"
   greset_all
   gplant_root golden
   gset_param "$GF/param-loader.img"
@@ -1523,20 +1523,20 @@ scenario_golden_charge_up() {
     sleep 120
   '
   GRC=0
-  run_init gchg "$GOLD_CMD androidboot.mode=charger t715.chargepoll=1" || GRC=$?
+  run_init gchg "$GOLD_CMD androidboot.mode=charger t810.chargepoll=1" || GRC=$?
   local rc=$GRC
   after=$(gdisk_sums)
   check "restart into Omarchy once charged (exit 99, got $rc)" test "$rc" -eq 99
-  check "logged: the mode next to the bootloader" log_has gchg "bootloader T715XXU2CRH1, mode charger"
+  check "logged: the mode next to the bootloader" log_has gchg "bootloader T810XXS2DTK2, mode charger"
   check "knobs logged with chargemin and chargepoll" log_has gchg "chargemin=10 chargepoll=1s"
-  check "logged: the charge loop starts at 4 %" log_has gchg "golden: charger mode: charging from 4 % up to 10 % (t715.chargemin), a read every 1 s (t715.chargepoll)"
-  check "said on screen: Charging: 4 %" log_has gchg "t715-say: Charging: 4 %"
-  check "said on screen: Unplug the charger to switch off." log_has gchg "t715-say: Unplug the charger to switch off."
+  check "logged: the charge loop starts at 4 %" log_has gchg "golden: charger mode: charging from 4 % up to 10 % (t810.chargemin), a read every 1 s (t810.chargepoll)"
+  check "said on screen: Charging: 4 %" log_has gchg "t810-say: Charging: 4 %"
+  check "said on screen: Unplug the charger to switch off." log_has gchg "t810-say: Unplug the charger to switch off."
   check "each read logged with the battery's values" log_has gchg "capacity 4 %, voltage 4000000 uV, current 500000 uA, temp 300 tenths of a degree, input limit 450000 uA, charger online 1"
-  check "said on screen: the current, the temperature and the charger's limit" log_has gchg "t715-say: Battery: 500 mA, 30.0 C. Charger limit: 450 mA."
+  check "said on screen: the current, the temperature and the charger's limit" log_has gchg "t810-say: Battery: 500 mA, 30.0 C. Charger limit: 450 mA."
   check "logged: cores 1 to 7 taken offline" log_has gchg "golden: charger mode: 7 core(s) taken offline, cpu0 charges alone"
-  check "cores 1 to 7 are offline" sh -c "for c in 1 2 3 4 5 6 7; do [ \"\$(cat '$W/root-gchg/t715-cpu/cpu'\$c/online)\" = 0 ] || exit 1; done"
-  check "said on screen: Charged to 12 %" log_has gchg "t715-say: Charged to 12 %: starting Omarchy."
+  check "cores 1 to 7 are offline" sh -c "for c in 1 2 3 4 5 6 7; do [ \"\$(cat '$W/root-gchg/t810-cpu/cpu'\$c/online)\" = 0 ] || exit 1; done"
+  check "said on screen: Charged to 12 %" log_has gchg "t810-say: Charged to 12 %: starting Omarchy."
   check "no hand-back text" sh -c "! grep -q 'did not finish starting last time' '$W/gchg.log'"
   check "no failwait" sh -c "! grep -q 'rebooting in' '$W/gchg.log'"
   gcheck_nothing_written "$before" "$after"
@@ -1564,13 +1564,13 @@ scenario_golden_charge_unplug() {
     sleep 120
   '
   GRC=0
-  run_init gplug "$GOLD_CMD androidboot.mode=charger t715.chargepoll=1" || GRC=$?
+  run_init gplug "$GOLD_CMD androidboot.mode=charger t810.chargepoll=1" || GRC=$?
   local rc=$GRC
   after=$(gdisk_sums)
   check "switch off (exit 96, got $rc)" test "$rc" -eq 96
-  check "said on screen: Charging: 4 %" log_has gplug "t715-say: Charging: 4 %"
+  check "said on screen: Charging: 4 %" log_has gplug "t810-say: Charging: 4 %"
   check "the offline reads logged" log_has gplug "charger online 0"
-  check "said on screen: Charger unplugged: switching off." log_has gplug "t715-say: Charger unplugged: switching off."
+  check "said on screen: Charger unplugged: switching off." log_has gplug "t810-say: Charger unplugged: switching off."
   check "poweroff logged" log_has gplug "switching off (poweroff -f)"
   check "no hand-back text" sh -c "! grep -q 'did not finish starting last time' '$W/gplug.log'"
   gcheck_nothing_written "$before" "$after"
@@ -1582,7 +1582,7 @@ scenario_golden_charge_unplug() {
 }
 
 scenario_golden_charge_full() {
-  echo "--- scenario: golden, charger mode, the battery is already at t715.chargemin (exit 99 at once)"
+  echo "--- scenario: golden, charger mode, the battery is already at t810.chargemin (exit 99 at once)"
   greset_all
   gplant_root golden
   gset_param "$GF/param-loader.img"
@@ -1597,7 +1597,7 @@ scenario_golden_charge_full() {
   after=$(gdisk_sums)
   check "restart into Omarchy at once (exit 99, got $rc)" test "$rc" -eq 99
   check "said on screen: Battery at 50 %, charger connected: starting Omarchy." \
-    log_has gfull "t715-say: Battery at 50 %, charger connected: starting Omarchy."
+    log_has gfull "t810-say: Battery at 50 %, charger connected: starting Omarchy."
   check "no charge loop" sh -c "! grep -q 'Charging:' '$W/gfull.log'"
   check "no hand-back text" sh -c "! grep -q 'did not finish starting last time' '$W/gfull.log'"
   gcheck_nothing_written "$before" "$after"
@@ -1608,7 +1608,7 @@ scenario_golden_charge_full() {
 }
 
 scenario_golden_charge_mode_off() {
-  echo "--- scenario: golden, the loader's hand-back without androidboot.mode=charger (exit 99 after t715.failwait)"
+  echo "--- scenario: golden, the loader's hand-back without androidboot.mode=charger (exit 99 after t810.failwait)"
   greset_all
   gplant_root golden
   gset_param "$GF/param-loader.img"
@@ -1617,14 +1617,14 @@ scenario_golden_charge_mode_off() {
   prepare_golden_boot gnocharger
   gmake_power gnocharger
   GRC=0
-  run_init gnocharger "$GOLD_CMD t715.chargepoll=1" || GRC=$?
+  run_init gnocharger "$GOLD_CMD t810.chargepoll=1" || GRC=$?
   local rc=$GRC
   after=$(gdisk_sums)
-  check "restart after t715.failwait (exit 99, got $rc)" test "$rc" -eq 99
+  check "restart after t810.failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "logged why the charger mode was skipped" log_has gnocharger "androidboot.mode is 'not given', not charger: no charging here"
   check "logged: the loader handed this start back" log_has gnocharger "the loader is in PARAM and USERDATA/omarchy-arm64 is installed: the loader handed this start back"
-  check "said on screen: did not finish starting last time" log_has gnocharger "t715-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
-  check "rebooting-in-N said on screen" log_has gnocharger "t715-say: rebooting in 2 seconds"
+  check "said on screen: did not finish starting last time" log_has gnocharger "t810-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
+  check "rebooting-in-N said on screen" log_has gnocharger "t810-say: rebooting in 2 seconds"
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 99 ]] || show_log gnocharger
   unset T715_TEST_POWER_SUPPLY T715_TEST_CPU_DIR
@@ -1633,7 +1633,7 @@ scenario_golden_charge_mode_off() {
 }
 
 scenario_golden_charge_min_off() {
-  echo "--- scenario: golden, charger mode with t715.chargemin=0: the old hand-back (exit 99 after t715.failwait)"
+  echo "--- scenario: golden, charger mode with t810.chargemin=0: the old hand-back (exit 99 after t810.failwait)"
   greset_all
   gplant_root golden
   gset_param "$GF/param-loader.img"
@@ -1642,14 +1642,14 @@ scenario_golden_charge_min_off() {
   prepare_golden_boot gcm0
   gmake_power gcm0
   GRC=0
-  run_init gcm0 "$GOLD_CMD androidboot.mode=charger t715.chargemin=0" || GRC=$?
+  run_init gcm0 "$GOLD_CMD androidboot.mode=charger t810.chargemin=0" || GRC=$?
   local rc=$GRC
   after=$(gdisk_sums)
-  check "restart after t715.failwait (exit 99, got $rc)" test "$rc" -eq 99
+  check "restart after t810.failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "knobs logged with chargemin=0" log_has gcm0 "chargemin=0 chargepoll=30s"
-  check "logged why the charger mode was skipped" log_has gcm0 "golden: t715.chargemin=0, the charger mode is off"
+  check "logged why the charger mode was skipped" log_has gcm0 "golden: t810.chargemin=0, the charger mode is off"
   check "logged: the loader handed this start back" log_has gcm0 "the loader is in PARAM and USERDATA/omarchy-arm64 is installed: the loader handed this start back"
-  check "said on screen: did not finish starting last time" log_has gcm0 "t715-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
+  check "said on screen: did not finish starting last time" log_has gcm0 "t810-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 99 ]] || show_log gcm0
   unset T715_TEST_POWER_SUPPLY T715_TEST_CPU_DIR
@@ -1658,7 +1658,7 @@ scenario_golden_charge_min_off() {
 }
 
 scenario_golden_charge_nobattery() {
-  echo "--- scenario: golden, charger mode with no battery in the power supplies: the old hand-back (exit 99 after t715.failwait)"
+  echo "--- scenario: golden, charger mode with no battery in the power supplies: the old hand-back (exit 99 after t810.failwait)"
   greset_all
   gplant_root golden
   gset_param "$GF/param-loader.img"
@@ -1670,10 +1670,10 @@ scenario_golden_charge_nobattery() {
   run_init gnobat "$GOLD_CMD androidboot.mode=charger" || GRC=$?
   local rc=$GRC
   after=$(gdisk_sums)
-  check "restart after t715.failwait (exit 99, got $rc)" test "$rc" -eq 99
-  check "logged why the charger mode was skipped" log_has gnobat "no battery capacity can be read in /t715-power: no charging here"
+  check "restart after t810.failwait (exit 99, got $rc)" test "$rc" -eq 99
+  check "logged why the charger mode was skipped" log_has gnobat "no battery capacity can be read in /t810-power: no charging here"
   check "logged: the loader handed this start back" log_has gnobat "the loader is in PARAM and USERDATA/omarchy-arm64 is installed: the loader handed this start back"
-  check "said on screen: did not finish starting last time" log_has gnobat "t715-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
+  check "said on screen: did not finish starting last time" log_has gnobat "t810-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 99 ]] || show_log gnobat
   unset T715_TEST_POWER_SUPPLY T715_TEST_CPU_DIR
@@ -1690,9 +1690,9 @@ scenario_golden_rescue() {
   local rc=$GRC
   check "restart after the loader is back (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: neither the stock image nor the loader" log_has gresc "neither the stock image nor the loader"
-  check "said on screen: writing the loader back" log_has gresc "t715-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
+  check "said on screen: writing the loader back" log_has gresc "t810-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
   check "the loader was forged from the saved stock PARAM" log_has gresc "golden: the loader forged from the stock PARAM is the expected one"
-  check "said on screen: back in PARAM, restarting" log_has gresc "t715-say: Rescue: the loader is back in PARAM. Restarting."
+  check "said on screen: back in PARAM, restarting" log_has gresc "t810-say: Rescue: the loader is back in PARAM. Restarting."
   check "PARAM's first $GEXTENT bytes are the loader now" \
     test "$(gparam_loader_sum)" = "$(head -c "$GEXTENT" "$(g_param_dev)" | sha256sum | cut -d' ' -f1)"
   check "PARAM's bytes after the loader's part are unchanged" \
@@ -1718,10 +1718,10 @@ scenario_golden_unknown_param() {
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
   check "logged: neither the stock image nor the loader" log_has gunknown "neither the stock image nor the loader"
   check "said on screen: the changed member named" \
-    log_has gunknown "t715-say: PARAM: download.jpg is not the stock one ($dsize bytes, stock: $dsize)."
+    log_has gunknown "t810-say: PARAM: download.jpg is not the stock one ($dsize bytes, stock: $dsize)."
   check "said on screen: the refusal text" \
-    log_has gunknown "t715-say: PARAM does not hold the stock image of T715XXU2CRH1 that this installer knows. Nothing was written. Flash the stock T715XXU2CRH1 firmware with Odin (BL included), then this installer again. If it says this again, post a photo of this screen in the XDA thread."
-  check "waiting line said on screen" log_has gunknown "t715-say: waiting: hold Power and Volume down to restart"
+    log_has gunknown "t810-say: PARAM does not hold the stock image of T810XXS2DTK2 that this installer knows. Nothing was written. Flash the stock T810XXS2DTK2 firmware with Odin (BL included), then this installer again. If it says this again, post a photo of this screen in the XDA thread."
+  check "waiting line said on screen" log_has gunknown "t810-say: waiting: hold Power and Volume down to restart"
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gunknown
   detach_inner_loops
@@ -1746,7 +1746,7 @@ scenario_golden_param_tail() {
   check "logged: the stock archive with the leftover bytes, installing" \
     log_has gtail "golden: PARAM holds the stock archive, and $gtail bytes after its end (byte $gend) that are not zero, left by an earlier write: the stock image all the same, installing"
   check "said on screen: the leftover bytes, the loader puts zeros there" \
-    log_has gtail "t715-say: PARAM holds the stock pictures, then $gtail bytes S-Boot does not read: the loader puts zeros there."
+    log_has gtail "t810-say: PARAM holds the stock pictures, then $gtail bytes S-Boot does not read: the loader puts zeros there."
   check "logged: golden_forge_checked's tolerance for the copy of PARAM" \
     log_has gtail "holds the stock archive, and $gtail bytes after its end (byte $gend) that are not zero: the loader has zeros there"
   check "the loader forged as expected" log_has gtail "golden: the loader forged from the stock PARAM is the expected one"
@@ -1764,8 +1764,8 @@ scenario_golden_param_tail() {
   ' sh "$W/gud" "$GF"
   # shellcheck disable=SC2016  # expanded by the sh -c script
   check "the root's saved PARAM is the raw PARAM too, mode 0600" gwith_userdata sh -c '
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$2/param-golden-tail.img"
-    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$2/param-golden-tail.img"
+    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud" "$GF"
   [[ $rc -eq 99 ]] || show_log gtail
   detach_inner_loops
@@ -1793,17 +1793,17 @@ scenario_golden_param_other() {
   m=$(grep -c . "$GF/golden/stock.members")
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
   check "logged: neither the stock image nor the loader" log_has gother "neither the stock image nor the loader"
-  check "said on screen: lpm.jpg missing" log_has gother "t715-say: PARAM: lpm.jpg is missing (stock: $lpm bytes)."
-  check "said on screen: warning.jpg missing" log_has gother "t715-say: PARAM: warning.jpg is missing (stock: $warning bytes)."
+  check "said on screen: lpm.jpg missing" log_has gother "t810-say: PARAM: lpm.jpg is missing (stock: $lpm bytes)."
+  check "said on screen: warning.jpg missing" log_has gother "t810-say: PARAM: warning.jpg is missing (stock: $warning bytes)."
   check "said on screen: custom.jpg not in the stock archive" \
-    log_has gother "t715-say: PARAM: custom.jpg ($csize bytes) is not in the stock archive."
-  check "said on screen: the picture counts" log_has gother "t715-say: PARAM: $n pictures, stock: $m."
+    log_has gother "t810-say: PARAM: custom.jpg ($csize bytes) is not in the stock archive."
+  check "said on screen: the picture counts" log_has gother "t810-say: PARAM: $n pictures, stock: $m."
   check "logged: PARAM member custom.jpg, its size and sha256" \
     log_has gother "golden: PARAM member custom.jpg, $csize bytes, sha256 $csum"
   check "exactly one log line for custom.jpg" \
     sh -c "[ \"\$(grep -cF 'golden: PARAM member custom.jpg,' '$W/gother.log')\" -eq 1 ]"
   check "said on screen: the refusal text" \
-    log_has gother "t715-say: PARAM does not hold the stock image of T715XXU2CRH1 that this installer knows. Nothing was written. Flash the stock T715XXU2CRH1 firmware with Odin (BL included), then this installer again. If it says this again, post a photo of this screen in the XDA thread."
+    log_has gother "t810-say: PARAM does not hold the stock image of T810XXS2DTK2 that this installer knows. Nothing was written. Flash the stock T810XXS2DTK2 firmware with Odin (BL included), then this installer again. If it says this again, post a photo of this screen in the XDA thread."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gother
   detach_inner_loops
@@ -1825,11 +1825,11 @@ scenario_golden_rescue_tail() {
   gtail=$(gtail_len)
   check "restart after the loader is back (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: neither the stock image nor the loader" log_has gresctail "neither the stock image nor the loader"
-  check "said on screen: writing the loader back" log_has gresctail "t715-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
+  check "said on screen: writing the loader back" log_has gresctail "t810-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
   check "logged: golden_forge_checked's tolerance for the saved PARAM" \
     log_has gresctail "holds the stock archive, and $gtail bytes after its end (byte $gend) that are not zero: the loader has zeros there"
   check "the loader was forged from the saved stock PARAM" log_has gresctail "golden: the loader forged from the stock PARAM is the expected one"
-  check "said on screen: back in PARAM, restarting" log_has gresctail "t715-say: Rescue: the loader is back in PARAM. Restarting."
+  check "said on screen: back in PARAM, restarting" log_has gresctail "t810-say: Rescue: the loader is back in PARAM. Restarting."
   check "PARAM's first $GEXTENT bytes are the loader now" \
     test "$(gparam_loader_sum)" = "$(head -c "$GEXTENT" "$(g_param_dev)" | sha256sum | cut -d' ' -f1)"
   check "PARAM's bytes after the loader's part are unchanged" \
@@ -1860,7 +1860,7 @@ scenario_golden_stock_b() {
     log_has gfreshb "golden: the loader forged from the stock PARAM is the expected one, line 2 (the loader forged from line 2 of stock.sha256)"
   check "PARAM holds loader B" log_has gfreshb "golden: PARAM holds the loader (sha256"
   check "and not loader A's" bash -c "! cmp -s <(head -c $GEXTENT '$(g_param_dev)') <(head -c $GEXTENT '$GF/param-loader.img')"
-  check "said on screen: installed, restarting" log_has gfreshb "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installed, restarting" log_has gfreshb "t810-say: Omarchy is installed. Restarting into it..."
   check "PARAM's first $GEXTENT bytes are loader B's (param-loader-b.img)" \
     gparam_head_is "$GF/param-loader-b.img"
   check "PARAM's first $GEXTENT bytes hash to loader.sha256 line 2" \
@@ -1877,8 +1877,8 @@ scenario_golden_stock_b() {
   ' sh "$W/gud" "$GF"
   # shellcheck disable=SC2016  # expanded by the sh -c script
   check "the root's saved PARAM is the second stock image, mode 0600" gwith_userdata sh -c '
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$2/param-stock-b.img"
-    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$2/param-stock-b.img"
+    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud" "$GF"
   [[ $rc -eq 99 ]] || show_log gfreshb
   detach_inner_loops
@@ -1897,12 +1897,12 @@ scenario_golden_handback_b() {
   grun ghandb
   local rc=$GRC
   after=$(gdisk_sums)
-  check "restart after t715.failwait (exit 99, got $rc)" test "$rc" -eq 99
+  check "restart after t810.failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: PARAM holds a loader this installer knows, line 2's" \
     log_has ghandb "golden: PARAM's first $GEXTENT bytes are a loader this installer knows, line 2 (the loader forged from line 2 of stock.sha256)"
   check "logged: the loader handed this start back" log_has ghandb "the loader is in PARAM and USERDATA/omarchy-arm64 is installed: the loader handed this start back"
   check "not the rescue (nothing forged)" sh -c "! grep -q 'Rescue' '$W/ghandb.log'"
-  check "said on screen: did not finish starting last time" log_has ghandb "t715-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
+  check "said on screen: did not finish starting last time" log_has ghandb "t810-say: Omarchy did not finish starting last time. The tablet restarts and tries again."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 99 ]] || show_log ghandb
   detach_inner_loops
@@ -1921,12 +1921,12 @@ scenario_golden_rescue_b() {
   local rc=$GRC
   check "restart after the loader is back (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: neither the stock image nor the loader" log_has grescb "neither the stock image nor the loader"
-  check "said on screen: writing the loader back" log_has grescb "t715-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
+  check "said on screen: writing the loader back" log_has grescb "t810-say: Rescue: PARAM does not hold Omarchy's loader. Writing it back."
   check "logged: the saved stock PARAM, by its line and label" \
     log_has grescb "PARAM-stock.img is a stock PARAM this installer knows, line 2 (the stock PARAM flashed with Odin (param-stock-b.img))"
   check "the loader forged as expected, the one of the same line" \
     log_has grescb "golden: the loader forged from the stock PARAM is the expected one, line 2 (the loader forged from line 2 of stock.sha256)"
-  check "said on screen: back in PARAM, restarting" log_has grescb "t715-say: Rescue: the loader is back in PARAM. Restarting."
+  check "said on screen: back in PARAM, restarting" log_has grescb "t810-say: Rescue: the loader is back in PARAM. Restarting."
   check "PARAM's first $GEXTENT bytes are loader B's now" gparam_head_is "$GF/param-loader-b.img"
   check "not loader A" bash -c "! cmp -s <(head -c $GEXTENT '$(g_param_dev)') <(head -c $GEXTENT '$GF/param-loader.img')"
   check "PARAM's bytes after the loader's part are unchanged" \
@@ -1954,7 +1954,7 @@ scenario_golden_param_tail_b() {
   check "logged: the stock archive with the leftover bytes, installing" \
     log_has gtailb "golden: PARAM holds the stock archive, and $gtail bytes after its end (byte $gend) that are not zero, left by an earlier write: the stock image all the same, installing"
   check "said on screen: the leftover bytes, the loader puts zeros there" \
-    log_has gtailb "t715-say: PARAM holds the stock pictures, then $gtail bytes S-Boot does not read: the loader puts zeros there."
+    log_has gtailb "t810-say: PARAM holds the stock pictures, then $gtail bytes S-Boot does not read: the loader puts zeros there."
   check "the loader forged as expected, the one of the same line" \
     log_has gtailb "golden: the loader forged from the stock PARAM is the expected one, line 2 (the loader forged from line 2 of stock.sha256)"
   check "PARAM's first $GEXTENT bytes are loader B's" gparam_head_is "$GF/param-loader-b.img"
@@ -2051,12 +2051,12 @@ scenario_golden_wrong_bootloader() {
   before=$(gdisk_sums)
   prepare_golden_boot gwrongbl
   local rc=0
-  run_init gwrongbl "androidboot.bootloader=T715XXU1ARB1 t715.golden=1 t715.rootwait=30 t715.failwait=2" || rc=$?
+  run_init gwrongbl "androidboot.bootloader=T715XXU1ARB1 t810.golden=1 t810.rootwait=30 t810.failwait=2" || rc=$?
   after=$(gdisk_sums)
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
-  check "logged: the bootloader is wrong" log_has gwrongbl "ERROR: golden: the bootloader is 'T715XXU1ARB1', the loader is made for T715XXU2CRH1"
+  check "logged: the bootloader is wrong" log_has gwrongbl "ERROR: golden: the bootloader is 'T715XXU1ARB1', the loader is made for T810XXS2DTK2"
   check "said on screen: the bootloader is wrong" \
-    log_has gwrongbl "t715-say: This tablet's bootloader is T715XXU1ARB1; Omarchy needs T715XXU2CRH1. Nothing was written."
+    log_has gwrongbl "t810-say: This tablet's bootloader is T715XXU1ARB1; Omarchy needs T810XXS2DTK2. Nothing was written."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gwrongbl
   detach_inner_loops
@@ -2074,7 +2074,7 @@ scenario_golden_no_sidecar() {
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
   check "logged: no sidecar next to the image" log_has gnoside "ERROR: golden: no omarchy-arm64.img.sha256 next to the image"
   check "said on screen: the sidecar is missing" \
-    log_has gnoside "t715-say: omarchy-arm64.img.sha256 is missing next to the image: copy it there too, then restart. Nothing was written."
+    log_has gnoside "t810-say: omarchy-arm64.img.sha256 is missing next to the image: copy it there too, then restart. Nothing was written."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gnoside
   detach_inner_loops
@@ -2091,7 +2091,7 @@ scenario_golden_bad_sidecar() {
   after=$(gdisk_sums)
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
   check "logged: checksum mismatch" log_has gbadside "ERROR: image checksum check failed: checksum mismatch"
-  check "said on screen: the image file is damaged" log_has gbadside "t715-say: The image file is damaged (bad checksum). Copy it to the tablet again."
+  check "said on screen: the image file is damaged" log_has gbadside "t810-say: The image file is damaged (bad checksum). Copy it to the tablet again."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gbadside
   detach_inner_loops
@@ -2154,7 +2154,7 @@ scenario_golden_foreign_root() {
   check "logged: the folder was not made by this installer" \
     log_has gforeign "ERROR: golden: USERDATA/omarchy-arm64 exists and was not made by this installer"
   check "said on screen: a folder this installer did not make" \
-    log_has gforeign "t715-say: The internal storage already holds a folder omarchy-arm64 that this installer did not make. Nothing was written."
+    log_has gforeign "t810-say: The internal storage already holds a folder omarchy-arm64 that this installer did not make. Nothing was written."
   gcheck_nothing_written "$before" "$after"
   [[ $rc -eq 97 ]] || show_log gforeign
   detach_inner_loops
@@ -2188,16 +2188,16 @@ scenario_golden_reinstall() {
   detach_inner_loops
   check "restart after the reinstall (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: the reinstall is asked" log_has greinst "media/0/linux/reinstall asks for a reinstall"
-  check "said on screen: a reinstall is asked" log_has greinst "t715-say: A reinstall is asked (linux/reinstall)."
+  check "said on screen: a reinstall is asked" log_has greinst "t810-say: A reinstall is asked (linux/reinstall)."
   check "logged: the root set aside, the request file removed" \
     log_has greinst "golden: USERDATA/omarchy-arm64 set aside as omarchy-arm64.previous, media/0/linux/reinstall removed"
   check "said on screen: kept as omarchy-arm64.previous" \
-    log_has greinst "t715-say: The installed system is kept as omarchy-arm64.previous. Installing the new one..."
+    log_has greinst "t810-say: The installed system is kept as omarchy-arm64.previous. Installing the new one..."
   check "logged: the saved stock PARAM carried over" \
     log_has greinst "golden: the saved stock PARAM carried over from omarchy-arm64.previous"
   check "logged: the slots held A none, B 5" log_has greinst "the slots held: A none, B 5"
   check "logged: generation 6 to sector 131072" log_has greinst "golden: the kernel's slot, generation 6, to sector 131072 of CACHE"
-  check "said on screen: installed, restarting" log_has greinst "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installed, restarting" log_has greinst "t810-say: Omarchy is installed. Restarting into it..."
   check "reboot logged" log_has greinst "rebooting (reboot -f)"
   check "PARAM byte-identical to before (the loader left as it is)" test "$(gpart_sum 2048 16384)" = "$param_before"
   check "PARAM still holds the loader" \
@@ -2211,20 +2211,20 @@ scenario_golden_reinstall() {
   check "linux/reinstall is gone" gwith_userdata test ! -e "$W/gud/media/0/linux/reinstall"
   # shellcheck disable=SC2016  # expanded by the sh -c script
   check "the new root's saved stock PARAM is byte-identical to the old one's, mode 600" gwith_userdata sh -c '
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$1/omarchy-arm64.previous/var/lib/t715/PARAM-stock.img" &&
-    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$1/omarchy-arm64.previous/var/lib/t810/PARAM-stock.img" &&
+    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud"
   check "the install log is next to the image" gwith_userdata test -s "$W/gud/media/0/linux/omarchy-arm64-install.log"
   # the owner's files and settings
   check "logged: the size of what is carried over" log_has greinst "golden: the files and settings to carry over take "
   check "said on screen: the files and settings are copied over" \
-    log_has greinst "t715-say: Your files and settings are then copied over to the new system."
-  check "said on screen: copying them" log_has greinst "t715-say: Copying your files and settings over from omarchy-arm64.previous..."
-  check "said on screen: all carried over" log_has greinst "t715-say: Your files and settings were carried over."
+    log_has greinst "t810-say: Your files and settings are then copied over to the new system."
+  check "said on screen: copying them" log_has greinst "t810-say: Copying your files and settings over from omarchy-arm64.previous..."
+  check "said on screen: all carried over" log_has greinst "t810-say: Your files and settings were carried over."
   check "nothing said about settings not carried over" sh -c "! grep -q 'Some settings were not carried over' '$W/greinst.log'"
   check "the carry is said before 'installed, restarting'" sh -c "
-    a=\$(grep -n 't715-say: Your files and settings were carried over.' '$W/greinst.log' | cut -d: -f1)
-    b=\$(grep -n 't715-say: Omarchy is installed. Restarting into it...' '$W/greinst.log' | cut -d: -f1)
+    a=\$(grep -n 't810-say: Your files and settings were carried over.' '$W/greinst.log' | cut -d: -f1)
+    b=\$(grep -n 't810-say: Omarchy is installed. Restarting into it...' '$W/greinst.log' | cut -d: -f1)
     [ -n \"\$a\" ] && [ -n \"\$b\" ] && [ \"\$a\" -lt \"\$b\" ]"
   local p
   for p in home etc/NetworkManager/system-connections var/lib/bluetooth etc/ssh/ssh_host_ed25519_key \
@@ -2271,7 +2271,7 @@ scenario_golden_reinstall_fresh() {
   check "logged: fresh, nothing carried over" \
     log_has greinst-fresh "golden: media/0/linux/reinstall says fresh: nothing is carried over from the installed system"
   check "said on screen: fresh, the new system starts from scratch" \
-    log_has greinst-fresh "t715-say: linux/reinstall says fresh: the new system starts from scratch. Your files and settings stay in omarchy-arm64.previous."
+    log_has greinst-fresh "t810-say: linux/reinstall says fresh: the new system starts from scratch. Your files and settings stay in omarchy-arm64.previous."
   check "no copy of the files and settings said" sh -c "! grep -q 'Copying your files and settings' '$W/greinst-fresh.log'"
   check "no path carried, no password carried" sh -c "
     ! grep -qE 'golden: (home|etc/hostname) carried over|the password of' '$W/greinst-fresh.log'"
@@ -2309,15 +2309,15 @@ scenario_golden_reinstall_carryfail() {
   check "logged: etc/locale.conf could not be carried over" \
     log_has greinst-cfail "ERROR: golden: etc/locale.conf could not be carried over from omarchy-arm64.previous"
   check "said on screen: some settings were not carried over, and where the log is" \
-    log_has greinst-cfail "t715-say: Some settings were not carried over: the install log names them (linux/omarchy-arm64-install.log in the internal storage). They are still in omarchy-arm64.previous."
+    log_has greinst-cfail "t810-say: Some settings were not carried over: the install log names them (linux/omarchy-arm64-install.log in the internal storage). They are still in omarchy-arm64.previous."
   check "not said: all carried over" sh -c "! grep -q 'Your files and settings were carried over' '$W/greinst-cfail.log'"
-  check "said on screen: installed, restarting" log_has greinst-cfail "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installed, restarting" log_has greinst-cfail "t810-say: Omarchy is installed. Restarting into it..."
   check "the image's etc/locale.conf stays, the other paths are carried" gcarry badcopy
   check "carried all the same: the home" gcarry home
   check "carried all the same: the Wi-Fi connection" gcarry wifi
   check "the install log on USERDATA names the path not carried" gwith_userdata \
     grep -qF "ERROR: golden: etc/locale.conf could not be carried over from omarchy-arm64.previous" "$W/gud/media/0/linux/omarchy-arm64-install.log"
-  check "the new root is installed (its marker)" gwith_userdata test -f "$W/gud/omarchy-arm64/.t715-golden"
+  check "the new root is installed (its marker)" gwith_userdata test -f "$W/gud/omarchy-arm64/.t810-golden"
   check "the carry mark is gone" gno_carry_mark
   [[ $rc -eq 99 ]] || show_log greinst-cfail
   ip link del usb0 2>/dev/null || true
@@ -2348,7 +2348,7 @@ scenario_golden_reinstall_carryspace() {
     set -- $(sed -n "s/.*USERDATA has \([0-9]*\) MiB free, the reinstall needs \([0-9]*\) MiB next to the system it keeps, \([0-9]*\) MiB of it for.*/\1 \2 \3/p" "$1")
     [ $# -eq 3 ] && [ "$1" -lt "$2" ] && [ "$1" -ge $(($2 - $3)) ]' sh "$W/greinst-cspace.log"
   check "the on-screen reason: the space for the copy, nothing written, fresh as the way out" \
-    sh -c "grep -qE 't715-say: A reinstall needs [0-9]+ GB free in the internal storage, next to the installed system it keeps: room for the new system and for a copy of your files and settings. Nothing was written. .*write the word fresh in linux/reinstall' '$W/greinst-cspace.log'"
+    sh -c "grep -qE 't810-say: A reinstall needs [0-9]+ GB free in the internal storage, next to the installed system it keeps: room for the new system and for a copy of your files and settings. Nothing was written. .*write the word fresh in linux/reinstall' '$W/greinst-cspace.log'"
   gcheck_nothing_written "$before" "$after"
   detach_inner_loops
   check "the root stays" gmarker_ok omarchy-arm64
@@ -2378,7 +2378,7 @@ scenario_golden_reinstall_previous() {
   check "logged: omarchy-arm64.previous is there already" \
     log_has greinst-prev "ERROR: golden: USERDATA/omarchy-arm64.previous is there already"
   check "the on-screen reason names omarchy-arm64.previous" \
-    log_has greinst-prev "t715-say: A reinstall is asked, but the system an earlier reinstall set aside, omarchy-arm64.previous, is still there."
+    log_has greinst-prev "t810-say: A reinstall is asked, but the system an earlier reinstall set aside, omarchy-arm64.previous, is still there."
   gcheck_nothing_written "$before" "$after"
   detach_inner_loops
   check "the root is as before" gmarker_ok omarchy-arm64
@@ -2408,7 +2408,7 @@ scenario_golden_reinstall_noimg() {
   check "logged: no image in linux/" \
     log_has greinst-noimg "ERROR: golden: no omarchy-arm64.img in the folder linux of the internal storage or of a microSD card"
   check "said on screen: the image was not found" \
-    log_has greinst-noimg "t715-say: A reinstall is asked, but Omarchy's image was not found."
+    log_has greinst-noimg "t810-say: A reinstall is asked, but Omarchy's image was not found."
   gcheck_nothing_written "$before" "$after"
   detach_inner_loops
   check "the root is untouched" gmarker_ok omarchy-arm64
@@ -2433,7 +2433,7 @@ scenario_golden_reinstall_badsum() {
   check "waited on screen (exit 97, got $rc)" test "$rc" -eq 97
   check "logged: checksum mismatch" log_has greinst-badsum "ERROR: image checksum check failed: checksum mismatch"
   check "said on screen: the image file is damaged" \
-    log_has greinst-badsum "t715-say: The image file is damaged (bad checksum). Copy it again, then restart. Nothing was written."
+    log_has greinst-badsum "t810-say: The image file is damaged (bad checksum). Copy it again, then restart. Nothing was written."
   gcheck_nothing_written "$before" "$after"
   detach_inner_loops
   check "the root is untouched" gmarker_ok omarchy-arm64
@@ -2461,7 +2461,7 @@ scenario_golden_reinstall_space() {
   check "logged: the free space against the image's use" \
     log_has greinst-space "MiB next to the system it keeps"
   check "the on-screen reason names the GB needed" \
-    sh -c "grep -qE 't715-say: A reinstall needs [0-9]+ GB free in the internal storage, next to the installed system it keeps' '$W/greinst-space.log'"
+    sh -c "grep -qE 't810-say: A reinstall needs [0-9]+ GB free in the internal storage, next to the installed system it keeps' '$W/greinst-space.log'"
   gcheck_nothing_written "$before" "$after"
   detach_inner_loops
   check "the root stays" gmarker_ok omarchy-arm64
@@ -2493,8 +2493,8 @@ scenario_golden_reinstall_rollback() {
   check "logged: omarchy-arm64.previous put back as omarchy-arm64" \
     log_has greinst-roll "golden: the reinstall stopped before the new root was in place: omarchy-arm64.previous put back as omarchy-arm64"
   check "said on screen: the installed system was put back" \
-    log_has greinst-roll "t715-say: The reinstall stopped (its log: linux/omarchy-arm64-install.log in the internal storage). The installed system was put back as it was; the tablet restarts into it."
-  check "rebooting-in-N said on screen" log_has greinst-roll "t715-say: rebooting in 2 seconds"
+    log_has greinst-roll "t810-say: The reinstall stopped (its log: linux/omarchy-arm64-install.log in the internal storage). The installed system was put back as it was; the tablet restarts into it."
+  check "rebooting-in-N said on screen" log_has greinst-roll "t810-say: rebooting in 2 seconds"
   check "PARAM, SYSTEM, CACHE byte-identical" test "$before" = "$after"
   check "the kept root is back as omarchy-arm64, its marker unchanged" gmarker_ok omarchy-arm64
   check "omarchy-arm64.previous is gone" gwith_userdata test ! -e "$W/gud/omarchy-arm64.previous"
@@ -2526,7 +2526,7 @@ scenario_golden_interrupted() {
   check "logged: the saved stock PARAM carried over from omarchy-arm64.previous" \
     log_has greinst-int "golden: the saved stock PARAM carried over from omarchy-arm64.previous"
   check "logged: slot A, generation 1" log_has greinst-int "golden: the kernel's slot, generation 1, to sector 131072 of CACHE"
-  check "said on screen: installed, restarting" log_has greinst-int "t715-say: Omarchy is installed. Restarting into it..."
+  check "said on screen: installed, restarting" log_has greinst-int "t810-say: Omarchy is installed. Restarting into it..."
   check "PARAM byte-identical to before (the loader left as it is)" test "$(gpart_sum 2048 16384)" = "$param_before"
   check "PARAM still holds the loader" \
     test "$(gparam_loader_sum)" = "$(head -c "$GEXTENT" "$(g_param_dev)" | sha256sum | cut -d' ' -f1)"
@@ -2534,9 +2534,9 @@ scenario_golden_interrupted() {
   check "the new root holds the image's tree and the markers" gwith_userdata sh "$W/gcheck-tree.sh" "$W/gud"
   # shellcheck disable=SC2016  # expanded by the sh -c script
   check "the new root's saved stock PARAM is the one from omarchy-arm64.previous, mode 600" gwith_userdata sh -c '
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$1/omarchy-arm64.previous/var/lib/t715/PARAM-stock.img" &&
-    cmp -s "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img" "$2/param-stock.img" &&
-    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t715/PARAM-stock.img")" = 600 ]
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$1/omarchy-arm64.previous/var/lib/t810/PARAM-stock.img" &&
+    cmp -s "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img" "$2/param-stock.img" &&
+    [ "$(stat -c %a "$1/omarchy-arm64/var/lib/t810/PARAM-stock.img")" = 600 ]
   ' sh "$W/gud" "$GF"
   check "omarchy-arm64.previous is still there, untouched" gmarker_ok omarchy-arm64.previous
   check "nothing of the owner's carried (no carry mark)" sh -c "! grep -q 'Copying your files and settings' '$W/greinst-int.log'"
@@ -2556,7 +2556,7 @@ scenario_golden_interrupted_carry() {
   # shellcheck disable=SC2016  # expanded by the sh -c script
   gwith_userdata sh -c '
     mv "$1/omarchy-arm64" "$1/omarchy-arm64.previous" &&
-    printf "carry over from omarchy-arm64.previous\n" >"$1/.omarchy-arm64.t715-carry"' sh "$W/gud"
+    printf "carry over from omarchy-arm64.previous\n" >"$1/.omarchy-arm64.t810-carry"' sh "$W/gud"
   gset_param "$GF/param-loader.img"
   grun greinst-intc
   local rc=$GRC
@@ -2564,7 +2564,7 @@ scenario_golden_interrupted_carry() {
   check "restart after the install (exit 99, got $rc)" test "$rc" -eq 99
   check "logged: the loader in PARAM, the system not installed" \
     log_has greinst-intc "golden: the loader is in PARAM, the system is not installed: installing it"
-  check "said on screen: all carried over" log_has greinst-intc "t715-say: Your files and settings were carried over."
+  check "said on screen: all carried over" log_has greinst-intc "t810-say: Your files and settings were carried over."
   check "carried: the host's name, time zone and language" gcarry system
   check "carried: the passwords (etc/shadow)" gcarry shadow
   check "carried: the home" gcarry home
@@ -2584,7 +2584,7 @@ with_userdata() {
   return "$rc"
 }
 select_persist() { printf 'rootfs-alt.img\npersist=omarchy\n' >"$W/ud/media/0/linux/rootfs.select"; }
-plant_partial_seed() { mkdir -p "$W/ud/.omarchy.t715-seed/half" && echo partial >"$W/ud/.omarchy.t715-seed/half/file"; }
+plant_partial_seed() { mkdir -p "$W/ud/.omarchy.t810-seed/half" && echo partial >"$W/ud/.omarchy.t810-seed/half/file"; }
 # plant_sidecar KIND: a sha256sum sidecar for the selected image
 # (rootfs-alt.img), written in one of the ways a host writes it.
 #   good      sha256sum output: the right hash, two spaces, LF
@@ -2622,7 +2622,7 @@ fill_userdata() {
   free=$(df -Pk "$W/ud" | awk 'NR == 2 {print $4}')
   want=$((free - 1024))
   ((want > 0)) || return 0
-  dd if=/dev/zero of="$W/ud/t715-fill" bs=1024 count=$want status=none || return 1
+  dd if=/dev/zero of="$W/ud/t810-fill" bs=1024 count=$want status=none || return 1
   sync
   [[ "$(df -Pk "$W/ud" | awk 'NR == 2 {print $4}')" -lt 2304 ]]
 }
@@ -2633,13 +2633,13 @@ userdata_sum() {
   (cd "$W/ud" && find . -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -d' ' -f1)
 }
 persist_state() {
-  echo "marker=$(head -n 1 "$W/ud/omarchy/.t715-persist" 2>/dev/null)"
-  echo "boots=$(cat "$W/ud/omarchy/var/t715-boots" 2>/dev/null)"
+  echo "marker=$(head -n 1 "$W/ud/omarchy/.t810-persist" 2>/dev/null)"
+  echo "boots=$(cat "$W/ud/omarchy/var/t810-boots" 2>/dev/null)"
   local n=0 d
-  for d in "$W/ud"/.*.t715-seed; do [[ -e "$d" ]] && n=$((n + 1)); done
+  for d in "$W/ud"/.*.t810-seed; do [[ -e "$d" ]] && n=$((n + 1)); done
   echo "leftover=$n"
 }
-PERSIST_KNOBS="t715.rootwait=30 t715.modblacklist=pci_exynos,brcmfmac t715.autotest=1"
+PERSIST_KNOBS="t810.rootwait=30 t810.modblacklist=pci_exynos,brcmfmac t810.autotest=1"
 
 scenario_persist_seed() {
   echo "--- scenario: persistent root, first boot (seed over an interrupted one)"
@@ -2656,9 +2656,9 @@ scenario_persist_seed() {
   check "e2fsck ran clean" log_has pseed "e2fsck exit 0"
   check "interrupted seed removed" log_has pseed "removing an interrupted seed"
   check "seed logged" log_has pseed "seeding USERDATA/omarchy from media/0/linux/rootfs-alt.img"
-  check "seed start said on screen" log_has pseed "t715-say: Setting up Omarchy (first boot), this takes a few minutes"
-  check "seed progress said on screen (1-99%)" sh -c "grep -E 't715-say: Setting up Omarchy \(first boot\): [0-9]+%' '$W/pseed.log' >/dev/null"
-  check "seed end said on screen" log_has pseed "t715-say: Setup finished. Starting Omarchy."
+  check "seed start said on screen" log_has pseed "t810-say: Setting up Omarchy (first boot), this takes a few minutes"
+  check "seed progress said on screen (1-99%)" sh -c "grep -E 't810-say: Setting up Omarchy \(first boot\): [0-9]+%' '$W/pseed.log' >/dev/null"
+  check "seed end said on screen" log_has pseed "t810-say: Setup finished. Starting Omarchy."
   check "rw mount logged" log_has pseed "USERDATA mounted rw,noatime,errors=remount-ro"
   local st
   st=$(with_userdata persist_state)
@@ -2685,24 +2685,24 @@ scenario_persist_again() {
 }
 
 scenario_persist_rescue() {
-  echo "--- scenario: t715.persist=0 (rescue: image mode despite rootfs.select)"
+  echo "--- scenario: t810.persist=0 (rescue: image mode despite rootfs.select)"
   prepare_boot prescue
   local rc=0
-  run_init prescue "$PERSIST_KNOBS t715.persist=0" || rc=$?
+  run_init prescue "$PERSIST_KNOBS t810.persist=0" || rc=$?
   check "switch_root reached the image's /sbin/init (exit $rc)" test "$rc" -eq 0
   check "image mode checks pass" log_has prescue "T715TEST RESULT: PASS"
   check "mode image" log_has prescue "T715TEST mode=image"
-  check "knob logged" log_has prescue "t715.persist=0: image mode, USERDATA read-only"
+  check "knob logged" log_has prescue "t810.persist=0: image mode, USERDATA read-only"
   [[ $rc -eq 0 ]] || show_log prescue
   detach_inner_loops
   ip link del usb0 2>/dev/null || true
 }
 
 scenario_persist_foreign() {
-  echo "--- scenario: t715.persist=media (exists, no marker: refused)"
+  echo "--- scenario: t810.persist=media (exists, no marker: refused)"
   prepare_boot pforeign
   local rc=0
-  run_init pforeign "$PERSIST_KNOBS t715.persist=media" || rc=$?
+  run_init pforeign "$PERSIST_KNOBS t810.persist=media" || rc=$?
   check "switch_root reached the image's /sbin/init (exit $rc)" test "$rc" -eq 0
   check "image mode checks pass" log_has pforeign "T715TEST RESULT: PASS"
   check "mode image" log_has pforeign "T715TEST mode=image"
@@ -2742,7 +2742,7 @@ scenario_persist_sidecar() {
   good | crlf | windows)
     check "switch_root reached the seeded /sbin/init (exit $rc)" test "$rc" -eq 0
     check "checksum verified" log_has "pside-$kind" "image checksum verified"
-    check "Checking-the-image said on screen" log_has "pside-$kind" "t715-say: Checking the image..."
+    check "Checking-the-image said on screen" log_has "pside-$kind" "t810-say: Checking the image..."
     check "persistent root checks pass" log_has "pside-$kind" "T715TEST RESULT: PASS"
     local st
     st=$(with_userdata persist_state)
@@ -2753,7 +2753,7 @@ scenario_persist_sidecar() {
     check "image mode checks pass" log_has "pside-$kind" "T715TEST RESULT: PASS"
     check "mode image" log_has "pside-$kind" "T715TEST mode=image"
     check "checksum refused" log_has "pside-$kind" "ERROR: image checksum check failed: checksum mismatch"
-    check "damage said on screen" log_has "pside-$kind" "t715-say: The image file is damaged (bad checksum). Copy it to the tablet again."
+    check "damage said on screen" log_has "pside-$kind" "t810-say: The image file is damaged (bad checksum). Copy it to the tablet again."
     check "no seed directory created" sh -c "! grep -q 'seeding USERDATA' '$W/pside-$kind.log'"
     local st
     st=$(with_userdata persist_state)
@@ -2766,7 +2766,7 @@ scenario_persist_sidecar() {
     check "image mode checks pass" log_has "pside-$kind" "T715TEST RESULT: PASS"
     check "mode image" log_has "pside-$kind" "T715TEST mode=image"
     check "sidecar refused as malformed" log_has "pside-$kind" "ERROR: malformed checksum file"
-    check "damage said on screen" log_has "pside-$kind" "t715-say: The image file is damaged (bad checksum). Copy it to the tablet again."
+    check "damage said on screen" log_has "pside-$kind" "t810-say: The image file is damaged (bad checksum). Copy it to the tablet again."
     check "no seed directory created" sh -c "! grep -q 'seeding USERDATA' '$W/pside-$kind.log'"
     local st
     st=$(with_userdata persist_state)
@@ -2798,8 +2798,8 @@ scenario_persist_space() {
   check "mode image" log_has pspace "T715TEST mode=image"
   check "space refusal logged" log_has pspace "ERROR: USERDATA has"
   check "fallback logged" log_has pspace "booting the image read-only instead"
-  check "not-enough-space said on screen" sh -c "grep -qE 't715-say: Not enough free space: running from the image; changes are lost at reboot\. Free about [0-9]+ GB and restart' '$W/pspace.log'"
-  check "the fill file is still there (nothing removed)" with_userdata test -f "$W/ud/t715-fill"
+  check "not-enough-space said on screen" sh -c "grep -qE 't810-say: Not enough free space: running from the image; changes are lost at reboot\. Free about [0-9]+ GB and restart' '$W/pspace.log'"
+  check "the fill file is still there (nothing removed)" with_userdata test -f "$W/ud/t810-fill"
   local st
   st=$(with_userdata persist_state)
   check "no seed directory left" grep -qx "leftover=0" <<<"$st"
@@ -2812,7 +2812,7 @@ scenario_nouserdata() {
   echo "--- scenario: no USERDATA partition"
   prepare_boot nouserdata
   local rc=0
-  run_init nouserdata "t715.rootwait=2 t715.failwait=1" || rc=$?
+  run_init nouserdata "t810.rootwait=2 t810.failwait=1" || rc=$?
   check "rebooted (exit 99, got $rc)" test "$rc" -eq 99
   check "timeout logged" log_has nouserdata "ERROR: no partition named USERDATA after 2s"
   [[ $rc -eq 99 ]] || show_log nouserdata
@@ -2841,7 +2841,7 @@ EOF2
   done
   prepare_boot twoud
   local rc=0
-  run_init twoud "t715.rootwait=2 t715.failwait=1" || rc=$?
+  run_init twoud "t810.rootwait=2 t810.failwait=1" || rc=$?
   check "rebooted after failwait (exit 99, got $rc)" test "$rc" -eq 99
   check "refusal logged" log_has twoud "ERROR: several partitions are named USERDATA"
   [[ $rc -eq 99 ]] || show_log twoud
@@ -2902,7 +2902,7 @@ in_container() {
   mkdir -p "$W"
   # 1g: the golden disk's CACHE alone is 200 MiB, and the resets write it
   # through the loop device (no holes left).
-  mount -t tmpfs -o size=1g,mode=0755 t715-test "$W"
+  mount -t tmpfs -o size=1g,mode=0755 t810-test "$W"
   mkdir -p "$W/dev"
   mount -t devtmpfs devtmpfs "$W/dev"
   # A plain file named like a partition, left by a run that wrote before the
@@ -2983,7 +2983,7 @@ in_container() {
   scenario_nouserdata
   scenario_param_nopart
 
-  # --- the installer of the 64-bit system (t715.golden): its own disk ---
+  # --- the installer of the 64-bit system (t810.golden): its own disk ---
   make_golden_fixtures
   scenario_golden_forge_python
   scenario_golden_members_python
@@ -3052,7 +3052,7 @@ fi
 # ===========================================================================
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/t715-initramfs-test.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/t810-initramfs-test.XXXXXX")"
 # Optional: when other jobs use the Docker machine's loop devices too,
 # T715_LOOP_LOCK names a directory they all take (mkdir) before attaching any:
 # the suite waits for it, and gives it back as soon as the run ends.
@@ -3096,7 +3096,7 @@ if cmp -s "$TMP/r/initramfs.cpio.gz" "$TMP/s/initramfs.cpio.gz"; then
 else
   echo "  FAIL  two builds with --paramrescue differ"; HFAIL=$((HFAIL + 1))
 fi
-for f in lib/t715-paramrescue/param.img.gz lib/t715-paramrescue/loader.sha256 lib/t715-paramrescue/stock.sha256; do
+for f in lib/t810-paramrescue/param.img.gz lib/t810-paramrescue/loader.sha256 lib/t810-paramrescue/stock.sha256; do
   if grep -q " $f\$" "$TMP/r/initramfs.manifest.txt"; then echo "  PASS  the archive has $f"
   else echo "  FAIL  the archive lacks $f"; HFAIL=$((HFAIL + 1)); fi
 done
@@ -3127,7 +3127,7 @@ if cmp -s "$TMP/e/initramfs.cpio.gz" "$TMP/f/initramfs.cpio.gz"; then
 else
   echo "  FAIL  two builds with --paramrescue-extent differ"; HFAIL=$((HFAIL + 1))
 fi
-for f in lib/t715-paramrescue/extent lib/t715-paramrescue/also.sha256; do
+for f in lib/t810-paramrescue/extent lib/t810-paramrescue/also.sha256; do
   if grep -q " $f\$" "$TMP/e/initramfs.manifest.txt"; then echo "  PASS  the archive has $f"
   else echo "  FAIL  the archive lacks $f"; HFAIL=$((HFAIL + 1)); fi
 done
@@ -3199,7 +3199,7 @@ assert len(marker) == DISK - EXTENT and marker.strip(b"\0")
 stock_full = stock + marker
 (out / "param-stock.img").write_bytes(stock_full)
 
-# The second stock PARAM of the firmware (T715XXU2CRH1 as Odin flashes it: the
+# The second stock PARAM of the firmware (T810XXS2DTK2 as Odin flashes it: the
 # BL's param.bin), the way the two differ on a tablet: the same members in the
 # same order and the same data, but another logo.jpg (other data, another
 # size, not a multiple of 512 either) and another date in every header.  Only
@@ -3268,7 +3268,7 @@ assert stock_a_sum != stock_b_sum and loader_a_sum != loader_b_sum
 (out / "golden" / "loader.sha256").write_text(
     f"{loader_a_sum}  the loader forged from line 1 of stock.sha256\n"
     f"{loader_b_sum}  the loader forged from line 2 of stock.sha256\n")
-(out / "golden" / "bootloader").write_text("T715XXU2CRH1\n")
+(out / "golden" / "bootloader").write_text("T810XXS2DTK2\n")
 (out / "golden" / "release").write_text("9.9.9-test\n")
 (out / "param-loader.img").write_bytes(forged + marker)
 (out / "param-loader-b.img").write_bytes(forged_b + marker)
@@ -3305,7 +3305,7 @@ def slot(gen):
     le32 = lambda n: n.to_bytes(4, "little")
     fi, fd = fnv1a64(img), fnv1a64(dtb)
     hdr = bytearray(4096)
-    hdr[0:4] = le32(0x314B3754); hdr[4:8] = le32(1); hdr[8:12] = le32(gen); hdr[12:16] = le32(0)
+    hdr[0:4] = le32(0x314B3854); hdr[4:8] = le32(1); hdr[8:12] = le32(gen); hdr[12:16] = le32(0)
     hdr[16:20] = le32(len(img)); hdr[20:24] = le32(0x42000000)
     hdr[24:28] = le32(len(dtb)); hdr[28:32] = le32(0x5F000000)
     hdr[32:36] = le32(fi & 0xFFFFFFFF); hdr[36:40] = le32(fi >> 32)
@@ -3343,13 +3343,13 @@ if cmp -s "$TMP/g/initramfs.cpio.gz" "$TMP/g2/initramfs.cpio.gz"; then
 else
   echo "  FAIL  two builds with --golden differ"; HFAIL=$((HFAIL + 1))
 fi
-if grep -q "golden: installer 9.9.9-test for T715XXU2CRH1" "$TMP/build-g.log"; then
+if grep -q "golden: installer 9.9.9-test for T810XXS2DTK2" "$TMP/build-g.log"; then
   echo "  PASS  the build log names the golden installer"
 else
   echo "  FAIL  the build log lacks the golden note"; HFAIL=$((HFAIL + 1))
 fi
-for f in lib/t715-golden/logo.jpg lib/t715-golden/stock.sha256 lib/t715-golden/loader.sha256 \
-  lib/t715-golden/stock.members lib/t715-golden/extent lib/t715-golden/bootloader lib/t715-golden/release; do
+for f in lib/t810-golden/logo.jpg lib/t810-golden/stock.sha256 lib/t810-golden/loader.sha256 \
+  lib/t810-golden/stock.members lib/t810-golden/extent lib/t810-golden/bootloader lib/t810-golden/release; do
   if grep -q " $f\$" "$TMP/g/initramfs.manifest.txt"; then echo "  PASS  the archive has $f"
   else echo "  FAIL  the archive lacks $f"; HFAIL=$((HFAIL + 1)); fi
 done
@@ -3358,7 +3358,7 @@ done
 mkdir -p "$TMP/g-cpio"
 gzip -dc "$TMP/g/initramfs.cpio.gz" >"$TMP/g-cpio/initramfs.cpio"
 for f in stock.sha256 loader.sha256; do
-  if python3 -I "$ROOT/boot/cpio_newc.py" extract-file "$TMP/g-cpio/initramfs.cpio" "lib/t715-golden/$f" 2>/dev/null | cmp -s - "$TMP/golden-fixtures/golden/$f"; then
+  if python3 -I "$ROOT/boot/cpio_newc.py" extract-file "$TMP/g-cpio/initramfs.cpio" "lib/t810-golden/$f" 2>/dev/null | cmp -s - "$TMP/golden-fixtures/golden/$f"; then
     echo "  PASS  the archive's $f is the fixture's, both its lines"
   else echo "  FAIL  the archive's $f is not the fixture's whole"; HFAIL=$((HFAIL + 1)); fi
 done

@@ -1,9 +1,9 @@
-# SM-T715 (aarch64): python-pyclip (spyoungtech/pyclip, Apache-2.0).
+# SM-T810 (aarch64): python-pyclip (spyoungtech/pyclip, Apache-2.0).
 #
 # Why: Waydroid's clipboard manager imports pyclip (pyclip.copy / pyclip.paste)
 # and skips itself without it. On this tablet's Wayland session it talks to
 # the clipboard through wl-clipboard. Arch Linux ARM does not package pyclip
-# for aarch64 either, so it is built here into [t715-omarchy], as the 32-bit
+# for aarch64 either, so it is built here into [t810-omarchy], as the 32-bit
 # image does (image/pkg/python-pyclip of the owner's repository).
 #
 # Upstream: https://github.com/spyoungtech/pyclip (PyPI: pyclip).

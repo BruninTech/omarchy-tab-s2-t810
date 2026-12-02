@@ -1,17 +1,13 @@
 # The touch layer (docs/image/PACKAGES.md of the owner's repository, "omarchy-mobile"),
-# from the local [t715-omarchy] repository only, installed by install-mobile.sh.
+# from the local [t810-omarchy] repository only, installed by install-mobile.sh.
 # One per line, "name  # why"; every line is mandatory.
 # Built here from pkg/ by tools/build-pkg:
 omamobile-omarchy        # Omarchy Mobile's touch patches to Omarchy 4.5 and their applier (pkg/omamobile-omarchy 0.1.51, arch = any)
 omamobile-shell          # the touch shell: bar, quick settings, launcher, recents, home, back swipe, voice bar (pkg/omamobile-shell 0.2.147-3.2, arch = any)
-omatel-agent             # phone and messages service over the ModemManager API (pkg/omatel-agent, Rust): talks to shannond's ModemManager facade
-t715-modem               # the SS333 modem stack (pkg/t715-modem: the loader built for aarch64, shannond and its ModemManager facade, units, udev, NV provisioning from EFS read-only)
-omaphone                 # Omarchy Mobile's Phone app (pkg/omaphone 0.2.3: the armv7h recipe, no Speaker button), over omatel-agent and shannond's facade
-omamessages              # Omarchy Mobile's Messages app (pkg/omamessages 0.2.2), over omatel-agent
 omamobile-settings       # Omarchy Mobile's Settings app (About, Display): pkg/omamobile-settings 0.1.4, upstream's recipe from omarchy-mobile 899184543d60
 omamobile-remote         # drives the session over ssh: screenshots, taps, keys, apps (enables nothing by itself): pkg/omamobile-remote 0.1.3, the same
 python-pyclip            # Waydroid's shared clipboard over Wayland via wl-clipboard, not packaged by ALARM on aarch64 either (pkg/python-pyclip, arch = any)
-t715-camera              # Photo and Selfie: one picture at a time from the two cameras, raw Bayer developed in software; libcamera's software ISP on the CPU; t715-camera-tables.service makes the sensors' tables on the tablet (pkg/t715-camera 0.2.3-3)
+t810-camera              # Photo and Selfie: one picture at a time from the two cameras, raw Bayer developed in software; libcamera's software ISP on the CPU; t810-camera-tables.service makes the sensors' tables on the tablet (pkg/t810-camera 0.2.3-3)
 libcamera                # 0.7.2 with omarchy-mobile's software ISP patches and the S5K4H5/S5K6B2 (pkg/libcamera 0.7.2-4.3), over ALARM's
 libcamera-ipa            # its software ISP IPA and the two cameras' tuning files (pkg/libcamera)
 omacam                   # Camera: preview, tap to focus, photos and video on libcamera (pkg/omacam 0.3.3-3, omarchy-mobile's app)
@@ -19,10 +15,10 @@ quickshell               # the shell's engine, rebuilt against the image's Qt: A
 # Omarchy Mobile's own packages, verified against its signed repository (tools/fetch-omamobile, omamobile-pins):
 wlrctl                   # the virtual pointer and keyboard omamobile-remote uses
 # Left out for aarch64 (out/package-audit.tsv; arm64/docs/ROOTFS.md):
-#   not needed: t715-chromium (ALARM's aarch64 has Chromium: Omarchy's own list
+#   not needed: t810-chromium (ALARM's aarch64 has Chromium: Omarchy's own list
 #     installs it);
-#   not yet, their kernel side is not on arm64: t715-gps;
-#   armv7h-specific: t715-claude-code (Claude Code has an arm64 build of its own),
+#   not yet, their kernel side is not on arm64: t810-gps;
+#   armv7h-specific: t810-claude-code (Claude Code has an arm64 build of its own),
 #     pi-coding-agent (a pinned npm tree for 32-bit ARM).
 voxtype-bin              # dictation (Voxtype 1.3.1) built from source for ARMv8.0: pkg/voxtype-bin (Omarchy's prebuilt dies with SIGILL on the A53/A57)
 omamobile-voice          # Whisper's multilingual base model for the voice bar, no download (pkg/omamobile-voice 0.1.1-1.1)

@@ -1,13 +1,13 @@
 #!/bin/bash
 # install-mobile.sh — step 11 of the Dockerfile: the touch layer's packages
-# (packages.mobile: omamobile-omarchy, omamobile-shell, omatel-agent, built
+# (packages.mobile: omamobile-omarchy, omamobile-shell, t810-camera, built
 # from pkg/ by tools/build-pkg, and Omarchy Mobile's omamobile-settings,
 # omamobile-remote and wlrctl, verified by tools/fetch-omamobile), from the
-# local [t715-omarchy] repository only.
+# local [t810-omarchy] repository only.
 #
 # Adapted from omarchy-tab-s2/image/rootfs/install-mobile.sh
 # (read-only) for aarch64: the same logic; the records go to
-# /usr/share/t715-arm64/build.
+# /usr/share/t810-arm64/build.
 #
 # Installing omamobile-omarchy runs its pacman hook, which applies the
 # Omarchy patch series (omamobile-omarchy-patches apply --hook). This script
@@ -16,11 +16,11 @@
 # a half-patched Omarchy would be worse than none.
 #
 # Records, for finalize.sh and the MANIFEST:
-#   /usr/share/t715-arm64/build/mobile.tsv   step, status, detail
+#   /usr/share/t810-arm64/build/mobile.tsv   step, status, detail
 set -euo pipefail
 
-LIST=/t715/packages.mobile
-B=/usr/share/t715-arm64/build
+LIST=/t810/packages.mobile
+B=/usr/share/t810-arm64/build
 OUT="$B/mobile.tsv"
 PATCHES=/usr/bin/omamobile-omarchy-patches
 
@@ -41,7 +41,7 @@ done < <(sed -n 's/^[[:space:]]*\([^#[:space:]][^#[:space:]]*\).*/\1/p' "$LIST")
 
 # The pacman cache (cache/pkcache) is shared by every build and by
 # tools/build-pkg: it can hold another build of a local package under the same
-# file name, which pacman then rejects as corrupted. [t715-omarchy] is the
+# file name, which pacman then rejects as corrupted. [t810-omarchy] is the
 # only source of these files: drop their cached copies, so that pacman takes
 # them from /repo.
 for f in /repo/*.pkg.tar.zst; do
@@ -54,13 +54,13 @@ for name in "${names[@]}"; do
         || die "$name: not installable ($(pacman -Sp "$name" 2>&1 | tail -n1))"
     # pacman -Si lists the repositories in pacman.conf order: the first one wins.
     repo="$(pacman -Si "$name" | sed -n 's/^Repository *: //p' | head -n1)"
-    [ "$repo" = t715-omarchy ] || die "$name comes from [${repo:-?}], not the local [t715-omarchy] (tools/build-pkg $name)"
+    [ "$repo" = t810-omarchy ] || die "$name comes from [${repo:-?}], not the local [t810-omarchy] (tools/build-pkg $name)"
 done
 
 echo "install-mobile: ${names[*]}"
 pacman -S --needed --noconfirm "${names[@]}" || die "pacman failed"
 for name in "${names[@]}"; do
-    record "package: $name" installed "$(pacman -Q "$name" | cut -d' ' -f2) from [t715-omarchy]"
+    record "package: $name" installed "$(pacman -Q "$name" | cut -d' ' -f2) from [t810-omarchy]"
 done
 
 # The series, explicitly (the hook ran it already; this must say so).
@@ -76,7 +76,7 @@ if [ "$rc" != 0 ] && printf '%s\n' "$out" | grep -q 'cross-device'; then
     echo "install-mobile: the applier met overlayfs' EXDEV: copying its trees into this layer" >&2
     for d in /var/lib/omamobile /usr/share/omarchy; do
         if [ -d "$d" ]; then
-            cp -a "$d" "$d.t715-copy" && rm -rf "$d" && mv "$d.t715-copy" "$d"
+            cp -a "$d" "$d.t810-copy" && rm -rf "$d" && mv "$d.t810-copy" "$d"
         fi
     done
     rc=0

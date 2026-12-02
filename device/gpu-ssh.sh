@@ -1,5 +1,5 @@
 #!/bin/sh
-# t715-autotest.sh, round "gpu": panfrost devfreq (docs/hardware/GPU.md section 10).
+# t810-autotest.sh, round "gpu": panfrost devfreq (docs/hardware/GPU.md section 10).
 # Steps the GPU through its OPPs one at a time under a shader load,
 # checking clock, voltage, faults and temperatures; stops at the first
 # problem and parks the GPU at 266 MHz.  Restarts the board when done.

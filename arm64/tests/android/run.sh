@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # arm64/tests/android/run.sh — off-device suites of the Android (Waydroid)
-# integration of the 64-bit image: rootfs/overlay-omarchy's t715-android,
-# the /usr/local/bin/waydroid wrapper, launchd.py, t715-android-setup,
-# t715-android-firstrun and the on-device smoke script (tested off-device).
-# Ported from image/tests/ of the owner's repository; test_t715_android_setup.sh
+# integration of the 64-bit image: rootfs/overlay-omarchy's t810-android,
+# the /usr/local/bin/waydroid wrapper, launchd.py, t810-android-setup,
+# t810-android-firstrun and the on-device smoke script (tested off-device).
+# Ported from image/tests/ of the owner's repository; test_t810_android_setup.sh
 # adds the aarch64 cases (mesa-fix skipped by `all`, one-line no-op on aarch64,
-# 64-bit cfg); test_t715_android_firstrun.sh is this image's own.
+# 64-bit cfg); test_t810_android_firstrun.sh is this image's own.
 #
 # Usage: bash arm64/tests/android/run.sh
 # Prints each suite's own output, then PASS/FAIL per suite; the last line is
@@ -16,10 +16,10 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 SUITES=(
-    test_t715_android.sh
-    test_t715_android_launchd.sh
-    test_t715_android_setup.sh
-    test_t715_android_firstrun.sh
+    test_t810_android.sh
+    test_t810_android_launchd.sh
+    test_t810_android_setup.sh
+    test_t810_android_firstrun.sh
     test_android_smoke.sh
 )
 

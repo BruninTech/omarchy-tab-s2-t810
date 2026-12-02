@@ -29,19 +29,19 @@ OUT="${1:?usage: omarchy-system-setup.sh OUT.tsv}"
 
 export OMARCHY_PATH=/usr/share/omarchy
 export OMARCHY_INSTALL="$OMARCHY_PATH/install"
-. /t715/user.env   # T715_USER
-export OMARCHY_INSTALL_USER="$T715_USER"
+. /t810/user.env   # T810_USER
+export OMARCHY_INSTALL_USER="$T810_USER"
 export OMARCHY_FIRST_INSTALL=1
 export OMARCHY_UPGRADE=0
 export OMARCHY_INSTALL_LOG_FILE=/var/log/omarchy-install.log
 export PATH="$OMARCHY_PATH/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
 export SYSTEMD_OFFLINE=1
 
-ADAPT_DIR=/tmp/t715-arm64-omarchy-leaves
+ADAPT_DIR=/tmp/t810-arm64-omarchy-leaves
 
 # The x86 quirk leaves detect their hardware from the PCI/DMI/ACPI/CPU data
 # of the machine they run on, which at build time is the build container.
-x86() { printf 'x86 laptop quirk (%s); no such hardware on the SM-T715' "$1"; }
+x86() { printf 'x86 laptop quirk (%s); no such hardware on the SM-T810' "$1"; }
 LIMINE="limine boot entry drop-in; the tablet is started by its own loader, not limine"
 
 declare -A SKIP=(
@@ -99,7 +99,7 @@ declare -A SKIP=(
     [hardware/qualcomm/camera.sh]="Snapdragon laptops: pipewire-libcamera; the tablet's cameras have no arm64 driver yet"
     [hardware/lenovo/yoga-slim7x.sh]="Lenovo Yoga Slim 7x (Snapdragon): modules, initramfs, limine; no such machine"
     [hardware/lenovo/thinkpad-t14s-camera.sh]="ThinkPad T14s Gen 6 (Snapdragon) camera; no such machine"
-    [hardware/platform-setup.sh]="the platform package's boot and system setup (omarchy-lifecycle-dispatch): its detector would read the build host; no Omarchy platform package serves the SM-T715"
+    [hardware/platform-setup.sh]="the platform package's boot and system setup (omarchy-lifecycle-dispatch): its detector would read the build host; no Omarchy platform package serves the SM-T810"
 )
 
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$OUT"; }
@@ -120,7 +120,7 @@ adapt_enable_services() {
     while IFS= read -r line || [ -n "$line" ]; do
         if [[ $line =~ $re ]] && ! unit_installed "${BASH_REMATCH[1]}"; then
             dropped="$dropped ${BASH_REMATCH[1]}"
-            printf '# t715 arm64 image: %s is not installed in this image\n# %s\n' \
+            printf '# t810 arm64 image: %s is not installed in this image\n# %s\n' \
                 "${BASH_REMATCH[1]}" "$line"
             continue
         fi

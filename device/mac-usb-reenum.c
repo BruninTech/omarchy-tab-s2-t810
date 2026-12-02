@@ -2,7 +2,7 @@
  * Ask macOS to re-enumerate the tablet: for the day the Mac keeps a dead USB
  * session (the device is still in ioreg, nothing answers on 172.16.42.1) and
  * ignores the tablet plugged back into the same port.  Touches only devices
- * named "SM-T715".
+ * named "SM-T810".
  *
  *   cc -Wno-deprecated-declarations -o /tmp/mac-usb-reenum device/mac-usb-reenum.c \
  *      -framework IOKit -framework CoreFoundation && /tmp/mac-usb-reenum
@@ -24,7 +24,7 @@ int main(void)
 	while ((s = IOIteratorNext(it))) {
 		io_name_t n;
 		IORegistryEntryGetName(s, n);
-		if (!strstr(n, "SM-T715")) { IOObjectRelease(s); continue; }
+		if (!strstr(n, "SM-T810")) { IOObjectRelease(s); continue; }
 		found++;
 		IOCFPlugInInterface **pi = NULL;
 		SInt32 score;

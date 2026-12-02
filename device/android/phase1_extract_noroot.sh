@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 1 — extraction SANS ROOT de la vérité terrain du SM-T715 (lecture seule).
+# Phase 1 — extraction SANS ROOT de la vérité terrain du SM-T810 (lecture seule).
 #
 # - Ne fait AUCUNE écriture sur la tablette (pas de dd, pas de push, pas de setprop).
 # - Exige ANDROID_SERIAL : un autre appareil Android peut être connecté en même temps.
@@ -8,18 +8,18 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PRIVATE_DIR="${PRIVATE_DIR:-$HOME/t715-private}"
+PRIVATE_DIR="${PRIVATE_DIR:-$HOME/t810-private}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 RAW="$PRIVATE_DIR/raw_$STAMP"
-OUT="${T715_DUMPS_DIR:-$ROOT/dumps}"
+OUT="${T810_DUMPS_DIR:-$ROOT/dumps}"
 
 : "${ANDROID_SERIAL:?ANDROID_SERIAL doit désigner la tablette (adb devices -l)}"
 export ANDROID_SERIAL
 
 dev="$(adb shell getprop ro.product.device | tr -d '\r')"
 model="$(adb shell getprop ro.product.model | tr -d '\r')"
-if [ "$dev" != "gts28lte" ] || [ "$model" != "SM-T715" ]; then
-  echo "ABANDON : $ANDROID_SERIAL est '$model/$dev', pas SM-T715/gts28lte" >&2
+if [ "$dev" != "gts210wifi" ] || [ "$model" != "SM-T810" ]; then
+  echo "ABANDON : $ANDROID_SERIAL est '$model/$dev', pas SM-T810/gts210wifi" >&2
   exit 1
 fi
 

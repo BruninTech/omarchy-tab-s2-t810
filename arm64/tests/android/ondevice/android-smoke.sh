@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# android-smoke.sh — on-device measurement script for Waydroid on the SM-T715.
+# android-smoke.sh — on-device measurement script for Waydroid on the SM-T810.
 # The 64-bit image's copy (arm64/tests/android/ondevice/): identical to the
 # 32-bit one (image/tests/ondevice/android-smoke.sh) — nothing in it names an
 # architecture; waydroid init picks the image channel (waydroid_arm64 on
@@ -240,7 +240,7 @@ cleanup() {
     thaw_cgroup
     if [ "$started_by_script" -eq 1 ] && [ "$KEEP" -eq 0 ]; then
         step "stop session"
-        run_as_user 60 t715-android stop >/dev/null 2>&1 || true
+        run_as_user 60 t810-android stop >/dev/null 2>&1 || true
         started_by_script=0
     fi
 }
@@ -269,7 +269,7 @@ verdict="fail"
 
 # Step (a): preconditions
 step "preconditions"
-state_out=$(run_as_user 30 t715-android state 2>/dev/null || true)
+state_out=$(run_as_user 30 t810-android state 2>/dev/null || true)
 installed=$(printf '%s\n' "$state_out" | tr -d '\r' | awk -F= '$1 == "installed" { print $2; exit }')
 session_state=$(printf '%s\n' "$state_out" | tr -d '\r' | awk -F= '$1 == "session" { print $2; exit }')
 
@@ -300,7 +300,7 @@ else
     session_was_running="no"
     boot_t0=$(date +%s)
     started_by_script=1
-    if run_as_user 60 t715-android start >/dev/null 2>&1; then
+    if run_as_user 60 t810-android start >/dev/null 2>&1; then
         while :; do
             if [ "$(read_boot_completed_prop)" = "1" ]; then
                 boot_completed="yes"

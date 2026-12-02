@@ -1,0 +1,9 @@
+# t810-update-check.service — one look for updates (omarchy-tab-s2;
+# /usr/local/bin/t810-update-check). Its log: journalctl --user -u t810-update-check
+[Unit]
+Description=Look for Omarchy and system updates (SM-T810)
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/t810-update-check

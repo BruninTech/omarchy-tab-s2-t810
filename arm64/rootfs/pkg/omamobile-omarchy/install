@@ -1,6 +1,6 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
-# Stage the tablet build of omamobile-omarchy (SM-T715 arm64; from the
+# Stage the tablet build of omamobile-omarchy (SM-T810 arm64; from the
 # Lenovomarchy port) into DESTDIR.
 # Upstream 0.1.51's install, minus everything that assumes a packaged kernel
 # or a phone: no modules-cleanup script, no omamobile-modules-cleanup units,

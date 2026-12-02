@@ -7,7 +7,7 @@ Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
 
 The S5K4H5 and S5K6B2 are the rear and front cameras of the Samsung
-Galaxy Tab S2 (SM-T715), captured through the t715-camera receiver and
+Galaxy Tab S2 (SM-T810), captured through the t810-camera receiver and
 the simple pipeline handler with the software ISP.
 
 Add their camera sensor helpers: a black level of 64 at 10 bits and the
@@ -20,7 +20,7 @@ Samsung's public specification, an estimated 1.4 um for the S5K6B2
 (Samsung publishes none), the test pattern modes the sensors' SMIA
 test pattern selector offers, and two-frame control delays.
 
-The test pattern numbering follows the SMIA CCS register the t715-camera
+The test pattern numbering follows the SMIA CCS register the t810-camera
 driver exposes: 0 off, 1 solid colour, 2 colour bars, 3 colour bars
 fading to gray, 4 PN9.
 ---

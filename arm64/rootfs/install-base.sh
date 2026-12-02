@@ -8,7 +8,7 @@
 # They are marked explicit, so a later `pacman -Qdt` keeps them.
 set -euo pipefail
 
-LIST=/t715/packages.base
+LIST=/t810/packages.base
 die() { printf 'install-base: %s\n' "$*" >&2; exit 1; }
 
 [ -f "$LIST" ] || die "no $LIST"

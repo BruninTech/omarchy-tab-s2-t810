@@ -1,12 +1,12 @@
-# Omarchy 4.5.0-3 migrations held on the SM-T715 arm64 image (one migration
+# Omarchy 4.5.0-3 migrations held on the SM-T810 arm64 image (one migration
 # file name per line, an optional " # reason"; sorted). Consumed by
-# /usr/local/bin/t715-omarchy-migrations-hold, installed with this list as
-# /usr/share/t715-omarchy/omarchy-migrations.hold.
+# /usr/local/bin/t810-omarchy-migrations-hold, installed with this list as
+# /usr/share/t810-omarchy/omarchy-migrations.hold.
 #
 # A fresh image marks every shipped migration done for its user (as Omarchy's
 # installer does for a new user): nothing is pending, no login notice. This
 # list matters after an in-place Omarchy upgrade: run
-# t715-omarchy-migrations-hold as the user before omarchy-migrate, and these
+# t810-omarchy-migrations-hold as the user before omarchy-migrate, and these
 # are marked done without running. The list and its reasons are the owner's
 # other tablet port's (Lenovomarchy, image/rootfs/omarchy-migrations.hold, its
 # docs/research/omamobile/M3-MIGRATIONS.md), checked against this image: no

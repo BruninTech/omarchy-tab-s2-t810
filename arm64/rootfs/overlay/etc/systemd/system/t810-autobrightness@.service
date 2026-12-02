@@ -1,0 +1,12 @@
+# SM-T810: the Auto brightness quick-settings tile's switch, run as the
+# session user. t810-autobrightness@on.service runs `t810-autobrightness on`
+# as root (enable --now t810-autobrightness.service), @off the off verb;
+# the active local user may start exactly those two units
+# (etc/polkit-1/rules.d/51-t810-autobrightness.rules). Not meant to be
+# started by hand: t810-autobrightness on|off does the same as root.
+[Unit]
+Description=Switch the auto brightness %i (SM-T810)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/t810-autobrightness %i

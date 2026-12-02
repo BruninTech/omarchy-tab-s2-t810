@@ -5,7 +5,7 @@
 #
 # Adapted from omarchy-tab-s2/image/rootfs/omarchy-user-setup.sh
 # (read-only) for the aarch64 image. Differences: the user is the image's
-# placeholder (T715_USER from /t715/user.env) instead of alarm; Omarchy's
+# placeholder (T810_USER from /t810/user.env) instead of alarm; Omarchy's
 # user/chromium.sh runs (ALARM publishes Chromium for aarch64: Omarchy's own
 # list installs it, where armv7h had none); the reasons name aarch64.
 #
@@ -24,14 +24,14 @@
 #    handler, migration markers (first install), finalize-user marker.
 # 3. Firefox (if installed) as the default browser, with what Omarchy's
 #    omarchy-install-browser firefox sets up (policy directory, Wayland env).
-# 4. Tablet settings: monitor scale 2 (1536x2048 -> 768x1024 logical),
+# 4. Tablet settings: monitor scale 2 (2048x1536 -> 1024x768 logical),
 #    AQ_DRM_DEVICES in ~/.config/uwsm/env, the tablet block of
-#    ~/.config/hypr/looknfeel.lua (rootfs/t715-looknfeel.lua), Omarchy's
+#    ~/.config/hypr/looknfeel.lua (rootfs/t810-looknfeel.lua), Omarchy's
 #    "suspend-off" toggle (no Suspend entry in the system menu). Omarchy's
 #    idle cycle is off through the tablet profile's shell.json, and its
 #    stay-awake state starts off: the Stay awake tile is the owner's to set.
 #    Touch layer P1: the tablet block at the end of ~/.config/hypr/hyprland.lua
-#    (rootfs/t715-tablet.lua: keys, cover, on-screen keyboard layers, window
+#    (rootfs/t810-tablet.lua: keys, cover, on-screen keyboard layers, window
 #    sizes), the on-screen keyboard's gsettings (shown at all, the layout of
 #    locale.env first; through a private D-Bus session, as in step 1), squeekboard's
 #    terminal layouts with Esc, auto-rotation on, and no Lock entry in the
@@ -46,16 +46,16 @@
 set -uo pipefail
 
 OUT="${1:?usage: omarchy-user-setup.sh OUT.tsv}"
-U="$(sed -n 's/^T715_USER=//p' /t715/user.env)"
-[ -n "$U" ] || { echo "omarchy-user-setup: no T715_USER" >&2; exit 1; }
+U="$(sed -n 's/^T810_USER=//p' /t810/user.env)"
+[ -n "$U" ] || { echo "omarchy-user-setup: no T810_USER" >&2; exit 1; }
 H="$(getent passwd "$U" | cut -d: -f6)"
 UID_U="$(id -u "$U")"
 OMARCHY_PATH=/usr/share/omarchy
-ADAPTED=/tmp/t715-omarchy-install
+ADAPTED=/tmp/t810-omarchy-install
 RUNDIR="/run/user/$UID_U"
-LOG=/var/log/t715-omarchy-provision-user.log
-# T715_LANG and T715_XKB, as tools/build-rootfs wrote them.
-. /usr/share/t715-omarchy/locale.env
+LOG=/var/log/t810-omarchy-provision-user.log
+# T810_LANG and T810_XKB, as tools/build-rootfs wrote them.
+. /usr/share/t810-omarchy/locale.env
 
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$OUT"; }
 
@@ -75,14 +75,14 @@ as_user() {
     runuser -u "$U" -- env -i \
         HOME="$H" USER="$U" LOGNAME="$U" SHELL=/bin/bash \
         PATH="$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin" \
-        LANG="$T715_LANG" XDG_RUNTIME_DIR="$RUNDIR" \
+        LANG="$T810_LANG" XDG_RUNTIME_DIR="$RUNDIR" \
         OMARCHY_PATH="$OMARCHY_PATH" OMARCHY_INSTALL="$ADAPTED" \
         OMARCHY_INSTALL_LOG_FILE=/var/log/omarchy-install.log \
         OMARCHY_USER_NAME= OMARCHY_USER_EMAIL= \
         "$@"
 }
 
-x86() { printf 'x86 laptop quirk (%s); the SM-T715 has none of this hardware' "$1"; }
+x86() { printf 'x86 laptop quirk (%s); the SM-T810 has none of this hardware' "$1"; }
 declare -A SKIP=(
     [user/mise-work.sh]="installs Node.js through mise, neither available for aarch64 (no mise-bin in the repositories: out/package-audit.tsv); its ~/Work and ~/Work/tries directories are created below"
     [user/mise.sh]="installs AI and developer CLIs through mise from the network; mise is not available for aarch64"
@@ -93,10 +93,10 @@ declare -A SKIP=(
     [user/hardware/fix-nouveau-cursor.sh]="$(x86 "nouveau hardware cursor on NVIDIA GPUs")"
     # New in Omarchy 4.5 (2026-11-24): their detectors would read the build
     # container and the VM it runs in on the Mac, not the tablet.
-    [user/hardware/vm-no-animations.sh]="turns animations and transparency off in a virtual machine: at build time systemd-detect-virt would see the Mac's Docker VM, and the tablet is no VM (its animations are t715-animations', with Battery saver)"
+    [user/hardware/vm-no-animations.sh]="turns animations and transparency off in a virtual machine: at build time systemd-detect-virt would see the Mac's Docker VM, and the tablet is no VM (its animations are t810-animations', with Battery saver)"
     [user/hardware/qualcomm/video-decode.sh]="Snapdragon laptops' video decoder; no such machine"
     [user/hardware/qualcomm/camera.sh]="Snapdragon laptops' cameras in Chromium; no such machine"
-    [user/platform-setup.sh]="the platform package's user setup (omarchy-lifecycle-dispatch): its detector would read the build host; no Omarchy platform package serves the SM-T715"
+    [user/platform-setup.sh]="the platform package's user setup (omarchy-lifecycle-dispatch): its detector would read the build host; no Omarchy platform package serves the SM-T810"
 )
 
 : > "$OUT"
@@ -114,14 +114,14 @@ re_leaf='^run_logged[[:space:]]+"[$]OMARCHY_INSTALL/([^"]+)"[[:space:]]*$'
     echo '# (rootfs/omarchy-user-setup.sh): the same leaves, from'
     echo "# $OMARCHY_PATH/install, each through run_logged; a failure is recorded"
     echo '# instead of stopping omarchy-provision-user.'
-    echo 't715_leaf() {'
+    echo 't810_leaf() {'
     echo '  if run_logged "$1"; then'
-    echo '    printf "T715-LEAF\t%s\tok\n" "$2"'
+    echo '    printf "T810-LEAF\t%s\tok\n" "$2"'
     echo '  else'
-    echo '    printf "T715-LEAF\t%s\tfailed (exit %s)\n" "$2" "$?"'
+    echo '    printf "T810-LEAF\t%s\tfailed (exit %s)\n" "$2" "$?"'
     echo '  fi'
     echo '}'
-    echo 't715_skip() { printf "T715-LEAF\t%s\tskipped\t%s\n" "$1" "$2"; }'
+    echo 't810_skip() { printf "T810-LEAF\t%s\tskipped\t%s\n" "$1" "$2"; }'
     while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in ''|'#'*) continue ;; esac
         if [[ ! $line =~ $re_leaf ]]; then
@@ -130,12 +130,12 @@ re_leaf='^run_logged[[:space:]]+"[$]OMARCHY_INSTALL/([^"]+)"[[:space:]]*$'
         fi
         rel="${BASH_REMATCH[1]}"
         if [ -n "${SKIP[$rel]+x}" ]; then
-            printf 't715_skip %q %q\n' "$rel" "${SKIP[$rel]}"
+            printf 't810_skip %q %q\n' "$rel" "${SKIP[$rel]}"
         else
-            printf 't715_leaf "%s/install/%s" "%s"\n' "$OMARCHY_PATH" "$rel" "$rel"
+            printf 't810_leaf "%s/install/%s" "%s"\n' "$OMARCHY_PATH" "$rel" "$rel"
         fi
     done < "$OMARCHY_PATH/install/user/all.sh"
-    echo 'echo "T715-ALL-DONE"'
+    echo 'echo "T810-ALL-DONE"'
 } > "$ADAPTED/user/all.sh"
 chmod -R a+rX "$ADAPTED"
 
@@ -150,8 +150,8 @@ echo "=== exit $prc ===" >> "$LOG"
 while IFS=$'\t' read -r _ rel status reason; do
     case "$status" in failed*) reason="${reason:-see /var/log/omarchy-install.log}" ;; esac
     record "$rel" "$status" "$reason"
-done < <(grep -a $'^T715-LEAF\t' "$LOG")
-grep -aqx 'T715-ALL-DONE' "$LOG" \
+done < <(grep -a $'^T810-LEAF\t' "$LOG")
+grep -aqx 'T810-ALL-DONE' "$LOG" \
     || record "user/all.sh" "not reached" "omarchy-provision-user stopped before its leaves: see $LOG"
 
 marker="$H/.local/state/omarchy/done/finalize-user"
@@ -163,7 +163,7 @@ fi
 
 # --- 2. its remaining steps, if it stopped after the leaves -----------------
 if [ "$prc" -ne 0 ] && [ ! -f "$marker" ]; then
-    if grep -aqx 'T715-ALL-DONE' "$LOG"; then
+    if grep -aqx 'T810-ALL-DONE' "$LOG"; then
         # After its leaves, omarchy-provision-user runs
         # omarchy-refresh-applications, then makes chromium.desktop the
         # default browser. Same exit status from that step alone: it is the
@@ -206,7 +206,7 @@ as_user mkdir -p "$H/Work/tries"
 
 mon="$H/.config/hypr/monitors.lua"
 if [ -f "$mon" ] && grep -q '^local omarchy_monitor_scale = ' "$mon"; then
-    sed -i 's/^local omarchy_monitor_scale = .*/-- SM-T715: 1536x2048 panel at scale 2 (768x1024 logical), set by omarchy-tab-s2.\nlocal omarchy_monitor_scale = 2/' "$mon"
+    sed -i 's/^local omarchy_monitor_scale = .*/-- SM-T810: 2048x1536 panel at scale 2 (1024x768 logical), set by omarchy-tab-s2-t810.\nlocal omarchy_monitor_scale = 2/' "$mon"
 fi
 if grep -qx 'local omarchy_monitor_scale = 2' "$mon" 2>/dev/null; then
     record "monitors.lua: scale 2" ok "local omarchy_monitor_scale = 2"
@@ -218,7 +218,7 @@ as_user mkdir -p "$H/.config/uwsm"
 envf="$H/.config/uwsm/env"
 [ -f "$envf" ] && sed -i '/AQ_DRM_DEVICES/d' "$envf"
 {
-    echo '# SM-T715: Hyprland (aquamarine) must drive exynos-drm (the panel), not'
+    echo '# SM-T810: Hyprland (aquamarine) must drive exynos-drm (the panel), not'
     echo '# panfrost (render only); by path, as the card numbers differ between'
     echo '# kernels. Set by omarchy-tab-s2.'
     echo 'export AQ_DRM_DEVICES=/dev/dri/by-path/platform-exynos-drm-card'
@@ -226,11 +226,11 @@ envf="$H/.config/uwsm/env"
 record "uwsm env: AQ_DRM_DEVICES" ok "$envf"
 
 lnf="$H/.config/hypr/looknfeel.lua"
-if [ -f "$lnf" ] && ! grep -q '^-- SM-T715 begin' "$lnf"; then
-    { echo; cat /t715/t715-looknfeel.lua; } >> "$lnf"
+if [ -f "$lnf" ] && ! grep -q '^-- SM-T810 begin' "$lnf"; then
+    { echo; cat /t810/t810-looknfeel.lua; } >> "$lnf"
 fi
-if grep -q '^-- SM-T715 end' "$lnf" 2>/dev/null; then
-    record "looknfeel.lua: tablet block" ok "opaque windows, shorter animations, no Xwayland, the pointer for a mouse (rootfs/t715-looknfeel.lua)"
+if grep -q '^-- SM-T810 end' "$lnf" 2>/dev/null; then
+    record "looknfeel.lua: tablet block" ok "opaque windows, shorter animations, no Xwayland, the pointer for a mouse (rootfs/t810-looknfeel.lua)"
 else
     record "looknfeel.lua: tablet block" failed "no $lnf from Omarchy's skel"
 fi
@@ -239,15 +239,15 @@ step "toggle: suspend-off" "omarchy-toggle suspend-off on: no Suspend entry in t
     as_user omarchy-toggle suspend-off on
 
 # --- 4b. touch layer P1 (docs/image/ROOTFS.md) -------------------------------------------
-# The tablet block: hardware keys and the cover (t715-keys handles them), the
+# The tablet block: hardware keys and the cover (t810-keys handles them), the
 # on-screen keyboard's layers, window sizes. At the end of hyprland.lua, after Omarchy's defaults and the
 # toggles; smoke-check.sh verifies the whole configuration.
 hl="$H/.config/hypr/hyprland.lua"
-if [ -f "$hl" ] && ! grep -q '^-- SM-T715 tablet begin' "$hl"; then
-    { echo; cat /t715/t715-tablet.lua; } >> "$hl"
+if [ -f "$hl" ] && ! grep -q '^-- SM-T810 tablet begin' "$hl"; then
+    { echo; cat /t810/t810-tablet.lua; } >> "$hl"
 fi
-if grep -q '^-- SM-T715 tablet end' "$hl" 2>/dev/null; then
-    record "hyprland.lua: tablet block" ok "Power and Home to t715-keys, keys never wake the screen, no lid binds, the keyboard's layer rules, floating sizes (rootfs/t715-tablet.lua)"
+if grep -q '^-- SM-T810 tablet end' "$hl" 2>/dev/null; then
+    record "hyprland.lua: tablet block" ok "Power and Home to t810-keys, keys never wake the screen, no lid binds, the keyboard's layer rules, floating sizes (rootfs/t810-tablet.lua)"
 else
     record "hyprland.lua: tablet block" failed "no $hl from Omarchy's skel"
 fi
@@ -264,17 +264,17 @@ else
 fi
 
 # squeekboard's layout is the first input source (GNOME's setting, which it
-# follows): T715_XKB's, US QWERTY or French AZERTY, then the other one tap
+# follows): T810_XKB's, US QWERTY or French AZERTY, then the other one tap
 # away in its layout menu.
 src=(org.gnome.desktop.input-sources sources)
-if [ "$T715_XKB" = fr ]; then
+if [ "$T810_XKB" = fr ]; then
     want="[('xkb', 'fr'), ('xkb', 'us')]"
 else
     want="[('xkb', 'us'), ('xkb', 'fr')]"
 fi
 as_user "${runner[@]}" gsettings set "${src[@]}" "$want" >> "$LOG" 2>&1
 if [ "$(as_user "${runner[@]}" gsettings get "${src[@]}" 2>>"$LOG")" = "$want" ]; then
-    record "gsettings: input-sources" ok "${src[*]} $want (squeekboard: $T715_XKB first)"
+    record "gsettings: input-sources" ok "${src[*]} $want (squeekboard: $T810_XKB first)"
 else
     record "gsettings: input-sources" failed "${src[*]} is not $want; see $LOG"
 fi
@@ -282,7 +282,7 @@ fi
 # squeekboard's terminal layouts with an Esc key, US and French
 # (GPL-3.0-or-later, NOTICE next to them), from the only place squeekboard
 # reads layouts besides its own: a terminal gets terminal/<first input source>.
-layouts=/usr/share/t715-omarchy/squeekboard/keyboards/terminal
+layouts=/usr/share/t810-omarchy/squeekboard/keyboards/terminal
 step "squeekboard: terminal layouts" "~/.local/share/squeekboard/keyboards/terminal/{us,fr}.yaml -> $layouts" \
     as_user bash -c 'mkdir -p ~/.local/share/squeekboard/keyboards/terminal &&
         for l in us fr; do
@@ -308,15 +308,15 @@ ext="$H/.config/omarchy/extensions/omarchy-menu.jsonc"
 if [ -f "$ext" ] && ! grep -q '"system.lock"' "$ext"; then
     awk '!done && /^[[:space:]]*\{/ {
             print
-            print "  // SM-T715 (omarchy-tab-s2): no Lock until a PIN is set; nothing could"
+            print "  // SM-T810 (omarchy-tab-s2): no Lock until a PIN is set; nothing could"
             print "  // leave the lock."
             print "  \"system.lock\": {\"when\": \"omarchy-toggle-enabled lock-on-start\"},"
             print "  \"system.pin\": {\"icon\":\"󰌾\",\"label\":\"PIN\",\"description\":\"Set or change the PIN that unlocks this tablet\",\"action\":\"omamobile-set-pin\"},"
-            print "  // SM-T715: no fwupd firmware, and the kernel lives in BOOT."
+            print "  // SM-T810: no fwupd firmware, and the kernel lives in BOOT."
             print "  \"update.firmware\": {\"when\": \"false\"},"
             print "  \"update.config.plymouth\": {\"when\": \"false\"},"
             done = 1; next
-         } { print }' "$ext" > "$ext.t715" && mv -f "$ext.t715" "$ext"
+         } { print }' "$ext" > "$ext.t810" && mv -f "$ext.t810" "$ext"
 fi
 if grep -q '^  "system.lock": {"when": "omarchy-toggle-enabled lock-on-start"},$' "$ext" 2>/dev/null &&
    grep -q '^  "system.pin": {' "$ext" &&
@@ -338,11 +338,11 @@ done_dir="$H/.local/state/omarchy/done"
 premark=(
     "omamobile-monitor-scale|scale 3 is the phone's 480x1040; the tablet keeps scale 2 (768x1024 logical, monitors.lua)"
     "omamobile-gdk-scale|follows the scale-3 step; Omarchy's GDK_SCALE=2 matches scale 2"
-    "omamobile-osk|P1 has the on-screen keyboard: squeekboard started by t715-squeekboard.service, its gsettings set at build time"
-    "omamobile-phone-rules|hypr/phone.lua (every window maximized, no gaps, omamobile-keys bindings) is not shipped; rootfs/t715-tablet.lua has the tablet's rules"
-    "omamobile-hide-cursor|a tablet takes a mouse: the tablet block of looknfeel.lua (rootfs/t715-looknfeel.lua) shows the pointer while it moves and hides it on touch or after 3 s still"
+    "omamobile-osk|P1 has the on-screen keyboard: squeekboard started by t810-squeekboard.service, its gsettings set at build time"
+    "omamobile-phone-rules|hypr/phone.lua (every window maximized, no gaps, omamobile-keys bindings) is not shipped; rootfs/t810-tablet.lua has the tablet's rules"
+    "omamobile-hide-cursor|a tablet takes a mouse: the tablet block of looknfeel.lua (rootfs/t810-looknfeel.lua) shows the pointer while it moves and hides it on touch or after 3 s still"
     "omamobile-suspend-off|the build set Omarchy's suspend-off toggle already (omarchy-toggle suspend-off on)"
-    "omamobile-idle|a phone's 60 s idle lock: t715-keys locks when the screen goes off, once a PIN is set; Omarchy's idle cycle is off through the tablet profile's zero timers"
+    "omamobile-idle|a phone's 60 s idle lock: t810-keys locks when the screen goes off, once a PIN is set; Omarchy's idle cycle is off through the tablet profile's zero timers"
     "omamobile-lock-keypad|omamobile-set-pin sets it with the PIN"
     "omamobile-lock-after-screensaver|Omarchy's screensaver never runs: its timer is 0 in the tablet profile's shell.json"
     "omamobile-credential-type|omamobile-set-pin writes it with the PIN"
@@ -352,11 +352,11 @@ premark=(
     "omamobile-access-plugin|no camera or location to ask about (omamobile.access is not shipped)"
     "omamobile-update-plugin|omamobile-update needs an [omamobile] repository (omamobile.update is not shipped)"
     "omamobile-menu-update|Update > Omarchy stays Omarchy's own (no omamobile-update)"
-    # Not pre-marked since 2026-11-25: the call plugin (the modem runs on arm64, 0.2.133-4.1)
-    # and the voice plugin with its Setup > Voice row (Voxtype built for ARMv8.0 and the
-    # multilingual model are in the image, 0.2.147-2.1): setup-user's own steps add them.
+    "omamobile-call-plugin|Wi-Fi-only SM-T810: no cellular modem (omamobile.call is not shipped)"
+    # Not pre-marked: the voice plugin with its Setup > Voice row (Voxtype built
+    # for ARMv8.0 and the multilingual model are in the image): setup-user's own steps add them.
     # aarch64: Chromium is ALARM's own package (Omarchy's list installs it); the
-    # armv7h launcher that set its flags (pkg/t715-chromium) is not ported.
+    # armv7h launcher that set its flags (pkg/t810-chromium) is not ported.
     # omamobile's Chromium steps stay off, as on the armv7h image: untested
     # here either way, the owner decides on the tablet.
     "omamobile-chromium-no-first-run|not run on aarch64: Chromium is ALARM's package, without the armv7h launcher's flags"
@@ -433,8 +433,8 @@ fi
 # did, so that omarchy-migrate-notify never offers them at login; then
 # checked with Omarchy's own omarchy-migrate --pending (it prints the pending
 # ones and exits 0 when there are any). The hold list
-# (/usr/share/t715-omarchy/omarchy-migrations.hold, configure-omarchy.sh) is
-# for an in-place upgrade later: t715-omarchy-migrations-hold.
+# (/usr/share/t810-omarchy/omarchy-migrations.hold, configure-omarchy.sh) is
+# for an in-place upgrade later: t810-omarchy-migrations-hold.
 step "migrations: every shipped one marked done" "~/.local/state/omarchy/migrations, as Omarchy's installer marks a new user's" \
     as_user bash -c 'mkdir -p ~/.local/state/omarchy/migrations && for m in "$OMARCHY_PATH"/migrations/*.sh; do [ -f "$m" ] && touch ~/.local/state/omarchy/migrations/"${m##*/}"; done; true'
 nmig="$(ls "$OMARCHY_PATH"/migrations/*.sh 2>/dev/null | wc -l | tr -d ' ')"

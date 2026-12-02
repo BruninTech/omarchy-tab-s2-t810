@@ -1,11 +1,11 @@
 #!/bin/sh
-# waydroid: fast-path launcher wrapper for Waydroid on the SM-T715.
+# waydroid: fast-path launcher wrapper for Waydroid on the SM-T810.
 #
 # `waydroid app launch PKG` (the Exec= line of every `waydroid.<package>.desktop`
 # file, rewritten by Waydroid at every boot) starts a Python process: measured
 # on the tablet (2026-11-21), ~1.1 s with all cores online, ~2.3 s with the big
 # cores offline, and more under memory pressure — before Android even gets the
-# launch request. Routing launches through t715-android-launchd.service (which
+# launch request. Routing launches through t810-android-launchd.service (which
 # keeps Waydroid's Python modules loaded and forks per request) cut
 # request-to-window time for Clock (stopped first, three pairs) from
 # 3.5 / 1.9 / 1.4 s to 0.93 / 0.72 / 0.67 s, and for Files from 2.45 s to
@@ -16,27 +16,27 @@
 # three accepted forms (`app launch PKG`, `app intent ACTION URI`,
 # `show-full-ui`), the daemon's pid file names a live process, and the FIFO
 # exists, this script writes the shell-quoted request line to
-# $XDG_RUNTIME_DIR/t715-android/launch.fifo (bounded by `timeout 2` so it can
+# $XDG_RUNTIME_DIR/t810-android/launch.fifo (bounded by `timeout 2` so it can
 # never hang) and exits 0. In every other case, and when the write fails, it
 # execs /usr/bin/waydroid directly and never loops onto itself.
 #
 # Before Waydroid is set up (no waydroid.cfg), `waydroid` with no argument,
 # `waydroid first-launch` and `waydroid init --client` (the app entry's
 # "Initialize Waydroid") would open Waydroid's own initialisation, which
-# skips t715-android-setup: no drm_device, so Waydroid takes the first render
+# skips t810-android-setup: no drm_device, so Waydroid takes the first render
 # node, exynos-drm (no 3D), and Android's surfaceflinger aborts every 5 s
 # (seen 2026-11-29). For a user (not root) those three go to
-# t715-android-firstrun, the image's own set-up, instead. Everything else is
+# t810-android-firstrun, the image's own set-up, instead. Everything else is
 # unchanged.
 #
 # Removing /usr/local/bin/waydroid restores stock Waydroid behaviour.
-# Test hooks: T715_ANDROID_REAL_WAYDROID (default: /usr/bin/waydroid),
-# T715_ANDROID_CFG (default: /var/lib/waydroid/waydroid.cfg) and
-# T715_ANDROID_FIRSTRUN (default: /usr/local/bin/t715-android-firstrun).
+# Test hooks: T810_ANDROID_REAL_WAYDROID (default: /usr/bin/waydroid),
+# T810_ANDROID_CFG (default: /var/lib/waydroid/waydroid.cfg) and
+# T810_ANDROID_FIRSTRUN (default: /usr/local/bin/t810-android-firstrun).
 
-REAL_WAYDROID=${T715_ANDROID_REAL_WAYDROID:-/usr/bin/waydroid}
-CFG_FILE=${T715_ANDROID_CFG:-/var/lib/waydroid/waydroid.cfg}
-FIRSTRUN=${T715_ANDROID_FIRSTRUN:-/usr/local/bin/t715-android-firstrun}
+REAL_WAYDROID=${T810_ANDROID_REAL_WAYDROID:-/usr/bin/waydroid}
+CFG_FILE=${T810_ANDROID_CFG:-/var/lib/waydroid/waydroid.cfg}
+FIRSTRUN=${T810_ANDROID_FIRSTRUN:-/usr/local/bin/t810-android-firstrun}
 
 if [ "$(id -u)" -eq 0 ]; then
     exec "$REAL_WAYDROID" "$@"
@@ -89,7 +89,7 @@ for arg in "$@"; do
 done
 
 [ -n "${XDG_RUNTIME_DIR:-}" ] || exec "$REAL_WAYDROID" "$@"
-run_dir="$XDG_RUNTIME_DIR/t715-android"
+run_dir="$XDG_RUNTIME_DIR/t810-android"
 pid_file="$run_dir/launchd.pid"
 fifo="$run_dir/launch.fifo"
 

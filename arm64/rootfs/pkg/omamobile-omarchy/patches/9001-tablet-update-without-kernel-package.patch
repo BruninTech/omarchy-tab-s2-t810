@@ -1,4 +1,4 @@
-# SM-T715 (Galaxy Tab S2 8.0 LTE, arm64), tablet-only: the update path with no
+# SM-T810 (Galaxy Tab S2 9.7 Wi-Fi, arm64), tablet-only: the update path with no
 # packaged kernel and no yay.
 #
 # omarchy-update-restart (4.5) decides "kernel updated" by looking for a
@@ -10,7 +10,7 @@
 # a desktop), and Hyprland's (deleted) exe check below is kept.
 #
 # omarchy-update-aur-pkgs runs yay when any foreign package is installed;
-# the tablet has no yay (and its [t715-omarchy] packages must not be rebuilt
+# the tablet has no yay (and its [t810-omarchy] packages must not be rebuilt
 # from the AUR), so it lists them instead. With yay installed the desktop
 # behaviour is unchanged.
 #
@@ -47,7 +47,7 @@
 -  if [[ $kernel_updated == "true" ]]; then
 -    confirm_reboot "$(omarchy-i18n update.kernelReboot)"
 -  elif [[ -f $HOME/.local/state/omarchy/reboot-required ]]; then
-+  # SM-T715: no pacman package owns the kernel (it lives in a slot of the
++  # SM-T810: no pacman package owns the kernel (it lives in a slot of the
 +  # CACHE partition, its modules are put into /usr/lib/modules/<release> by
 +  # hand), so the packaged-kernel probe below would always
 +  # ask for a reboot. A reboot is needed only when Omarchy asked for one.
@@ -61,7 +61,7 @@
  # whichever go is on PATH uses its own root.
  unset GOROOT GOBIN
  
-+# SM-T715: no yay on the tablet; list foreign packages instead.
++# SM-T810: no yay on the tablet; list foreign packages instead.
  if pacman -Qem >/dev/null; then
 -  if omarchy-pkg-aur-accessible; then
 +  if command -v yay >/dev/null && omarchy-pkg-aur-accessible; then
@@ -82,7 +82,7 @@
  # their own, so its keyring is kept current the same way.
 -keyrings=(archlinux-keyring omarchy-keyring)
 +keyrings=(archlinux-keyring)
-+# SM-T715: omarchy-keyring comes from the image's build-time
++# SM-T810: omarchy-keyring comes from the image's build-time
 +# repository; no sync repository on the tablet carries it.
 +if pacman -Si omarchy-keyring &>/dev/null; then
 +  keyrings+=(omarchy-keyring)

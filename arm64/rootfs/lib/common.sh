@@ -1,28 +1,28 @@
 # common.sh — shared helpers of the aarch64 root image build for the Galaxy
-# Tab S2 8.0 LTE (SM-T715). Sourced by build.sh, tools/* and tests/*.
+# Tab S2 9.7 Wi-Fi (SM-T810). Sourced by build.sh, tools/* and tests/*.
 #
 # Adapted from omarchy-tab-s2/image/lib/alarm.sh (read-only), for one
 # architecture and with names of our own: every Docker image, container and
-# volume this build creates starts with t715-arm64-port-rootfs-, so nothing
-# here can touch the owner's (t715-omarchy:*, t715-kbuild*, ...).
+# volume this build creates starts with t810-arm64-port-rootfs-, so nothing
+# here can touch the owner's (t810-omarchy:*, t810-kbuild*, ...).
 #
 # Images (all local, never pushed):
-#   t715-arm64-port-rootfs/alarm      docker import of the official ALARM aarch64 tarball
-#   t715-arm64-port-rootfs/dev        alarm + keyring + full upgrade + base-devel/git (compiles, makepkg)
-#   t715-arm64-port-rootfs/build      dev + the build tools of the image build
-#   t715-arm64-port-rootfs/helper     Debian stable + e2fsprogs, python3, file, binutils
+#   t810-arm64-port-rootfs/alarm      docker import of the official ALARM aarch64 tarball
+#   t810-arm64-port-rootfs/dev        alarm + keyring + full upgrade + base-devel/git (compiles, makepkg)
+#   t810-arm64-port-rootfs/build      dev + the build tools of the image build
+#   t810-arm64-port-rootfs/helper     Debian stable + e2fsprogs, python3, file, binutils
 #                                        (docker export -> ext4; the initramfs build)
-#   t715-arm64-port-rootfs/base       the base image tree   (Dockerfile target "rootfs-base")
-#   t715-arm64-port-rootfs/omarchy    the Omarchy image tree (Dockerfile target "rootfs-omarchy")
+#   t810-arm64-port-rootfs/base       the base image tree   (Dockerfile target "rootfs-base")
+#   t810-arm64-port-rootfs/omarchy    the Omarchy image tree (Dockerfile target "rootfs-omarchy")
 
 COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOTFS_DIR="$(cd "$COMMON_DIR/.." && pwd)"
 CACHE_DIR="$ROOTFS_DIR/cache"
 OUT_DIR="$ROOTFS_DIR/out"
-REPO_DIR="$OUT_DIR/repo/aarch64"        # the local pacman repository [t715-omarchy]
+REPO_DIR="$OUT_DIR/repo/aarch64"        # the local pacman repository [t810-omarchy]
 LOG_DIR="$CACHE_DIR/logs"
 
-PREFIX="t715-arm64-port-rootfs"
+PREFIX="t810-arm64-port-rootfs"
 PLATFORM="linux/arm64"
 ARCH="aarch64"
 
@@ -45,15 +45,27 @@ SRCDEST_DIR="$CACHE_DIR/srcdest"      # makepkg's source cache (tools/build-pkg)
 
 # The owner's tree, read-only: the scripts and PKGBUILDs this build adapts
 # are copied from it by tools/import-from-owner (never read at build time).
-OWNER_REPO="${T715_OWNER_REPO:-}"
+OWNER_REPO="${T810_OWNER_REPO:-}"
 [ -n "$OWNER_REPO" ] || OWNER_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/"../../.. && pwd)" || true
 
 log()  { printf '\033[1;34m[%s]\033[0m %s\n' "${LOG_TAG:-rootfs}" "$*"; }
 warn() { printf '\033[1;33m[%s:warn]\033[0m %s\n' "${LOG_TAG:-rootfs}" "$*" >&2; }
 die()  { printf '\033[1;31m[%s:error]\033[0m %s\n' "${LOG_TAG:-rootfs}" "$*" >&2; exit 1; }
 
-sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
-md5_of()    { md5 -q "$1"; }
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    else
+        shasum -a 256 "$1" | awk '{print $1}'
+    fi
+}
+md5_of() {
+    if command -v md5sum >/dev/null 2>&1; then
+        md5sum "$1" | awk '{print $1}'
+    else
+        md5 -q "$1"
+    fi
+}
 
 # docker_preflight: the daemon answers and builds arm64 natively.
 docker_preflight() {
@@ -95,8 +107,12 @@ ensure_tarball() {
     actual="$(md5_of "$ALARM_TARBALL_PATH")"
     [ "$actual" = "$expected" ] || die "md5 mismatch for $ALARM_TARBALL_PATH: expected $expected, got $actual"
     if [ -f "$ALARM_PIN" ]; then
-        # The pin is in shasum -c format (comment lines allowed).
-        (cd "$CACHE_DIR" && shasum -a 256 -c --status "$ALARM_PIN") \
+        # The pin is in sha256sum/shasum -c format (comment lines allowed).
+        if command -v sha256sum >/dev/null 2>&1; then
+            (cd "$CACHE_DIR" && sha256sum -c --status "$ALARM_PIN")
+        else
+            (cd "$CACHE_DIR" && shasum -a 256 -c --status "$ALARM_PIN")
+        fi \
             || die "sha256 mismatch for $ALARM_TARBALL against $ALARM_PIN (ALARM replaced its tarball: review, then tools/pin-tarball)"
     else
         warn "no $ALARM_PIN: the tarball is checked against ALARM's md5 only (tools/pin-tarball pins its sha256)"

@@ -1,4 +1,4 @@
-SM-T715 tablet: the voice bar in other languages than English.
+SM-T810 tablet: the voice bar in other languages than English.
 
 Upstream's voice bar (omamobile.voice, shipped again by 0004) is English
 only: its settings offer Whisper's tiny.en, base.en and small.en,
@@ -46,7 +46,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  # on without a user manager) is tried again at the next login. A user who
  # removes Dictation (Remove > Dictation takes voxtype-bin out) gets nothing.
 +#
-+# SM-T715 tablet build: the tablet's omamobile-voice ships Whisper's
++# SM-T810 tablet build: the tablet's omamobile-voice ships Whisper's
 +# multilingual base (ggml-base.bin) instead of base.en, since its session
 +# is French; either one (or both) sets Voxtype up, and whichever is there is
 +# linked. The config this step creates hears the session's language
@@ -139,7 +139,7 @@ diff --git a/bin/omamobile-voice-preview b/bin/omamobile-voice-preview
  records the real thing. The daemon's transcript, from the user's own model,
  replaces the preview when it is done.
  
-+SM-T715 tablet build: the preview hears the daemon's language ([whisper]
++SM-T810 tablet build: the preview hears the daemon's language ([whisper]
 +language in the user's config: a code, or auto), with a model that can:
 +for English, tiny.en or else Whisper's multilingual tiny, else the
 +daemon's own base.en or base; for any other language and for auto, tiny,
@@ -153,7 +153,7 @@ diff --git a/bin/omamobile-voice-preview b/bin/omamobile-voice-preview
  # often; anything bigger would lag behind the speech.
  STEPS = [("tiny.en", 1.2), ("base.en", 2.5)]
 -CONFIG = "[whisper]\nlanguage = \"en\"\ncontext_window_optimization = true\nthreads = 4\n"
-+# SM-T715 tablet build: Whisper's multilingual tiny and base, the same sizes
++# SM-T810 tablet build: Whisper's multilingual tiny and base, the same sizes
 +# at the same pace, for the other languages.
 +MULTILINGUAL_STEPS = [("tiny", 1.2), ("base", 2.5)]
 +# Voxtype's language when its config names none (and Omarchy's).
@@ -204,7 +204,7 @@ diff --git a/bin/omamobile-voice-preview b/bin/omamobile-voice-preview
 -    downloaded, else the daemon's own model when it is base.en."""
 +    """(model, step seconds) for the preview, or None: a tiny model when it
 +    is downloaded, else the daemon's own model when it is a base one.
-+    SM-T715 tablet build: the models are the language's. English: tiny.en,
++    SM-T810 tablet build: the models are the language's. English: tiny.en,
 +    else Whisper's multilingual tiny; else the daemon's base.en or base.
 +    Any other language (or auto): tiny, else the daemon's base, since a .en
 +    model hears English only."""
@@ -259,7 +259,7 @@ diff --git a/plugins/omamobile.voice/Voice.qml b/plugins/omamobile.voice/Voice.q
  // Volume Up, the live preview and the check before Ask, in
  // ~/.config/omamobile/voice.json.
 +//
-+// SM-T715 tablet build: the settings also choose the language Voxtype
++// SM-T810 tablet build: the settings also choose the language Voxtype
 +// hears (Automatic, English, Français, Deutsch, Español, Italiano,
 +// Português, Nederlands: [whisper] language in its config), and the speech
 +// models follow it: the .en ones for English, Whisper's multilingual ones
@@ -273,12 +273,12 @@ diff --git a/plugins/omamobile.voice/Voice.qml b/plugins/omamobile.voice/Voice.q
    property string downloadText: ""
    property string modelError: ""
 -  readonly property var modelRows: VoiceModel.modelRows(modelId, installed)
-+  // SM-T715 tablet build: the rows are the language's models (the one
++  // SM-T810 tablet build: the rows are the language's models (the one
 +  // being switched to while its model downloads).
 +  readonly property var modelRows: VoiceModel.modelRows(modelId, installed, pendingLanguage || language)
    readonly property string modelsDir: Quickshell.env("HOME") + "/.local/share/voxtype/models"
  
-+  // SM-T715 tablet build: the language Voxtype hears, from the same config
++  // SM-T810 tablet build: the language Voxtype hears, from the same config
 +  // ([whisper] language), and the one waiting for its model's download.
 +  property string language: VoiceModel.DEFAULT_LANGUAGE
 +  property string pendingLanguage: ""
@@ -307,7 +307,7 @@ diff --git a/plugins/omamobile.voice/Voice.qml b/plugins/omamobile.voice/Voice.q
      switchProc.running = true
    }
  
-+  // SM-T715 tablet build: a language, with the model it needs (the same
++  // SM-T810 tablet build: a language, with the model it needs (the same
 +  // size in the other family), downloaded first when it isn't on disk.
 +  function chooseLanguage(id) {
 +    if (downloading || id === language) return
@@ -370,7 +370,7 @@ diff --git a/plugins/omamobile.voice/Voice.qml b/plugins/omamobile.voice/Voice.q
                wrapMode: Text.Wrap
              }
  
-+            // SM-T715 tablet build: the language comes first, since the
++            // SM-T810 tablet build: the language comes first, since the
 +            // speech models below follow it.
 +            SectionLabel { text: "Language" }
 +
@@ -407,7 +407,7 @@ diff --git a/plugins/omamobile.voice/VoiceModel.js b/plugins/omamobile.voice/Voi
    { id: "small.en", name: "Accurate", detail: "small", size: "466 MB", note: "slower" }
  ]
  
-+// SM-T715 tablet build: the voice bar in other languages than English.
++// SM-T810 tablet build: the voice bar in other languages than English.
 +// Whisper's .en models hear English only; its multilingual tiny, base and
 +// small (the same sizes) hear the others, and English too. The language is
 +// Voxtype's own ([whisper] language in the user's config.toml: a code, or
@@ -526,7 +526,7 @@ diff --git a/plugins/omamobile.voice/VoiceModel.js b/plugins/omamobile.voice/Voi
  
  // Each model's row: chosen, downloaded, and its line under the name.
 -function modelRows(current, installed) {
-+// SM-T715 tablet build: the rows are the language's models (modelsFor);
++// SM-T810 tablet build: the rows are the language's models (modelsFor);
 +// without a language, the family of the model in use.
 +function modelRows(current, installed, language) {
    var have = installed || []
@@ -555,7 +555,7 @@ diff --git a/test/all b/test/all
    fail "the preview is in the theme's muted colour, the final words in the text colour"
  if grep -nE '#[0-9a-fA-F]{6}' "$v" | grep -vE '^\S+:\s*//'; then fail "Voice.qml uses theme tokens, no colours of its own"; fi
  grep -c 'voxtype record start' bin/omamobile-voice-preview >/dev/null && fail "the preview never starts a recording of its own"
-+# SM-T715 tablet build (0014): the settings' Language rows come before the
++# SM-T810 tablet build (0014): the settings' Language rows come before the
 +# speech models, which follow the language (VoiceModel's own checks are in
 +# test/voice-model.js, the preview's language in test/voice-preview.py).
 +awk '/SectionLabel \{ text: "Language" \}/,/SectionLabel \{ text: "Speech model" \}/' "$v" |
@@ -584,7 +584,7 @@ diff --git a/test/setup-user.sh b/test/setup-user.sh
 -rm "$F/voxtype"
  pass "voice out of the box: Omarchy's config and the shipped base.en once, the daemon enabled until it works, a removal kept"
  
-+# SM-T715 tablet build (0014): the tablet's omamobile-voice ships the
++# SM-T810 tablet build (0014): the tablet's omamobile-voice ships the
 +# multilingual base (ggml-base.bin); either model sets Voxtype up, and the
 +# new config hears the session's language (LC_ALL, then LC_MESSAGES, then
 +# LANG; then /etc/locale.conf's; else English) with the model that hears it,
@@ -679,7 +679,7 @@ diff --git a/test/voice-model.js b/test/voice-model.js
    assert.strictEqual(M.parseProgress("Downloading..."), null)
  })
  
-+// SM-T715 tablet build (0014): the voice bar in other languages than English.
++// SM-T810 tablet build (0014): the voice bar in other languages than English.
 +test("languages: the config's [whisper] language, the settings' eight, a language the list lacks", () => {
 +  assert.strictEqual(M.configLanguage('[whisper]\nmodel = "base"\nlanguage = "fr"\n'), "fr")
 +  assert.strictEqual(M.configLanguage('[audio]\nlanguage = "de"\n[whisper]\nmodel = "base.en"\n'), "en", "only [whisper]'s; Voxtype's default otherwise")
@@ -762,7 +762,7 @@ diff --git a/test/voice-preview.py b/test/voice-preview.py
  
  
 +def languages():
-+    """SM-T715 tablet build (0014): the daemon's language, and a model that
++    """SM-T810 tablet build (0014): the daemon's language, and a model that
 +    hears it: .en ones for English only."""
 +    assert vp.daemon_language("") == "en", "Voxtype's default"
 +    assert vp.daemon_language('[whisper]\nmodel = "base"\nlanguage = "fr"\n') == "fr"
@@ -794,7 +794,7 @@ diff --git a/test/voice-preview.py b/test/voice-preview.py
  
  
 +def whole_loop_french():
-+    """SM-T715 tablet build (0014): the daemon hears French, so the preview
++    """SM-T810 tablet build (0014): the daemon hears French, so the preview
 +    runs the multilingual tiny with language = "fr", never tiny.en."""
 +    with tempfile.TemporaryDirectory() as tmp:
 +        env, home = env_for(tmp)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for tools/t715-isa-audit. Exits 0 only if every test passes (skipped
+# Tests for tools/t810-isa-audit. Exits 0 only if every test passes (skipped
 # tests, announced with SKIP, do not fail the run); the last line is "ALL PASS".
 #
 # Compiler fixtures need a clang that targets aarch64-linux-gnu (on the Mac:
@@ -9,10 +9,10 @@
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-TOOL="$HERE/../../tools/t715-isa-audit"
+TOOL="$HERE/../../tools/t810-isa-audit"
 REAL="$HERE/real-voxtype-onnx-lse.elf"
 PY=${PYTHON:-python3}
-T=$(mktemp -d "${TMPDIR:-/tmp}/t715-isa-audit-test.XXXXXX")
+T=$(mktemp -d "${TMPDIR:-/tmp}/t810-isa-audit-test.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 
 npass=0 nfail=0 nskip=0
@@ -436,7 +436,7 @@ fi
 printf 'not a tarball' >"$T/broken.pkg.tar.zst"
 expect "unreadable package: ERROR, no traceback" 0 \
     'v == "ERROR" and "extract" in f["error"]' "$T/broken.pkg.tar.zst"
-ls -d "${TMPDIR:-/tmp}"/t715-isa-audit-pkg-* >/dev/null 2>&1 \
+ls -d "${TMPDIR:-/tmp}"/t810-isa-audit-pkg-* >/dev/null 2>&1 \
     && fail "package temporary directories left behind" || pass "package temporary directories removed"
 
 echo "== real binary"

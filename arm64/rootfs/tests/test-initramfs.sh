@@ -14,7 +14,7 @@
 #      seeded by hand; never an armv7h root or a stray directory); a missing
 #      image (which must wait, never hand over);
 #      main itself, with the command line and /sys/block of the test;
-#      t715.wdtfeed=1, the watchdog fed from the initramfs until the hand-over.
+#      t810.wdtfeed=1, the watchdog fed from the initramfs until the hand-over.
 # Nothing is mounted for real: this checks which calls are made, in which
 # order, with which options, not what the kernel answers to them.
 #
@@ -51,10 +51,10 @@ knobs() { # CMDLINE-FILE
 }
 
 echo "== read_knobs =="
-printf 'console=tty1 rootwait t715.rootimg=arm64/x.img t715.persist=arm64 t715.rootwait=7 t715.shell=1\n' >/tmp/cmdline.good
-printf 't715.rootimg=/etc/passwd t715.persist=.hidden t715.rootwait=abc\n' >/tmp/cmdline.bad
+printf 'console=tty1 rootwait t810.rootimg=arm64/x.img t810.persist=arm64 t810.rootwait=7 t810.shell=1\n' >/tmp/cmdline.good
+printf 't810.rootimg=/etc/passwd t810.persist=.hidden t810.rootwait=abc\n' >/tmp/cmdline.bad
 got="$(knobs /tmp/cmdline.good)"
-[ "$got" = 'arm64/x.img|arm64|7|1' ] && pass "t715.rootimg, t715.persist, t715.rootwait and t715.shell are read" || fail "knobs: '$got'"
+[ "$got" = 'arm64/x.img|arm64|7|1' ] && pass "t810.rootimg, t810.persist, t810.rootwait and t810.shell are read" || fail "knobs: '$got'"
 got="$(knobs /tmp/cmdline.bad)"
 [ "$got" = 'media/0/linux/rootfs-aarch64.img||20|0' ] && pass "an absolute path, a hidden name and a bad wait are refused (the defaults)" || fail "refused knobs: '$got'"
 got="$(knobs /tmp/does-not-exist)"
@@ -67,11 +67,11 @@ quiet_out() { # CMDLINE-FILE
         mkdir() { :; }; mount() { :; }; is_mounted() { return 0; }; printf() { [ "$1" = "\033[2J\033[H" ] || command printf "$@"; }
         mount_early; log "a progress line"; warn "a warning"' _ "$1" 2>/dev/null
 }
-printf 'console=tty0 quiet splash t715.persist=x\n' >/tmp/cmdline.quiet
+printf 'console=tty0 quiet splash t810.persist=x\n' >/tmp/cmdline.quiet
 got="$(quiet_out /tmp/cmdline.quiet)"
-[ "$got" = 't715-initramfs: WARNING: a warning' ] && pass "quiet: progress lines off the screen, warnings on it" || fail "quiet: '$got'"
+[ "$got" = 't810-initramfs: WARNING: a warning' ] && pass "quiet: progress lines off the screen, warnings on it" || fail "quiet: '$got'"
 got="$(quiet_out /tmp/cmdline.good)"
-[ "$got" = "$(command printf 't715-initramfs: a progress line\nt715-initramfs: WARNING: a warning')" ] && pass "without quiet: progress lines on the screen" || fail "not quiet: '$got'"
+[ "$got" = "$(command printf 't810-initramfs: a progress line\nt810-initramfs: WARNING: a warning')" ] && pass "without quiet: progress lines on the screen" || fail "not quiet: '$got'"
 
 echo "== check_ext4 =="
 dd if=/dev/zero of=/tmp/ext4dev bs=1 count=1124 2>/dev/null
@@ -84,13 +84,13 @@ printf '%s\n' "$out" | grep -q "does not carry ext4's magic" && pass "another fi
 echo "== find_userdata =="
 rm -rf /tmp/sys; mkdir -p /tmp/sys/block/mmcblk0
 mkpart() { mkdir -p "/tmp/sys/block/mmcblk0/$1"; printf 'MAJOR=179\nMINOR=1\nDEVNAME=%s\nPARTNAME=%s\n' "$1" "$2" >"/tmp/sys/block/mmcblk0/$1/uevent"; }
-mkpart mmcblk0p9 RADIO; mkpart mmcblk0p22 USERDATA; mkpart mmcblk0p25 HIDDEN
+mkpart mmcblk0p8 PARAM; mkpart mmcblk0p18 USERDATA; mkpart mmcblk0p21 HIDDEN
 found() { "$bb" sh -c '. /tmp/functions.sh; kmsg=/dev/null; say() { :; }
     TEST=1; SYS_BLOCK=/tmp/sys/block; ROOTWAIT="$1"; find_userdata; echo "dev=$UD_DEV"' _ "$1" 2>/dev/null | tail -n1; }
-[ "$(found 3)" = 'dev=/dev/mmcblk0p22' ] && pass "the partition named USERDATA on the eMMC" || fail "find_userdata: $(found 3)"
-rm -rf /tmp/sys/block/mmcblk0/mmcblk0p22
+[ "$(found 3)" = 'dev=/dev/mmcblk0p18' ] && pass "the partition named USERDATA on the eMMC" || fail "find_userdata: $(found 3)"
+rm -rf /tmp/sys/block/mmcblk0/mmcblk0p18
 [ "$(found 1)" = 'dev=' ] && pass "no USERDATA: a failure after the wait (nothing else is taken)" || fail "find_userdata without USERDATA: $(found 1)"
-mkpart mmcblk0p22 USERDATA
+mkpart mmcblk0p18 USERDATA
 
 echo "== the flows, against stub commands =="
 # Debian's busybox is a standalone shell: its applets come before anything in
@@ -118,7 +118,7 @@ handoff() { handoff_ready || return 1; echo "SWITCH_ROOT $NEWROOT /sbin/init" >>
 
 new_world() { # a fake USERDATA tree, the image's tree, empty call and mount logs
     rm -rf /tmp/world
-    mkdir -p /tmp/world/userdata/media/0/linux /tmp/world/newroot/run/t715 /tmp/world/run
+    mkdir -p /tmp/world/userdata/media/0/linux /tmp/world/newroot/run/t810 /tmp/world/run
     : > /tmp/world/userdata/media/0/linux/rootfs-aarch64.img
     # The image's tree, as the seed reads it: top-level entries, lost+found, mnt, and its cp.
     for e in bin etc home usr var; do mkdir -p "/tmp/world/lower/$e"; : > "/tmp/world/lower/$e/file"; done
@@ -183,7 +183,7 @@ expect "image mode: read-only without journal replay, the image read-only, the o
     'mount -n -o move /run /tmp/world/newroot/run' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 expect_not "image mode writes nothing to USERDATA" 'mount -t ext4 -o rw'
 
-new_world; flow "$P mkdir -p /tmp/world/userdata/arm64; : > /tmp/world/userdata/arm64/.t715-persist
+new_world; flow "$P mkdir -p /tmp/world/userdata/arm64; : > /tmp/world/userdata/arm64/.t810-persist
     PERSIST=arm64; persist_root; handoff"
 expect "a persistent root that exists: checked, mounted read-write, bound as the root, the hand-over" \
     'e2fsck -p /dev/mmcblk0p22' 'mount -t ext4 -o rw,noatime,errors=remount-ro /dev/mmcblk0p22 /tmp/world/userdata' \
@@ -191,13 +191,13 @@ expect "a persistent root that exists: checked, mounted read-write, bound as the
 expect_not "an existing persistent root needs no image" 'losetup'
 
 new_world; flow "$P PERSIST=arm64; persist_root; handoff"
-[ -f /tmp/world/userdata/arm64/.t715-persist ] && pass "the first boot of a persistent root: seeded, the marker written, renamed" \
-    || fail "the seed left no USERDATA/arm64/.t715-persist"
+[ -f /tmp/world/userdata/arm64/.t810-persist ] && pass "the first boot of a persistent root: seeded, the marker written, renamed" \
+    || fail "the seed left no USERDATA/arm64/.t810-persist"
 expect "the seed: the image read-only, the new directory bound at its mnt, every entry but lost+found copied by the image's cp" \
     'e2fsck -p /dev/mmcblk0p22' 'mount -t ext4 -o rw,noatime,errors=remount-ro /dev/mmcblk0p22 /tmp/world/userdata' \
     'losetup -r /dev/loop0 /tmp/world/userdata/media/0/linux/rootfs-aarch64.img' \
     'mount -t ext4 -o ro,noload /dev/loop0 /tmp/world/lower' \
-    'mount --bind /tmp/world/userdata/.arm64.t715-seed /tmp/world/lower/mnt' \
+    'mount --bind /tmp/world/userdata/.arm64.t810-seed /tmp/world/lower/mnt' \
     'chroot-cp /usr/bin/cp -a /bin /mnt/' 'chroot-cp /usr/bin/cp -a /etc /mnt/' \
     'chroot-cp /usr/bin/cp -a /home /mnt/' 'chroot-cp /usr/bin/cp -a /usr /mnt/' \
     'chroot-cp /usr/bin/cp -a /var /mnt/' 'umount /tmp/world/lower/mnt' \
@@ -229,7 +229,7 @@ expect "a root seeded by hand (no marker, an aarch64 systemd): checked, mounted 
     'e2fsck -p /dev/mmcblk0p22' 'mount -t ext4 -o rw,noatime,errors=remount-ro /dev/mmcblk0p22 /tmp/world/userdata' \
     'mount --bind /tmp/world/userdata/omarchy-arm64 /tmp/world/newroot' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 expect_not "a root seeded by hand is not seeded again" 'losetup'
-[ ! -e /tmp/world/userdata/omarchy-arm64/.t715-persist ] && pass "a root seeded by hand gets no marker (nothing is written into it)" \
+[ ! -e /tmp/world/userdata/omarchy-arm64/.t810-persist ] && pass "a root seeded by hand gets no marker (nothing is written into it)" \
     || fail "the init wrote a marker into a root seeded by hand"
 
 new_world; elf '\001' '\050' /tmp/world/userdata/omarchy/usr/lib/systemd/systemd   # the armv7h system's root
@@ -241,7 +241,7 @@ new_world; elf '\002' '\076' /tmp/world/userdata/arm64/usr/lib/systemd/systemd  
 flow "$P PERSIST=arm64; persist_root || fallback"
 expect "a 64-bit root of another machine (x86-64) is never used" 'ERR USERDATA/arm64 exists without its marker and is no aarch64 system' 'FALLBACK'
 
-printf 'console=tty1 t715.persist=omarchy-arm64 t715.kbootmark=0 t715.return=20\n' >/tmp/cmdline.lead
+printf 'console=tty1 t810.persist=omarchy-arm64 t810.kbootmark=0 t810.return=20\n' >/tmp/cmdline.lead
 new_world; elf '\002' '\267' /tmp/world/userdata/omarchy-arm64/usr/lib/systemd/systemd
 flow "main" FLOW_CMDLINE=/tmp/cmdline.lead
 expect "main, the owner's root USERDATA/omarchy-arm64 seeded by hand: no seed, bound as the root, the hand-over" \
@@ -258,7 +258,7 @@ expect "main, image mode: from the kernel command line to the hand-over" \
     'blockdev --setro /dev/mmcblk0p22' "$RO" "$OVERLAY" 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 expect_not "main, image mode: nothing is mounted read-write" 'mount -t ext4 -o rw'
 
-printf 't715.persist=arm64\n' >/tmp/cmdline.other
+printf 't810.persist=arm64\n' >/tmp/cmdline.other
 new_world; flow "main" FLOW_CMDLINE=/tmp/cmdline.other
 expect "main with a persistent root on the command line, its first boot: e2fsck, the seed, the hand-over" \
     'e2fsck -p /dev/mmcblk0p22' 'losetup -r /dev/loop0 /tmp/world/userdata/media/0/linux/rootfs-aarch64.img' \
@@ -269,17 +269,17 @@ expect "main, the next boot of that root: no seed any more" \
     'e2fsck -p /dev/mmcblk0p22' 'mount --bind /tmp/world/userdata/arm64 /tmp/world/newroot' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 expect_not "the next boot: no image attached" 'losetup'
 
-# t715.wdtfeed=1: fed from the first knob to the hand-over, then released.
-printf 't715.wdtfeed=1\n' >/tmp/cmdline.feed
+# t810.wdtfeed=1: fed from the first knob to the hand-over, then released.
+printf 't810.wdtfeed=1\n' >/tmp/cmdline.feed
 new_world; flow "main" FLOW_CMDLINE=/tmp/cmdline.feed
-expect "without a watchdog device, t715.wdtfeed=1 feeds nothing" 'blockdev --setro /dev/mmcblk0p22' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
+expect "without a watchdog device, t810.wdtfeed=1 feeds nothing" 'blockdev --setro /dev/mmcblk0p22' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 expect_not "without a watchdog device the applet is not started" 'watchdog -F'
 new_world; flow "main" FLOW_CMDLINE=/tmp/cmdline.feed FLOW_DEVWATCHDOG=/dev/null
-expect "t715.wdtfeed=1: fed from the start, released just before the hand-over" \
+expect "t810.wdtfeed=1: fed from the start, released just before the hand-over" \
     'watchdog -F -T 5 /dev/null' 'mount -t ext4 -o ro,noload,nosuid,nodev,noexec /dev/mmcblk0p22 /tmp/world/userdata' \
     "$OVERLAY" 'kill ' 'mount -n -o move /run /tmp/world/newroot/run' 'SWITCH_ROOT /tmp/world/newroot /sbin/init'
 new_world; flow "$P rm -f /tmp/world/userdata/media/0/linux/rootfs-aarch64.img; main" FLOW_CMDLINE=/tmp/cmdline.feed FLOW_DEVWATCHDOG=/dev/null
-expect "t715.wdtfeed=1 and a failure: the feeder is stopped before the wait for the reset" \
+expect "t810.wdtfeed=1 and a failure: the feeder is stopped before the wait for the reset" \
     'watchdog -F -T 5 /dev/null' 'ERR no image media/0/linux/rootfs-aarch64.img on USERDATA' 'kill ' 'WAIT_FOR_RESET'
 expect_not "a failure with the feeder on: no hand-over" 'SWITCH_ROOT'
 

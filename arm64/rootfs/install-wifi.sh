@@ -11,25 +11,25 @@
 #     same package, at the same path as the package's.
 #   - PLACEHOLDERS, never taken from the tablet's dumps (they hold its Wi-Fi
 #     and Bluetooth addresses and Samsung firmware):
-#       brcm/samsung-gts28/nvram_net.txt      the Wi-Fi NVRAM
+#       brcm/samsung-gts210wifi/nvram_net.txt      the Wi-Fi NVRAM
 #       brcm/BCM4358A3.hcd                    the Bluetooth patch RAM
 #     The image only creates the links brcmfmac and hci_bcm ask for
-#     (brcmfmac4358-pcie.txt, BCM.samsung,gts28ltexx.hcd).  The two files are
+#     (brcmfmac4358-pcie.txt, BCM.samsung,gts210wifi.hcd).  The two files are
 #     filled in either at the first boot, from the tablet's own SYSTEM
-#     partition (t715-vendor-firmware.service), or by the owner at build time:
-#     stage them in cache/vendor/ (nvram_net.txt, bcm4358A3_V0086.0144.hcd)
+#     partition (t810-vendor-firmware.service), or by the owner at build time:
+#     stage them in cache/vendor/ (nvram_net.txt, bcm4358A3_V0096.0163.hcd)
 #     and they are installed, unread: only their sizes are recorded.
 # Records, for finalize.sh and the MANIFEST:
-#   /usr/share/t715-arm64/build/wifi.tsv   step, status, detail
+#   /usr/share/t810-arm64/build/wifi.tsv   step, status, detail
 set -euo pipefail
 
 FW_PKG=linux-firmware-broadcom
 FW_NAME=brcmfmac4358-pcie.bin
 FW_SHA256=f04d8fdc0a0a301ccbbf543a2b470108c64ee341360f3450ed4fa9bbee04337c
-STAGED=/t715/firmware
+STAGED=/t810/firmware
 BRCM=/usr/lib/firmware/brcm
 CACHE=/var/cache/pacman/pkg
-B=/usr/share/t715-arm64/build
+B=/usr/share/t810-arm64/build
 
 die() { printf 'install-wifi: %s\n' "$*" >&2; exit 1; }
 
@@ -45,14 +45,14 @@ repo="$(pacman -Sdd --print --print-format '%r' "$FW_PKG")"
 pacman -Swdd --noconfirm "$FW_PKG"
 [ -f "$CACHE/$file" ] || die "pacman did not download $file"
 install -d -m 0755 "$BRCM"
-bsdtar -xOf "$CACHE/$file" "usr/lib/firmware/brcm/$FW_NAME" > "$BRCM/$FW_NAME.t715" \
+bsdtar -xOf "$CACHE/$file" "usr/lib/firmware/brcm/$FW_NAME" > "$BRCM/$FW_NAME.t810" \
     || die "no usr/lib/firmware/brcm/$FW_NAME in $file"
-sha="$(sha256sum "$BRCM/$FW_NAME.t715" | cut -d' ' -f1)"
+sha="$(sha256sum "$BRCM/$FW_NAME.t810" | cut -d' ' -f1)"
 if [ "$sha" != "$FW_SHA256" ]; then
-    rm -f "$BRCM/$FW_NAME.t715"
+    rm -f "$BRCM/$FW_NAME.t810"
     die "$FW_NAME from $file: sha256 $sha, expected $FW_SHA256"
 fi
-mv -f "$BRCM/$FW_NAME.t715" "$BRCM/$FW_NAME"
+mv -f "$BRCM/$FW_NAME.t810" "$BRCM/$FW_NAME"
 chmod 0644 "$BRCM/$FW_NAME"
 printf 'firmware: brcm/%s\tok\tfrom %s/%s %s (signed; the package is not installed), sha256 %s\n' \
     "$FW_NAME" "$repo" "$FW_PKG" "$ver" "$sha" > "$B/wifi.tsv"
@@ -68,25 +68,25 @@ rm -f "$CACHE/$file"   # 20 MiB that serve no more
 
 # --- the two vendor files: links now, files by placeholder ---------------------------
 missing=""
-install -d -m 0755 "$BRCM/samsung-gts28"
-ln -sfn samsung-gts28/nvram_net.txt "$BRCM/brcmfmac4358-pcie.txt"
-ln -sfn BCM4358A3.hcd "$BRCM/BCM.samsung,gts28ltexx.hcd"
+install -d -m 0755 "$BRCM/samsung-gts210wifi"
+ln -sfn samsung-gts210wifi/nvram_net.txt "$BRCM/brcmfmac4358-pcie.txt"
+ln -sfn BCM4358A3.hcd "$BRCM/BCM.samsung,gts210wifi.hcd"
 
 if [ -s "$STAGED/nvram_net.txt" ]; then
-    install -m 0644 "$STAGED/nvram_net.txt" "$BRCM/samsung-gts28/nvram_net.txt"
-    printf 'nvram: brcm/samsung-gts28/nvram_net.txt\tstaged by the owner\t%s bytes; brcm/brcmfmac4358-pcie.txt -> samsung-gts28/nvram_net.txt\n' \
-        "$(wc -c < "$BRCM/samsung-gts28/nvram_net.txt")" >> "$B/wifi.tsv"
+    install -m 0644 "$STAGED/nvram_net.txt" "$BRCM/samsung-gts210wifi/nvram_net.txt"
+    printf 'nvram: brcm/samsung-gts210wifi/nvram_net.txt\tstaged by the owner\t%s bytes; brcm/brcmfmac4358-pcie.txt -> samsung-gts210wifi/nvram_net.txt\n' \
+        "$(wc -c < "$BRCM/samsung-gts210wifi/nvram_net.txt")" >> "$B/wifi.tsv"
 else
-    missing="$missing brcm/samsung-gts28/nvram_net.txt"
-    printf 'nvram: brcm/samsung-gts28/nvram_net.txt\tMISSING\tplaceholder: copied at first boot from SYSTEM by t715-vendor-firmware.service\n' >> "$B/wifi.tsv"
+    missing="$missing brcm/samsung-gts210wifi/nvram_net.txt"
+    printf 'nvram: brcm/samsung-gts210wifi/nvram_net.txt\tMISSING\tplaceholder: copied at first boot from SYSTEM by t810-vendor-firmware.service\n' >> "$B/wifi.tsv"
 fi
-if [ -s "$STAGED/bcm4358A3_V0086.0144.hcd" ]; then
-    install -m 0644 "$STAGED/bcm4358A3_V0086.0144.hcd" "$BRCM/BCM4358A3.hcd"
-    printf 'patchram: brcm/BCM4358A3.hcd\tstaged by the owner\t%s bytes; brcm/BCM.samsung,gts28ltexx.hcd -> BCM4358A3.hcd\n' \
+if [ -s "$STAGED/bcm4358A3_V0096.0163.hcd" ]; then
+    install -m 0644 "$STAGED/bcm4358A3_V0096.0163.hcd" "$BRCM/BCM4358A3.hcd"
+    printf 'patchram: brcm/BCM4358A3.hcd\tstaged by the owner\t%s bytes; brcm/BCM.samsung,gts210wifi.hcd -> BCM4358A3.hcd\n' \
         "$(wc -c < "$BRCM/BCM4358A3.hcd")" >> "$B/wifi.tsv"
 else
     missing="$missing brcm/BCM4358A3.hcd"
-    printf 'patchram: brcm/BCM4358A3.hcd\tMISSING\tplaceholder: copied at first boot from SYSTEM by t715-vendor-firmware.service\n' >> "$B/wifi.tsv"
+    printf 'patchram: brcm/BCM4358A3.hcd\tMISSING\tplaceholder: copied at first boot from SYSTEM by t810-vendor-firmware.service\n' >> "$B/wifi.tsv"
 fi
 if [ -n "$missing" ]; then
     # Read on the tablet: what the owner has to provide, and where.
@@ -94,8 +94,8 @@ if [ -n "$missing" ]; then
         echo "# PLACEHOLDER: this image lacks the tablet's vendor files (never taken from its dumps):"
         # shellcheck disable=SC2086
         for f in $missing; do echo "#   /usr/lib/firmware/$f"; done
-        echo "# Either t715-vendor-firmware.service copies them at the first boot from the tablet's"
+        echo "# Either t810-vendor-firmware.service copies them at the first boot from the tablet's"
         echo "# SYSTEM partition, or they are staged in cache/vendor/ before tools/build (see docs)."
-    } > /usr/share/t715-arm64/VENDOR-FILES-MISSING
+    } > /usr/share/t810-arm64/VENDOR-FILES-MISSING
 fi
 echo "install-wifi: $FW_NAME ($FW_PKG $ver, sha256 ok); vendor files missing:${missing:- none}"

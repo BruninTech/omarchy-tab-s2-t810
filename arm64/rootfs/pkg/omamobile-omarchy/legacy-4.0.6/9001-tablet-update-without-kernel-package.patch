@@ -1,4 +1,4 @@
-# SM-T715 (Galaxy Tab S2 8.0 LTE, arm64), tablet-only: same changes as the 4.5 series'
+# SM-T810 (Galaxy Tab S2 9.7 Wi-Fi, arm64), tablet-only: same changes as the 4.5 series'
 # 9001-tablet-update-without-kernel-package.patch, against Omarchy 4.0.6
 # (4.0.6-1). 4.0.6's restart step is one script; the vmlinuz probe and the
 # "kernel updated" prompt are dropped (no pacman package owns the tablet's
@@ -26,7 +26,7 @@
 -if [[ $kernel_updated == "true" ]]; then
 -  confirm_reboot "Linux kernel has been updated. Reboot?"
 -elif [[ -f $HOME/.local/state/omarchy/reboot-required ]]; then
-+# SM-T715: no pacman package owns the kernel (it lives in a slot of the
++# SM-T810: no pacman package owns the kernel (it lives in a slot of the
 +# CACHE partition, its modules are put into /usr/lib/modules/<release> by
 +# hand), so the vmlinuz probe above would always report
 +# a kernel update. A reboot is asked for only when Omarchy asked for one.
@@ -40,7 +40,7 @@
  
  # omarchy:summary=Update AUR packages if any are installed
  
-+# SM-T715: no yay on the tablet; list foreign packages instead.
++# SM-T810: no yay on the tablet; list foreign packages instead.
  if pacman -Qem >/dev/null; then
 -  if omarchy-pkg-aur-accessible; then
 +  if command -v yay >/dev/null && omarchy-pkg-aur-accessible; then

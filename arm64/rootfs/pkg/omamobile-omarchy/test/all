@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: MIT
 # Tests for the tablet build of omamobile-omarchy (from the Lenovomarchy port,
-# used by the SM-T715 arm64 image with one patch more, 9002), from a copy
+# used by the SM-T810 arm64 image with one patch more, 9002), from a copy
 # of this directory alone: syntax, the staged layout and hook, the re-patch
 # tool against synthetic Omarchy trees (and the real aarch64 omarchy package
 # when OMARCHY_PKG has one), and the tablet series against upstream's

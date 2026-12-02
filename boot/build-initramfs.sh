@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the SM-T715 initramfs that boots the Arch image stored on USERDATA
+# Build the SM-T810 initramfs that boots the Arch image stored on USERDATA
 # (see boot/initramfs/init and boot/README.md).
 #
 # Output: out/initramfs/initramfs.cpio.gz (+ manifest, SHA256SUMS)
@@ -16,10 +16,10 @@
 #                          checks USERDATA before a read-write mount
 #                          (persistent root)
 #   /dev/console           char 5:1 (the kernel opens it for /init's stdio)
-#   /etc/t715-initramfs.id build identification, logged at boot
-#   /etc/t715-knobs        only with --knobs (defaults for the t715.* knobs;
+#   /etc/t810-initramfs.id build identification, logged at boot
+#   /etc/t810-knobs        only with --knobs (defaults for the t810.* knobs;
 #                          the kernel command line still wins)
-#   /lib/t715-modules/*.ko only with --modules: the GPU modules (gpu-sched,
+#   /lib/t810-modules/*.ko only with --modules: the GPU modules (gpu-sched,
 #                          panfrost) of the kernel build, inserted by /init
 #                          after its watchdog guard (built in, panfrost's
 #                          probe would run before it: boot loop if it hangs)
@@ -27,24 +27,24 @@
 #                          kernel build (modules.dep, aliases), which /init
 #                          copies into the root's tmpfs layer so that udev
 #                          loads Bluetooth, Wi-Fi... (the image has none)
-#   /lib/t715-paramrescue/ only with --paramrescue: the part of a PARAM image
+#   /lib/t810-paramrescue/ only with --paramrescue: the part of a PARAM image
 #                          that is a loader known to work (param.img.gz,
 #                          gzipped), two sha256 (loader.sha256, stock.sha256)
 #                          and its length (extent); with --paramrescue-also,
 #                          also.sha256, the sha256 of loaders only left
 #                          alone.  /init then puts the first loader back in
 #                          PARAM when that part of PARAM holds none of them
-#                          (t715.paramrescue, on by default with the option).
+#                          (t810.paramrescue, on by default with the option).
 #                          A tablet's own PARAM is never published: keep
 #                          such a build private.
-#   /lib/t715-golden/      only with --golden DIR: the installer of the 64-bit
-#                          system (t715.golden, on by default with the
+#   /lib/t810-golden/      only with --golden DIR: the installer of the 64-bit
+#                          system (t810.golden, on by default with the
 #                          option): logo.jpg, the loader's forged logo that
 #                          /init puts in the tablet's own PARAM in place of
 #                          Samsung's; stock.sha256 and loader.sha256, those of
 #                          PARAM's first EXTENT bytes before and after, one
 #                          line per stock PARAM the installer knows (the two
-#                          of T715XXU2CRH1), paired by line number;
+#                          of T810XXS2DTK2), paired by line number;
 #                          stock.members, the members of one stock archive
 #                          (sha256, size, name each), to say on screen how
 #                          a PARAM it does not know differs;
@@ -53,7 +53,7 @@
 #                          No byte of Samsung's in it: this build is public.
 #   empty dirs             proc sys run tmp newroot userdata ...
 #
-# Usage: bash boot/build-initramfs.sh [--out DIR] [--knobs "t715.shell=1 ..."]
+# Usage: bash boot/build-initramfs.sh [--out DIR] [--knobs "t810.shell=1 ..."]
 #                                        [--modules BUILD/modules.tar.xz]
 #                                        [--paramrescue PARAM_IMG --paramrescue-stock SHA256
 #                                         [--paramrescue-extent BYTES]
@@ -81,7 +81,7 @@ GOLDEN=""
 
 # Debian trixie image index (multi-arch), pinned; used as linux/arm64.
 BASE_IMAGE="debian@sha256:8c4733a92aacd0bcff3779eadc35a4a5147f36cb20a5fcb56504cbc740212259"
-TOOLS_IMAGE="t715-initramfs-tools:1"
+TOOLS_IMAGE="t810-initramfs-tools:1"
 BB_VERSION="1:1.37.0-6+b9"
 BB_DEB="busybox-static_1.37.0-6+b9_armhf.deb"
 BB_SHA256="8b35210e08d559ecc0ddb660dd96f6f9694f69eb27f1dc608f5eeda56d94509e"
@@ -123,7 +123,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 for w in $KNOBS; do
-  [[ "$w" =~ ^t715\.[a-z]+(=[^[:space:]]*)?$ ]] || die "--knobs: '$w' is not a t715.* knob"
+  [[ "$w" =~ ^t810\.[a-z]+(=[^[:space:]]*)?$ ]] || die "--knobs: '$w' is not a t810.* knob"
 done
 ALSO_NOTE=
 [[ ${#PARAMRESCUE_ALSO[@]} -eq 0 || -n "$PARAMRESCUE" ]] || die "--paramrescue-also goes with --paramrescue"
@@ -137,7 +137,7 @@ sha256_of() {
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
-# --- the loader the rescue puts back (t715.paramrescue) --------------------
+# --- the loader the rescue puts back (t810.paramrescue) --------------------
 # --paramrescue IMG --paramrescue-stock SHA256: IMG is a PARAM image with a
 # loader known to work; SHA256 is that of the tablet's stock PARAM, which the
 # rescue leaves alone.  Without that hash the rescue would take the stock
@@ -180,12 +180,12 @@ if [[ -n "$PARAMRESCUE" ]]; then
   ALSO_NOTE=
   if [[ ${#PARAMRESCUE_ALSO[@]} -gt 0 ]]; then ALSO_NOTE=", ${#PARAMRESCUE_ALSO[@]} left alone"; fi
   case " $KNOBS " in
-  *" t715.paramrescue="*) ;;
-  *) KNOBS="${KNOBS:+$KNOBS }t715.paramrescue=1" ;;
+  *" t810.paramrescue="*) ;;
+  *) KNOBS="${KNOBS:+$KNOBS }t810.paramrescue=1" ;;
   esac
 fi
 
-# --- the installer of the 64-bit system (t715.golden) ----------------------
+# --- the installer of the 64-bit system (t810.golden) ----------------------
 # --golden DIR: DIR holds logo.jpg (the loader's logo, as the loader's build
 # writes it next to its PARAM image), stock.sha256 and loader.sha256 (the
 # sha256 of PARAM's first EXTENT bytes as the firmware ships them, and once
@@ -231,15 +231,15 @@ if [[ -n "$GOLDEN" ]]; then
   [[ $(wc -c <"$GDIR/logo.jpg") -le 1048576 ]] || die "--golden: logo.jpg is over 1 MiB"
   GOLDEN_NOTE=", golden: installer $(head -n 1 "$GDIR/release") for $(head -n 1 "$GDIR/bootloader"), $gs stock PARAM(s), loader sha256:$(head -c 12 "$GDIR/loader.sha256")"
   case " $KNOBS " in
-  *" t715.golden="*) ;;
-  *) KNOBS="${KNOBS:+$KNOBS }t715.golden=1" ;;
+  *" t810.golden="*) ;;
+  *) KNOBS="${KNOBS:+$KNOBS }t810.golden=1" ;;
   esac
 fi
 
 # --- tools image (file, readelf, python3; shellcheck for the tests) -------
 if ! docker image inspect "$TOOLS_IMAGE" >/dev/null 2>&1; then
   echo ">>> building Docker image $TOOLS_IMAGE"
-  docker build --platform linux/arm64 -t "$TOOLS_IMAGE" - <<EOF
+  docker build -t "$TOOLS_IMAGE" - <<EOF
 FROM $BASE_IMAGE
 RUN apt-get update \\
  && apt-get install -y --no-install-recommends file binutils python3 shellcheck \\
@@ -257,7 +257,7 @@ fetch_deb() {
     rm -f "$deb"
     for url in "$@"; do
       echo ">>> downloading $url"
-      if docker run --rm --platform linux/arm64 -v "$CACHE:/cache" "$TOOLS_IMAGE" \
+      if docker run --rm -v "$CACHE:/cache" "$TOOLS_IMAGE" \
           sh -ec '/usr/lib/apt/apt-helper download-file "$1" /tmp/x.deb "SHA256:$2" >/dev/null
                   cp /tmp/x.deb "/cache/$3.part"' sh "$url" "$sum" "$file"; then
         mv "$deb.part" "$deb"
@@ -301,7 +301,7 @@ fi
 BUILD_ID="init sha256:${INIT_SHA:0:12}, busybox-static $BB_VERSION armhf, e2fsck-static $FSCK_VERSION armhf${KNOBS:+, knobs: $KNOBS}${MODULES_TAR:+, modules: gpu-sched panfrost + lib/modules/$MODREL (sha256:${MODSHA:0:12})}${PRSHA:+, paramrescue: the first ${PARAMRESCUE_EXTENT} bytes of PARAM, sha256:${PRSHA:0:12}}$ALSO_NOTE$GOLDEN_NOTE"
 
 # shellcheck disable=SC2016  # expanded by the container's bash
-docker run --rm --platform linux/arm64 \
+docker run --rm \
   -v "$DEB:/in/busybox.deb:ro" -v "$FSCK:/in/e2fsck.deb:ro" -v "$INIT_SRC:/in/init:ro" -v "$CPIO_PY:/in/cpio_newc.py:ro" \
   -v "$MODDIR:/in/modules:ro" -v "$MODTREE:/in/modtree:ro" -v "$PRDIR:/in/paramrescue:ro" -v "$GDIR:/in/golden:ro" -v "$OUT:/out" -e KNOBS="$KNOBS" -e BUILD_ID="$BUILD_ID" "$TOOLS_IMAGE" bash -euo pipefail -c '
 cd /tmp
@@ -352,17 +352,17 @@ items["dev/console"] = (0o020600, b"", 5, 1)
 items["init"] = (0o100755, open("/in/init", "rb").read(), 0, 0)
 items["bin/busybox"] = (0o100755, open(bb, "rb").read(), 0, 0)
 items["sbin/e2fsck"] = (0o100755, open(fsck, "rb").read(), 0, 0)
-items["etc/t715-initramfs.id"] = (0o100644, open(build_id, "rb").read(), 0, 0)
+items["etc/t810-initramfs.id"] = (0o100644, open(build_id, "rb").read(), 0, 0)
 k = open(knobs, "rb").read().strip()
 if k:
-    items["etc/t715-knobs"] = (0o100644, k + b"\n", 0, 0)
+    items["etc/t810-knobs"] = (0o100644, k + b"\n", 0, 0)
 import os
 mods = sorted(os.listdir("/in/modules"))
 if mods:
     items["lib"] = (0o040755, b"", 0, 0)
-    items["lib/t715-modules"] = (0o040755, b"", 0, 0)
+    items["lib/t810-modules"] = (0o040755, b"", 0, 0)
 for m in mods:
-    items["lib/t715-modules/" + m] = (0o100644, open("/in/modules/" + m, "rb").read(), 0, 0)
+    items["lib/t810-modules/" + m] = (0o100644, open("/in/modules/" + m, "rb").read(), 0, 0)
 # Module tree (lib/modules/RELEASE), regular files and dirs only: the
 # build/source links of modules_install point into the build machine.
 tree = "/in/modtree/lib/modules"
@@ -383,15 +383,15 @@ pr = "/in/paramrescue"
 for f in ("param.img.gz", "loader.sha256", "stock.sha256", "extent", "also.sha256"):
     if os.path.exists(os.path.join(pr, f)):
         items.setdefault("lib", (0o040755, b"", 0, 0))
-        items.setdefault("lib/t715-paramrescue", (0o040755, b"", 0, 0))
-        items["lib/t715-paramrescue/" + f] = (0o100644, open(os.path.join(pr, f), "rb").read(), 0, 0)
+        items.setdefault("lib/t810-paramrescue", (0o040755, b"", 0, 0))
+        items["lib/t810-paramrescue/" + f] = (0o100644, open(os.path.join(pr, f), "rb").read(), 0, 0)
 # The installer of the 64-bit system (boot/build-initramfs.sh --golden).
 gd = "/in/golden"
 for f in ("logo.jpg", "stock.sha256", "loader.sha256", "stock.members", "extent", "bootloader", "release"):
     if os.path.exists(os.path.join(gd, f)):
         items.setdefault("lib", (0o040755, b"", 0, 0))
-        items.setdefault("lib/t715-golden", (0o040755, b"", 0, 0))
-        items["lib/t715-golden/" + f] = (0o100644, open(os.path.join(gd, f), "rb").read(), 0, 0)
+        items.setdefault("lib/t810-golden", (0o040755, b"", 0, 0))
+        items["lib/t810-golden/" + f] = (0o100644, open(os.path.join(gd, f), "rb").read(), 0, 0)
 for line in open(applets):
     path = line.strip()
     if not path or path in ("linuxrc", "sbin/init") or path in items:

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # tests/sleep/run.sh — off-device verification suite for the 64-bit image's
-# sleep (arm64/rootfs/overlay/: t715-sleep, t715-wifi-guard, their units) and
+# sleep (arm64/rootfs/overlay/: t810-sleep, t810-wifi-guard, their units) and
 # its on-device scripts (ondevice/, run later on the tablet, not here).
 #
 # The suites, ported from the 32-bit image's image/tests/ with the 64-bit
 # cases added:
-#   test_t715_sleep.sh          t715-sleep on a fake root, its units, the build's
+#   test_t810_sleep.sh          t810-sleep on a fake root, its units, the build's
 #                               enabling and checks; (m) the 64-bit cases
-#   test_t715_wifi_guard.sh     t715-wifi-guard on a fake sysfs and kernel log;
+#   test_t810_wifi_guard.sh     t810-wifi-guard on a fake sysfs and kernel log;
 #                               (t) to (t3) the 64-bit cases (the A57 boost)
 #   test_sleep_soak_helpers.sh  ondevice/sleep-soak.sh's helpers; (g) the clock's
 #                               judgment
@@ -19,7 +19,7 @@
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SUITES="test_t715_sleep.sh test_t715_wifi_guard.sh test_sleep_soak_helpers.sh test_arm64.sh"
+SUITES="test_t810_sleep.sh test_t810_wifi_guard.sh test_sleep_soak_helpers.sh test_arm64.sh"
 
 FAILURES=0
 
@@ -32,7 +32,7 @@ pass() {
     printf 'TEST PASS: %s\n' "$*"
 }
 
-out="$(mktemp -d "${TMPDIR:-/tmp}/t715-arm64-sleep-run.XXXXXX")"
+out="$(mktemp -d "${TMPDIR:-/tmp}/t810-arm64-sleep-run.XXXXXX")"
 trap 'rm -rf "$out"' EXIT
 
 for s in $SUITES; do

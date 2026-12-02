@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build-initramfs.sh — the arm64 initramfs skeleton of the Galaxy Tab S2 8.0
-# LTE (SM-T715): busybox sh as PID 1 (initramfs/init), which boots the aarch64
+# LTE (SM-T810): busybox sh as PID 1 (initramfs/init), which boots the aarch64
 # root image of this build. Adapted from omarchy-tab-s2/boot/
 # build-initramfs.sh (read-only), for arm64 and a much smaller init.
 #
@@ -21,7 +21,7 @@
 #   /sbin/e2fsck            static e2fsck from Debian's e2fsck-static arm64
 #                           package (pinned): the persistent root's check
 #   /dev/console            char 5:1 (the kernel opens it for /init's stdio)
-#   /etc/t715-initramfs.id  build identification, logged at boot
+#   /etc/t810-initramfs.id  build identification, logged at boot
 #   empty directories       newroot proc run userdata
 #
 # Usage: initramfs/build-initramfs.sh
@@ -162,7 +162,7 @@ items["dev/console"] = (0o020600, b"", 5, 1)       # the kernel adds this one to
 items["init"] = (0o100755, open("/in/init", "rb").read(), 0, 0)
 items["bin/busybox"] = (0o100755, open(bb, "rb").read(), 0, 0)
 items["sbin/e2fsck"] = (0o100755, open(fsck, "rb").read(), 0, 0)
-items["etc/t715-initramfs.id"] = (0o100644, open(build_id, "rb").read(), 0, 0)
+items["etc/t810-initramfs.id"] = (0o100644, open(build_id, "rb").read(), 0, 0)
 links = {}
 for line in open(applets):
     path = line.strip()

@@ -20,8 +20,8 @@ else:
 # Pinned, not counted (L-637): a new legacy fix adds a name here instead of
 # breaking a literal count that every other PR also bumps. The tablet drops
 # seven phone-only patches from each family (0012, 0014, 0016, 0020, 0021,
-# 0022, 0029) and adds two of its own (9000/9001); the SM-T715 build adds one
-# more to the 4.5 family (9002-t715-lock-blank-through-keys). Upstream 0.1.51
+# 0022, 0029) and adds two of its own (9000/9001); the SM-T810 build adds one
+# more to the 4.5 family (9002-t810-lock-blank-through-keys). Upstream 0.1.51
 # ships 29 legacy and 31 4.5 patches: the tablet keeps 29 - 7 + 2 = 24 and
 # 31 - 7 + 3 = 27.
 legacy = {p.name[:4] for p in (package / 'legacy-4.0.6').glob('0*.patch')}

@@ -1,0 +1,45 @@
+#!/bin/sh
+# t810-return-generator NORMAL_DIR [EARLY_DIR LATE_DIR]: the systemd generator
+# of t810.return=MIN (Galaxy Tab S2 9.7 Wi-Fi, SM-T810, arm64 bring-up). Run by
+# systemd at every boot and daemon-reload, before any unit is loaded.
+#
+# With t810.return on the kernel command line it enables t810-return.timer
+# (a timers.target.wants link in NORMAL_DIR) and, when MIN is a whole number
+# of minutes from 1 to 1440, sets the timer's OnBootSec to MIN minutes (a
+# drop-in in NORMAL_DIR); any other value keeps the timer's own 10 minutes
+# and says so in the kernel log (fail safe: the knob was meant). Without the
+# knob it writes nothing. It never fails the boot: every error is ignored.
+#
+# T810_CMDLINE names another command line file (the smoke check's tests).
+set -u
+normal="${1:-}"
+[ -n "$normal" ] || exit 0
+cmdline="${T810_CMDLINE:-/proc/cmdline}"
+kmsg="${T810_KMSG:-/dev/kmsg}"
+
+found=0
+min=
+for kv in $(cat "$cmdline" 2>/dev/null); do
+    case "$kv" in
+        t810.return) found=1; min= ;;
+        t810.return=*) found=1; min="${kv#*=}" ;;
+    esac
+done
+[ "$found" = 1 ] || exit 0
+
+mkdir -p "$normal/timers.target.wants" 2>/dev/null || exit 0
+ln -sf /etc/systemd/system/t810-return.timer "$normal/timers.target.wants/t810-return.timer" 2>/dev/null || exit 0
+case "$min" in
+    '' | *[!0-9]* | 0*) min= ;;
+esac
+if [ -n "$min" ] && [ "$min" -ge 1 ] && [ "$min" -le 1440 ]; then
+    mkdir -p "$normal/t810-return.timer.d" 2>/dev/null
+    printf '# t810-return-generator: t810.return=%s on the kernel command line\n[Timer]\nOnBootSec=\nOnBootSec=%smin\n' \
+        "$min" "$min" > "$normal/t810-return.timer.d/50-t810-return-cmdline.conf" 2>/dev/null
+    printf '<5>t810-return: t810.return=%s: the system reboots %s min after the boot unless /run/t810-stay exists then\n' \
+        "$min" "$min" > "$kmsg" 2>/dev/null
+else
+    printf '<4>t810-return: t810.return is not 1 to 1440 minutes: the system reboots 10 min after the boot unless /run/t810-stay exists then\n' \
+        > "$kmsg" 2>/dev/null
+fi
+exit 0

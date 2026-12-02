@@ -1,5 +1,5 @@
 #!/bin/bash
-# Flash a RECOVERY image on the SM-T715 and boot Linux from it.
+# Flash a RECOVERY image on the SM-T810 and boot Linux from it.
 # Usage: flash-boot.sh RECOVERY_IMG   (writes RECOVERY only)
 set -u
 IMG=$1
@@ -8,7 +8,7 @@ HEIMDALL=$R/src/heimdall/build/bin/heimdall
 TSSH=$(dirname "$0")/tssh
 [ -f "$IMG" ] || [ "$IMG" = /dev/null ] || { echo "no image $IMG"; exit 2; }
 
-serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T715/ {print $1}'; }
+serial() { adb devices -l | awk '$2 == "device" && $1 !~ /:/ && /model:SM_T810/ {print $1}'; }
 wait_android() {
     local s=
     for _ in $(seq 1 72); do s=$(serial); [ -n "$s" ] && break; sleep 5; done

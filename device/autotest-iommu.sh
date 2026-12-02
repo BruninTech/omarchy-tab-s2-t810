@@ -1,5 +1,5 @@
 #!/bin/sh
-# t715-autotest.sh, round "iommu": DECON System MMU kernel (docs/hardware/IOMMU.md
+# t810-autotest.sh, round "iommu": DECON System MMU kernel (docs/hardware/IOMMU.md
 # section 10.2/10.3).  Restarts the board (back to Android) when done.
 D=$(dirname "$0")
 sec() { echo "== $*"; }
@@ -25,8 +25,8 @@ for b in dmabuf-import-test vblank-wait; do cp "$D/$b" /tmp/$b && chmod 0755 /tm
 for n in /sys/class/drm/renderD* /sys/class/drm/card[0-9]; do
     drv=$(basename "$(readlink -f "$n/device/driver")")
     case "${n##*/}:$drv" in
-    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-gpu ;;
-    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-kms ;;
+    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-gpu ;;
+    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-kms ;;
     esac
 done
 

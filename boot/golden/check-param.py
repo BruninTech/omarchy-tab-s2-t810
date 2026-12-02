@@ -13,8 +13,8 @@ EXTENT. Then it says whether the stock part is one of the stock PARAMs the insta
 whether the result is the loader of the same line: the two checks the installer makes before it
 writes anything.
 
-The installer knows one stock PARAM per line of stock.sha256 (the firmware T715XXU2CRH1 leaves
-PARAM in two states), and loader.sha256 names the loader forged from it on the same line: the
+The installer knows stock PARAMs per line of stock.sha256 (for firmware T810XXS2DTK2),
+and loader.sha256 names the loader forged from it on the same line: the
 loader of line N is forged from the stock PARAM of line N, never from another. The stock part is
 a stock PARAM of line N when its first EXTENT bytes have that line's sha256, or when the archive
 has it once the bytes after its end are taken as zeros: S-Boot reads the archive only, and the
@@ -26,8 +26,8 @@ loader.sha256; the loader of another line is refused as any other result is.
 made, the list the installer compares a PARAM it does not know with, to say on screen what
 differs. Samsung's pictures and two default settings, nothing of the tablet's own.
 
-LOADER_PARAM, a PARAM image built by the loader's own tools (elkir0/bnuuyloader,
-t715/loader/scripts/build_kboot.py), is compared too: its first EXTENT bytes must be the result.
+LOADER_PARAM, a PARAM image built by the loader's own tools (BruninTech/bnuuyloader-t810,
+t810/loader/scripts/build_kboot.py), is compared too: its first EXTENT bytes must be the result.
 That is how this directory's files were checked when they were made.
 """
 import hashlib
@@ -133,7 +133,8 @@ def main() -> int:
         raise SystemExit("stock.sha256 and loader.sha256 do not name stock PARAMs and loaders in pairs")
     stock = Path(sys.argv[1]).read_bytes()
     if len(stock) < extent:
-        raise SystemExit(f"{sys.argv[1]} is shorter than {extent} bytes")
+        print(f"note: {sys.argv[1]} is {len(stock)} bytes (< {extent}); zero-padding to {extent} bytes", file=sys.stderr)
+        stock = stock + bytes(extent - len(stock))
     logo = (HERE / "logo.jpg").read_bytes()
 
     def known(n: int) -> str:

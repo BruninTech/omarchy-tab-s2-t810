@@ -2,7 +2,7 @@
 case "${1:-}" in
     is-active)
         case "${2:-}" in
-            t715-watchdog-keeper.service|sddm) echo "active"; exit 0 ;;
+            t810-watchdog-keeper.service|sddm) echo "active"; exit 0 ;;
             *) echo "inactive"; exit 3 ;;
         esac
         ;;
@@ -11,7 +11,7 @@ case "${1:-}" in
         exit 1
         ;;
     --failed)
-        echo "t715-broken.service loaded failed failed Broken test unit"
+        echo "t810-broken.service loaded failed failed Broken test unit"
         exit 0
         ;;
     *)

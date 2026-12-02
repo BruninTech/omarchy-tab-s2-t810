@@ -1,6 +1,6 @@
 #!/bin/sh
-# t715-autotest.sh: run by t715-autotest.service (initramfs knob
-# t715.autotest=1) from /sdcard/linux/.  Prints test results to the journal
+# t810-autotest.sh: run by t810-autotest.service (initramfs knob
+# t810.autotest=1) from /sdcard/linux/.  Prints test results to the journal
 # (forwarded to the kernel log, read back from Android in /proc/last_kmsg),
 # then restarts the board, which boots Android.  Prints no serial numbers,
 # CIDs or addresses.
@@ -27,8 +27,8 @@ for b in dmabuf-import-test vblank-wait; do cp "$D/$b" /tmp/$b && chmod 0755 /tm
 for n in /sys/class/drm/renderD* /sys/class/drm/card[0-9]; do
     drv=$(basename "$(readlink -f "$n/device/driver")")
     case "${n##*/}:$drv" in
-    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-gpu ;;
-    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t715-kms ;;
+    renderD*:panfrost) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-gpu ;;
+    card*:exynos-drm) ln -sfn "/dev/dri/${n##*/}" /tmp/t810-kms ;;
     esac
 done
 awk 'NR>2 && $1 ~ /^(fout_disp_pll|sclk_decon_vclk|sclk_decon_eclk|sclk_dsim0)$/ {printf "clk %s rate=%s\n", $1, $5}' /sys/kernel/debug/clk/clk_summary

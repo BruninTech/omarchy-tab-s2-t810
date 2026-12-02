@@ -1,10 +1,10 @@
-SM-T715 tablet: the Rotate tile.
+SM-T810 tablet: the Rotate tile.
 
-Adds Rotate, a quarter turn by hand through t715-rotate (in the root image),
+Adds Rotate, a quarter turn by hand through t810-rotate (in the root image),
 next to Rotation (upstream's rotation lock, over omamobile-autorotate.service,
-which the image's unit runs as t715-rotate). The sheet closes first, so the
+which the image's unit runs as t810-rotate). The sheet closes first, so the
 turn is not of the sheet; the lock's state is read again after the turn.
-The SM-T715's 0.2.94 series' 0005-tablet-rotation, rebased. Against
+The SM-T810's 0.2.94 series' 0005-tablet-rotation, rebased. Against
 omarchy-mobile 8991845 (omamobile-shell 0.2.147), after 0001-0004.
 
 diff --git a/plugins/omamobile.quicksettings/QuickSettings.qml b/plugins/omamobile.quicksettings/QuickSettings.qml
@@ -24,8 +24,8 @@ index 5896318..edb7bd5 100644
      onExited: rotationLock.refresh()
    }
  
-+  // SM-T715 tablet: a quarter turn by hand, with or without the sensor
-+  // (t715-rotate turn). It locks the rotation, or the sensor would turn the
++  // SM-T810 tablet: a quarter turn by hand, with or without the sensor
++  // (t810-rotate turn). It locks the rotation, or the sensor would turn the
 +  // screen back. The sheet closes first, so the turn is not of the sheet.
 +  QtObject {
 +    id: rotate
@@ -43,7 +43,7 @@ index 5896318..edb7bd5 100644
 +    id: rotateLater
 +    interval: 450
 +    onTriggered: {
-+      Quickshell.execDetached(["t715-rotate", "turn"])
++      Quickshell.execDetached(["t810-rotate", "turn"])
 +      rotationRefresh.restart()
 +    }
 +  }
@@ -65,9 +65,9 @@ index 6521323..da2c8cf 100644
  // and NFC are not driven), and no fingerprint sensor. Hotspot stays under
  // "Add tiles" (the Wi-Fi client link drops while it runs). Rotation is the
  // rotation lock over omamobile-autorotate.service, which the image's
--// t715-rotate drives (docs/image/ROTATION.md of the owner's repository).
-+// t715-rotate drives (docs/image/ROTATION.md of the owner's repository), and
-+// Rotate a quarter turn by hand through t715-rotate.
+-// t810-rotate drives (docs/image/ROTATION.md of the owner's repository).
++// t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
++// Rotate a quarter turn by hand through t810-rotate.
  var CATALOG = [
    { id: "wifi", label: "Wi-Fi" },
    { id: "bluetooth", label: "Bluetooth" },

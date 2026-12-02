@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fetch-omarchy — Omarchy's own packages for aarch64 into the local pacman
-# repository out/repo/aarch64 ([t715-omarchy]), for the arm64 image.
+# repository out/repo/aarch64 ([t810-omarchy]), for the arm64 image.
 #
 # Adapted from omarchy-tab-s2/image/tools/repack-omarchy (read-only),
 # which does the same for armv7h and must retag what it downloads. Here
@@ -42,7 +42,7 @@ PINS="$ROOTFS_DIR/omarchy-pins"
 PINNED_FILE="$ROOTFS_DIR/omarchy-trusted.fpr"
 UP_CACHE="$CACHE_DIR/omarchy-aarch64"
 OWNER_CACHE="$OWNER_REPO/image/cache/omarchy-upstream/stable/aarch64"
-LENOVO_CACHE="${T715_OMARCHY_CACHE:-}"
+LENOVO_CACHE="${T810_OMARCHY_CACHE:-}"
 BASE_URL="https://pkgs.omarchy.org/stable/aarch64"
 
 FORCE=0
@@ -226,11 +226,11 @@ fi
 # ---------------------------------------------------------------- repository
 # The index must list every package file of the directory, and nothing else.
 repo_ok() {
-    [ -f "$REPO_DIR/t715-omarchy.db.tar.gz" ] && [ -L "$REPO_DIR/t715-omarchy.db" ] || return 1
+    [ -f "$REPO_DIR/t810-omarchy.db.tar.gz" ] && [ -L "$REPO_DIR/t810-omarchy.db" ] || return 1
     local want got
     # -E: BSD sed (macOS) has no \| alternation in its basic expressions.
     want="$(printf '%s\n' "$REPO_DIR"/*.pkg.tar.zst | sed -E 's|.*/||; s/-(aarch64|any|armv7h)\.pkg\.tar\.zst$//' | sort)"
-    got="$(tar -tzf "$REPO_DIR/t715-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort)"
+    got="$(tar -tzf "$REPO_DIR/t810-omarchy.db.tar.gz" | sed -n 's|^\(.*\)/desc$|\1|p' | sort)"
     [ "$want" = "$got" ]
 }
 if [ "$FORCE" = 1 ] || ! repo_ok; then
@@ -241,9 +241,9 @@ shopt -s nullglob
 cd /repo
 pkgs=( *.pkg.tar.zst )
 [ "${#pkgs[@]}" -gt 0 ] || { echo "no packages in /repo" >&2; exit 1; }
-rm -f t715-omarchy.db t715-omarchy.db.tar.gz t715-omarchy.files t715-omarchy.files.tar.gz
-repo-add -q t715-omarchy.db.tar.gz "${pkgs[@]}"
-rm -f t715-omarchy.db.tar.gz.old t715-omarchy.files.tar.gz.old
+rm -f t810-omarchy.db t810-omarchy.db.tar.gz t810-omarchy.files t810-omarchy.files.tar.gz
+repo-add -q t810-omarchy.db.tar.gz "${pkgs[@]}"
+rm -f t810-omarchy.db.tar.gz.old t810-omarchy.files.tar.gz.old
 echo "repo-add: ${#pkgs[@]} package(s) indexed" >&2
 EOS
     repo_ok || die "the index does not list the packages of $REPO_DIR"

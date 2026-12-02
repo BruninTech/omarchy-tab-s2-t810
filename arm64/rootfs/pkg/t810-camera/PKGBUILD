@@ -1,0 +1,54 @@
+# SM-T810 (aarch64, the 64-bit image's pkg/t810-camera; the armv7h original is
+# image/pkg/t810-camera): take a photograph with the tablet's cameras, through
+# t810-camera.ko (kernel/patches/t810-parity, docs/hardware/CAMERA.md; the arm64
+# kernel has the driver). t810-photo autofocuses by a contrast search on the
+# rear camera, steers the exposure and develops the raw frames, as there is no
+# ISP; t810-camera names a file and tells the owner. The sensors' tables
+# are not here, they are Samsung's: t810-camera-tables.service makes them once, at the first
+# boot, from the tablet's own ISP firmware on its SYSTEM partition (firmware T810XXS2DTK2's file
+# only, checked by sha256), into /usr/lib/firmware/t810/, then binds the sensors; the script
+# holds only the offsets of the tables in that file. Since the media
+# controller kernel it also sets libcamera's software ISP on the CPU for every
+# application (/etc/libcamera/configuration.yaml): the GPU path is 5 to 10 times slower here.
+# A udev rule opens the dma-buf heaps to the video group, as the software ISP needs them.
+# omacam's lens table for this tablet goes to /etc/omacam/lenses.toml: the binned preview,
+# the sensors' rotations, a 15 fps preview and a 2-thread merge. Its preview_fps and
+# merge_threads keys need omacam's patched build (pkg/omacam, 0.3.3-3): an older omacam
+# would reject the table.
+#
+# aarch64 changes from the armv7h recipe: arch only; t810-photo.c is plain C
+# (stdint types, no pointer-width assumptions) and needs no change, and the
+# depends (glibc, python, util-linux) all exist in ALARM's aarch64 repositories.
+# pkgrel bumped 2 -> 3 for the packaging change.
+pkgname=t810-camera
+pkgver=0.2.3
+pkgrel=3
+pkgdesc="Photographs from the SM-T810's two cameras, raw Bayer developed in software"
+arch=(aarch64)
+license=('GPL-2.0-or-later')
+depends=(glibc python util-linux)
+optdepends=('imv: open the picture from the notification')
+conflicts=('omacam<0.3.3-3')
+install=t810-camera.install
+source=(t810-photo.c t810-camera t810-camera-rear.desktop t810-camera-front.desktop
+        libcamera-configuration.yaml 71-t810-dma-heap.rules omacam-lenses.toml
+        t810-camera-tables t810-camera-tables.service)
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+backup=(etc/libcamera/configuration.yaml etc/omacam/lenses.toml)
+
+build() {
+  # aarch64: no arch-specific flags needed, the default -march of ALARM's gcc
+  # targets ARMv8-A, the tablet's floor.
+  gcc $CFLAGS $LDFLAGS -Wall -o t810-photo t810-photo.c -lm
+}
+
+package() {
+  install -Dm755 t810-photo "$pkgdir/usr/bin/t810-photo"
+  install -Dm755 t810-camera "$pkgdir/usr/bin/t810-camera"
+  install -Dm644 -t "$pkgdir/usr/share/applications" t810-camera-rear.desktop t810-camera-front.desktop
+  install -Dm644 libcamera-configuration.yaml "$pkgdir/etc/libcamera/configuration.yaml"
+  install -Dm644 71-t810-dma-heap.rules "$pkgdir/usr/lib/udev/rules.d/71-t810-dma-heap.rules"
+  install -Dm644 omacam-lenses.toml "$pkgdir/etc/omacam/lenses.toml"
+  install -Dm755 t810-camera-tables "$pkgdir/usr/bin/t810-camera-tables"
+  install -Dm644 t810-camera-tables.service "$pkgdir/usr/lib/systemd/system/t810-camera-tables.service"
+}

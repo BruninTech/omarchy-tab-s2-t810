@@ -1,0 +1,10 @@
+# SM-T810, 64-bit: t810-keys takes the A57 cores (cpu4-7) offline while the
+# screen is dark and back online with it, as the vendor kernel's dynamic
+# hotplug did on display hibernation, and as the 32-bit image does
+# (image/rootfs/overlay/etc/udev/rules.d/60-t810-big-cores.rules).  On the
+# 64-bit kernel the cores go down only once smp_exynos5433.hotplug=1 (the
+# kernel's command line, or /sys/module/smp_exynos5433/parameters/hotplug);
+# the cluster then powers down with its last core: 105 mW less with the
+# screen dark, measured on 2026-11-27 with C2 on in both cases.  The online
+# files are made writable for wheel, the session user's group.
+SUBSYSTEM=="cpu", KERNEL=="cpu[4-7]", ACTION=="add", TEST=="online", RUN+="/bin/chgrp wheel /sys%p/online", RUN+="/bin/chmod 0664 /sys%p/online"

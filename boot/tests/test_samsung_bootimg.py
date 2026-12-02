@@ -31,14 +31,14 @@ REF_TOOLS = ("mkbootimg", "unpackbootimg", "mkdtbimg", "unpackdtbhimg")
 DTC_CANDIDATES = ("/opt/homebrew/bin/dtc", "/usr/local/bin/dtc", "/usr/bin/dtc")
 
 # Tiny DTS in the shape of the real device ones
-# (kernel_universal5433/arch/arm/boot/dts/exynos5433-gts28_eur_open_0N.dts:21-25).
+# (kernel_universal5433/arch/arm/boot/dts/exynos5433-gts210_eur_open_0N.dts:21-25).
 DTS_TEMPLATE = """\
 /dts-v1/;
 / {{
-\tmodel = "Samsung SM-T715";
+\tmodel = "Samsung SM-T810";
 \tmodel_info-chip = <5433>;
-\tmodel_info-platform = "gts28";
-\tmodel_info-subtype = "gts28_eur_open";
+\tmodel_info-platform = "gts210";
+\tmodel_info-subtype = "gts210_eur_open";
 \tmodel_info-hw_rev = <{rev}>;
 \tmodel_info-hw_rev_end = <{rev_end}>;
 \tfiller-@{tag} {{ prop = <0x{tag} 1 2 3>; }};
@@ -383,7 +383,7 @@ class RoundTripTests(TempDirTest):
             "--ramdisk", self.path("ramdisk.gz"),
             "--dt", self.path("dt.img"),
             "--cmdline", "round=trip test image",
-            "--board", "SM-T715",
+            "--board", "SM-T810",
             "-o", self.path("orig.img"))
         self.assertEqual(code, 0, err)
         original = self.read("orig.img")
@@ -486,14 +486,14 @@ class UnitTests(TempDirTest):
     def test_boot_header_layout_offsets(self):
         # Field offsets derived from struct boot_img_hdr (bootimg.h:28-50).
         hdr = sbi.BootHeader()
-        hdr.name = b"SM-T715"
+        hdr.name = b"SM-T810"
         hdr.cmdline = b"console=ttySAC0"
         hdr.id[0] = 0xDEADBEEF
         raw = hdr.pack()
         self.assertEqual(len(raw), 608)
         self.assertEqual(raw[0:8], b"ANDROID!")
         self.assertEqual(struct.unpack_from("<I", raw, 0x28)[0], 0)  # dt_size
-        self.assertEqual(raw[0x30:0x37], b"SM-T715")
+        self.assertEqual(raw[0x30:0x37], b"SM-T810")
         self.assertEqual(raw[0x40:0x4F], b"console=ttySAC0")
         self.assertEqual(struct.unpack_from("<I", raw, 0x240)[0], 0xDEADBEEF)
 
@@ -536,9 +536,9 @@ class UnitTests(TempDirTest):
         self.assertEqual(code, 0, err)
         # unpackdtbhimg.c:165 naming scheme.
         self.assertTrue(os.path.exists(
-            self.path("out", "chip5433-0x3138-0x36480ee3_rev3-3.dtb")))
+            self.path("out", "chip5433-0x347e-0x88668650_rev3-3.dtb")))
         self.assertTrue(os.path.exists(
-            self.path("out", "chip5433-0x3138-0x36480ee3_rev9-255.dtb")))
+            self.path("out", "chip5433-0x347e-0x88668650_rev9-255.dtb")))
         # Extracted blobs must be valid DTBs again (padding included, the
         # trailing zeros are outside the FDT totalsize).
         for name in os.listdir(self.path("out")):

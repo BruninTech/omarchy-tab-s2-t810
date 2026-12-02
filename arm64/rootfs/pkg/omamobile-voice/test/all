@@ -5,7 +5,7 @@
 # looks for it, and it is Whisper's multilingual base.
 # OMAMOBILE_VOICE_FETCH=1 also asks the server that the pinned file is still
 # the one the sha256 names (a HEAD request, no download).
-# SM-T715 tablet build (pkg-voice): upstream's test/all, adapted. The model
+# SM-T810 tablet build (pkg-voice): upstream's test/all, adapted. The model
 # is ggml-base.bin, not base.en (the tablet's session is French), and the
 # checks against upstream's repository (its root image's package lists and
 # omamobile-shell's setup) are not carried: this directory stands alone,

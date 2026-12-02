@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # docker-clean — remove from Docker what this build created, and nothing else.
 #
-#   images       t715-arm64-port-rootfs/* (alarm, dev, helper, base, omarchy)
-#   containers   t715-arm64-port-rootfs-*
+#   images       t810-arm64-port-rootfs/* (alarm, dev, helper, base, omarchy)
+#   containers   t810-arm64-port-rootfs-*
 #   build cache  the BuildKit records that appeared since cache/buildkit-
 #                baseline.ids (written before the first image build) AND
 #                whose description names this build's steps. The owner's
@@ -19,7 +19,7 @@
 #
 # Usage: tools/docker-clean [--list] [--all-images] [--history REF ...]
 #   --list        show what would be removed, remove nothing
-#   --all-images  also t715-arm64-port-rootfs/alarm and /dev (the imported
+#   --all-images  also t810-arm64-port-rootfs/alarm and /dev (the imported
 #                 tarball and the development image): a later build.sh
 #                 recreates them (it downloads and upgrades again)
 #   --history REF a build-history record of this build to remove as well (an
@@ -113,8 +113,8 @@ for id in $new_ids $EARLY_IDS; do
     d="$(mine "$id")"
     [ -n "$d" ] || continue
     case "$d" in
-        *t715-arm64-port*|*"/t715/"*|*"cached mount /var/cache/pacman/pkg"*|*"rootfs-base"*|*"rootfs-omarchy"* \
-        |*"t715-watchdog-keeper"*|*"t715-dmabuf-check-shim"*|*"local source for t715repo"*|*"local source for pkcache"* \
+        *t810-arm64-port*|*"/t810/"*|*"cached mount /var/cache/pacman/pkg"*|*"rootfs-base"*|*"rootfs-omarchy"* \
+        |*"t810-watchdog-keeper"*|*"t810-dmabuf-check-shim"*|*"local source for t810repo"*|*"local source for pkcache"* \
         |*"apt-get install -y --no-install-recommends e2fsprogs"*|*"/bin/sh -c set -eu")
             size="$(printf '%s\n' "$listing" | awk -v id="$id" '/^ID:/ { show = ($2 == id || $2 == id "*") } show && /^Size:/ { print $2; exit }')"
             shared="$(printf '%s\n' "$listing" | awk -v id="$id" '/^ID:/ { show = ($2 == id || $2 == id "*") } show && /^Shared:/ { print $2; exit }')"

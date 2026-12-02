@@ -2,7 +2,7 @@
 case "${1:-}" in
     is-active)
         case "${2:-}" in
-            t715-watchdog-keeper.service|sddm|shannond.service) echo "active"; exit 0 ;;
+            t810-watchdog-keeper.service|sddm) echo "active"; exit 0 ;;
             *) echo "inactive"; exit 3 ;;
         esac
         ;;

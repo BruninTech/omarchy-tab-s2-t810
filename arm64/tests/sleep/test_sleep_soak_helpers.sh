@@ -7,11 +7,11 @@
 # not there).  The script is sourced with SOAK_LIB_ONLY=1, which defines its
 # helpers and runs nothing (the soak itself needs the tablet), and the
 # helpers are fed fixed samples: the median of odd and even counts, the hex
-# words of a sample wake line, the "cp" word of the modem status JSON, and
+# words of a sample wake line, a lowercase status word from JSON, and
 # the kernel-log error counts since a timestamp mark, on a sample log with
 # lines before and after the mark.  Nothing but the numbers and words the
 # soak is allowed to log ever leaves the helpers, which the last group
-# checks.  In the style of tests/test_t715_idle.sh (omarchy-mobile 5f7ba48,
+# checks.  In the style of tests/test_t810_idle.sh (omarchy-mobile 5f7ba48,
 # MIT).
 #
 # Usage: arm64/tests/sleep/test_sleep_soak_helpers.sh (or arm64/tests/sleep/run.sh)
@@ -24,7 +24,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 SOAK="$here/ondevice/sleep-soak.sh"
 [ -f "$SOAK" ] || { echo "SETUP ERROR: no $SOAK" >&2; exit 2; }
 
-t=$(mktemp -d "${TMPDIR:-/tmp}/t715-soak-test.XXXXXX")
+t=$(mktemp -d "${TMPDIR:-/tmp}/t810-soak-test.XXXXXX")
 cleanup() { rm -rf "$t"; }
 trap cleanup EXIT
 
@@ -69,17 +69,17 @@ WAKE_EINT='[ 9204.000000] EXYNOS5433: woke up: WAKEUP_STAT 0x00008000, EINT_PEND
     || fail "(b) a line without WAKEUP_STAT gives nothing (got $(soak_wake_stat 'no wake line here'))"
 echo "ok - the wake line: WAKEUP_STAT's word and EINT_PEND's words, hex only"
 
-# --- (c) the CP's state out of the status JSON -------------------------------------
-[ "$(soak_json_word '{"ready":true,"cp":"online","modem":"on"}' cp)" = online ] \
-    || fail "(c) a quoted cp word (got $(soak_json_word '{"ready":true,"cp":"online","modem":"on"}' cp))"
-[ "$(soak_json_word '{"cp":"booting"}' cp)" = booting ] \
-    || fail "(c) a quoted cp word alone (got $(soak_json_word '{"cp":"booting"}' cp))"
-[ "$(soak_json_word '{"cp":off}' cp)" = off ] \
-    || fail "(c) a bare cp value (got $(soak_json_word '{"cp":off}' cp))"
-[ -z "$(soak_json_word '{"modem":"on"}' cp)" ] \
-    || fail "(c) a JSON without cp gives nothing (got $(soak_json_word '{"modem":"on"}' cp))"
-[ -z "$(soak_json_word '' cp)" ] || fail "(c) an empty JSON gives nothing"
-echo "ok - the JSON: the cp word, quoted or bare, and nothing without it"
+# --- (c) lowercase word extraction from JSON ---------------------------------------
+[ "$(soak_json_word '{"ready":true,"state":"online","wifi":"on"}' state)" = online ] \
+    || fail "(c) a quoted state word (got $(soak_json_word '{"ready":true,"state":"online","wifi":"on"}' state))"
+[ "$(soak_json_word '{"state":"booting"}' state)" = booting ] \
+    || fail "(c) a quoted state word alone (got $(soak_json_word '{"state":"booting"}' state))"
+[ "$(soak_json_word '{"state":off}' state)" = off ] \
+    || fail "(c) a bare state value (got $(soak_json_word '{"state":off}' state))"
+[ -z "$(soak_json_word '{"wifi":"on"}' state)" ] \
+    || fail "(c) a JSON without state gives nothing (got $(soak_json_word '{"wifi":"on"}' state))"
+[ -z "$(soak_json_word '' state)" ] || fail "(c) an empty JSON gives nothing"
+echo "ok - the JSON: the state word, quoted or bare, and nothing without it"
 
 # --- (d) the kernel log since a mark ------------------------------------------------
 # The line at 99.000000 carries an error word before the mark: the soak's
@@ -91,10 +91,10 @@ KLOG='[ 99.000000] brcmfmac: MMIO read failed (0xffffffff) at 0x18002030
 [ 160.000000] EXYNOS5433: woke up: WAKEUP_STAT 0x00100000, EINT_PEND .. .. .. ..
 [ 161.000000] brcmfmac4358 PCIe 0000:01:00.0: brcmf_pcie_probe: failed err=-110
 [ 162.000000] brcmfmac: brcmf_fwmem: Firmware has halted
-[ 163.000000] shannon 15690000.hsi: WARNING: unhandled exception
+[ 163.000000] exynos-pcie 15700000.pcie: WARNING: unhandled exception
 [ 163.500000] Call trace:
-[ 164.000000] shannon_uart 15550000.serial: timed out
-[ 165.000000] t715-sleep-soak: cycle 3: real, asleep 60 s'
+[ 164.000000] exynos-dw-mmc 15550000.mmc: timed out
+[ 165.000000] t810-sleep-soak: cycle 3: real, asleep 60 s'
 [ "$(soak_klog_mark "$KLOG")" = 165.000000 ] \
     || fail "(d) the mark is the last line's timestamp (got $(soak_klog_mark "$KLOG"))"
 SINCE=$(soak_klog_since "$KLOG" 100.000000)
@@ -143,12 +143,12 @@ echo "ok - the sleep kind: real, dry run (checked before real), no suspend"
 ALL=$(printf '%s\n' \
     "$(soak_median 1 2 3 4)" \
     "$(soak_wake_words "$WAKE_EINT")" \
-    "$(soak_json_word '{"cp":"online"}' cp)" \
+    "$(soak_json_word '{"state":"online"}' state)" \
     "$(soak_bad_digest "$SINCE")" \
     "$(soak_digest_total "$DIG")" \
     "$(soak_sleep_kind "$SINCE")")
 case $ALL in
-*EXYNOS5433*|*brcmf*|*shannon*|*Call\ trace*|*WARNING*)
+*EXYNOS5433*|*brcmf*|*exynos-pcie*|*exynos-dw-mmc*|*Call\ trace*|*WARNING*)
     fail "(f) a raw kernel word left a helper (got: $ALL)" ;;
 *[0-9].[0-9][0-9][0-9][0-9][0-9][0-9]*)
     fail "(f) a kernel timestamp left a helper (got: $ALL)" ;;

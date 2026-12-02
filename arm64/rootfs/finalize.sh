@@ -1,6 +1,6 @@
 #!/bin/bash
 # finalize.sh — the last step of each Dockerfile target: what ships carries no
-# build-time state, and the build records become /usr/share/t715-arm64/
+# build-time state, and the build records become /usr/share/t810-arm64/
 # MANIFEST.image (build.sh adds the file system figures and the smoke check).
 # Adapted from omarchy-tab-s2/image/rootfs/finalize.sh.
 #
@@ -13,32 +13,32 @@ case "$STAGE" in
     omarchy) IMAGE_NAME=rootfs-aarch64-omarchy45.img ;;
     *) printf 'finalize: ERROR: unknown STAGE %s\n' "$STAGE" >&2; exit 1 ;;
 esac
-B=/usr/share/t715-arm64/build
-M=/usr/share/t715-arm64/MANIFEST.image
-S=/usr/share/t715-arm64
-. /t715/user.env
+B=/usr/share/t810-arm64/build
+M=/usr/share/t810-arm64/MANIFEST.image
+S=/usr/share/t810-arm64
+. /t810/user.env
 
 die() { printf 'finalize: ERROR: %s\n' "$*" >&2; exit 1; }
 
 # --- mirrorlist: ALARM's own (setup-pacman.sh put named mirrors first for the build)
-if [ -f /etc/pacman.d/mirrorlist.t715-orig ]; then
-    mv -f /etc/pacman.d/mirrorlist.t715-orig /etc/pacman.d/mirrorlist
+if [ -f /etc/pacman.d/mirrorlist.t810-orig ]; then
+    mv -f /etc/pacman.d/mirrorlist.t810-orig /etc/pacman.d/mirrorlist
 fi
 
 # --- pacman.conf --------------------------------------------------------------
 # ALARM's pristine file (saved by setup-pacman.sh: no DisableSandbox, CheckSpace
 # and DownloadUser back), with commented notes on Omarchy's packages.
-[ -f /etc/pacman.conf.t715-orig ] || die "no pristine pacman.conf"
+[ -f /etc/pacman.conf.t810-orig ] || die "no pristine pacman.conf"
 awk -v stanza='# Omarchy (omarchy, omarchy-settings, omarchy-speedtest, omarchy-keyring, ...),
 # Omarchy Mobile'"'"'s omamobile-settings, omamobile-remote and wlrctl, and the
-# packages built for this tablet (omamobile-omarchy, omamobile-shell,
-# omatel-agent) came from the local repository [t715-omarchy] of
+# packages built for this tablet (omamobile-omarchy, omamobile-shell)
+# came from the local repository [t810-omarchy] of
 # the image build, holding Omarchy'"'"'s and Omarchy Mobile'"'"'s own aarch64
 # packages exactly as published (verified against their keys and pins). It is
 # not shipped in this image. To use it again, copy that directory to /repo and
 # uncomment (keep it before [core]: pacman takes a name from the first
 # repository that has it):
-#[t715-omarchy]
+#[t810-omarchy]
 #SigLevel = Optional TrustedOnly
 #Server = file:///repo
 
@@ -54,17 +54,17 @@ awk -v stanza='# Omarchy (omarchy, omarchy-settings, omarchy-speedtest, omarchy-
 #Server = https://pkgs.omarchy.org/stable/aarch64' '
     !done && /^\[core\]$/ { print stanza; print ""; done = 1 }
     { print }
-' /etc/pacman.conf.t715-orig > /etc/pacman.conf
+' /etc/pacman.conf.t810-orig > /etc/pacman.conf
 # The omarchy stage starts from the base image, already finalized: its "pristine" file
 # has the notes already. Keep one copy (the first), not two.
-if [ "$(grep -c '^#\[t715-omarchy\]$' /etc/pacman.conf)" -gt 1 ]; then
+if [ "$(grep -c '^#\[t810-omarchy\]$' /etc/pacman.conf)" -gt 1 ]; then
     awk '/^# Omarchy \(omarchy, omarchy-settings/ { n++ } n == 2 && !end { if (/^\[core\]$/) { end = 1; print; } next } { print }' \
         /etc/pacman.conf > /etc/pacman.conf.dedup && cat /etc/pacman.conf.dedup > /etc/pacman.conf && rm -f /etc/pacman.conf.dedup
 fi
 if [ "$STAGE" = omarchy ]; then
     # Hyprland as tested with the dmabuf shim and hyprgraphics 0.7: an
     # upgrade waits for a new image. Its family goes with it, for the sonames.
-    sed -i 's/^#IgnorePkg .*/# t715: Hyprland and its family stay as tested with the shim and\n# hyprgraphics 0.7; Omarchy stays at the pinned 4.5.0-3 (the touch patches are\n# checked against it); the touch layer and Omarchy Mobile'"'"'s packages are this\n# image'"'"'s own builds or verified copies, which no repository here carries\nIgnorePkg   = hypr* aquamarine xdg-desktop-portal-hyprland omarchy omarchy-settings omarchy-speedtest omarchy-keyring omamobile-omarchy omamobile-shell omamobile-settings omamobile-remote omamobile-voice wlrctl omatel-agent voxtype-bin/' /etc/pacman.conf
+    sed -i 's/^#IgnorePkg .*/# t810: Hyprland and its family stay as tested with the shim and\n# hyprgraphics 0.7; Omarchy stays at the pinned 4.5.0-3 (the touch patches are\n# checked against it); the touch layer and Omarchy Mobile'"'"'s packages are this\n# image'"'"'s own builds or verified copies, which no repository here carries\nIgnorePkg   = hypr* aquamarine xdg-desktop-portal-hyprland omarchy omarchy-settings omarchy-speedtest omarchy-keyring omamobile-omarchy omamobile-shell omamobile-settings omamobile-remote omamobile-voice wlrctl voxtype-bin/' /etc/pacman.conf
 fi
 if [ "$STAGE" = omarchy ] && ! grep -q '^\[omarchy\]$' /etc/pacman.conf; then
     # Omarchy's aarch64 channel, active, after Arch Linux ARM's repositories: what only
@@ -72,7 +72,7 @@ if [ "$STAGE" = omarchy ] && ! grep -q '^\[omarchy\]$' /etc/pacman.conf; then
     # IgnorePkg holds Omarchy, Hyprland and the touch layer at the tested versions.
     cat >> /etc/pacman.conf <<'OMARCHY'
 
-# t715: Omarchy's aarch64 channel, after Arch Linux ARM's repositories (a name both
+# t810: Omarchy's aarch64 channel, after Arch Linux ARM's repositories (a name both
 # carry stays Arch Linux ARM's: pacman takes a name from the first repository that has
 # it). IgnorePkg above holds Omarchy, Hyprland and the touch layer at the tested versions.
 [omarchy]
@@ -81,9 +81,9 @@ Server = https://pkgs.omarchy.org/stable/aarch64
 OMARCHY
 fi
 chmod 0644 /etc/pacman.conf
-rm -f /etc/pacman.conf.t715-orig
-rm -f /var/lib/pacman/sync/t715-omarchy.db /var/lib/pacman/sync/t715-omarchy.files
-! grep -qE '^[[:space:]]*\[t715-omarchy\]' /etc/pacman.conf || die "active [t715-omarchy] stanza left"
+rm -f /etc/pacman.conf.t810-orig
+rm -f /var/lib/pacman/sync/t810-omarchy.db /var/lib/pacman/sync/t810-omarchy.files
+! grep -qE '^[[:space:]]*\[t810-omarchy\]' /etc/pacman.conf || die "active [t810-omarchy] stanza left"
 ! grep -qE '^[[:space:]]*DisableSandbox' /etc/pacman.conf || die "DisableSandbox left in pacman.conf"
 # ALARM's file has CheckSpace (and DownloadUser, commented): the build's
 # "under Docker" lines must be gone.
@@ -92,7 +92,7 @@ if [ "$STAGE" = omarchy ]; then
     grep -qE '^IgnorePkg +=.*hypr\*' /etc/pacman.conf || die "no IgnorePkg for Hyprland in pacman.conf"
     grep -qE '^IgnorePkg +=.* voxtype-bin( |$)' /etc/pacman.conf || die "no IgnorePkg for voxtype-bin (ARMv8.0 build) in pacman.conf"
     [ "$(grep -c '^\[omarchy\]$' /etc/pacman.conf)" = 1 ] || die "not exactly one active [omarchy] in pacman.conf"
-    [ "$(grep -c '^#\[t715-omarchy\]$' /etc/pacman.conf)" = 1 ] || die "the notes on Omarchy's packages are not there exactly once"
+    [ "$(grep -c '^#\[t810-omarchy\]$' /etc/pacman.conf)" = 1 ] || die "the notes on Omarchy's packages are not there exactly once"
     awk '/^\[(core|extra|alarm|aur)\]$/ { last = NR } /^\[omarchy\]$/ { om = NR } END { exit !(om > last) }' /etc/pacman.conf \
         || die "[omarchy] is not after Arch Linux ARM's repositories"
 fi
@@ -118,7 +118,7 @@ find /boot -mindepth 1 -delete 2>/dev/null || true
 
 # --- space: documentation and unused translations (as the owner's image) -------
 rm -rf /usr/share/doc/* /usr/share/gtk-doc/*
-lang_prefix="${T715_LANG%%_*}"
+lang_prefix="${T810_LANG%%_*}"
 find /usr/share/locale -mindepth 1 -maxdepth 1 -type d \
      ! -name 'en*' ! -name "$lang_prefix*" -exec rm -rf {} + 2>/dev/null || true
 
@@ -139,11 +139,11 @@ find /var/log -mindepth 1 -delete 2>/dev/null || true
 mkdir -p /var/log/journal
 
 # --- what ships with the image ---------------------------------------------------
-install -D -m 0755 /t715/smoke-check.sh /usr/lib/t715-arm64/smoke-check
-[ ! -f /t715/smoke-check-omarchy ] || install -D -m 0644 /t715/smoke-check-omarchy /usr/lib/t715-arm64/smoke-check-omarchy
-install -D -m 0644 /t715/README.md /usr/share/doc/t715-arm64/README.md
+install -D -m 0755 /t810/smoke-check.sh /usr/lib/t810-arm64/smoke-check
+[ ! -f /t810/smoke-check-omarchy ] || install -D -m 0644 /t810/smoke-check-omarchy /usr/lib/t810-arm64/smoke-check-omarchy
+install -D -m 0644 /t810/README.md /usr/share/doc/t810-arm64/README.md
 # The user's name, for the smoke check and whoever looks.
-printf 'T715_USER=%s\nT715_LANG=%s\nT715_TZ=%s\n' "$T715_USER" "$T715_LANG" "$T715_TZ" > "$S/user.env"
+printf 'T810_USER=%s\nT810_LANG=%s\nT810_TZ=%s\n' "$T810_USER" "$T810_LANG" "$T810_TZ" > "$S/user.env"
 chmod 0644 "$S/user.env"
 printf 'image: %s (%s)\nbuilt: %s\narch: aarch64\n' "$IMAGE_NAME" "$STAGE" "$(date -u '+%Y-%m-%d %H:%M:%S UTC')" > "$S/IMAGE"
 
@@ -155,9 +155,9 @@ table() { [ -f "$1" ] && column -t -s $'\t' "$1" | sed 's/^/  /'; }
 {
     echo "== Image tree ($STAGE, rootfs/finalize.sh, $(date -u '+%Y-%m-%d %H:%M:%S UTC')) =="
     echo "image:           $IMAGE_NAME"
-    echo "base:            Arch Linux ARM aarch64 tarball ($(sed -n '/^[0-9a-f]\{64\}/p' /t715/tarball-pin | awk '{print "sha256 " $1 ", " $2}'))"
-    echo "user:            $(id "$T715_USER")"
-    echo "LANG=$T715_LANG, $T715_TZ"
+    echo "base:            Arch Linux ARM aarch64 tarball ($(sed -n '/^[0-9a-f]\{64\}/p' /t810/tarball-pin | awk '{print "sha256 " $1 ", " $2}'))"
+    echo "user:            $(id "$T810_USER")"
+    echo "LANG=$T810_LANG, $T810_TZ"
     echo
     echo "== Versions =="
     for p in systemd pacman openssh networkmanager wpa_supplicant sudo; do
@@ -165,7 +165,7 @@ table() { [ -f "$1" ] && column -t -s $'\t' "$1" | sed 's/^/  /'; }
     done
     for p in omarchy omarchy-settings hyprland quickshell mesa sddm uwsm aquamarine hyprgraphics \
              xdg-desktop-portal-hyprland pipewire pipewire-audio wireplumber squeekboard \
-             omamobile-shell omamobile-omarchy omatel-agent omamobile-settings omamobile-remote wlrctl \
+             omamobile-shell omamobile-omarchy omamobile-settings omamobile-remote wlrctl \
              omarchy-speedtest bluez firefox chromium systemd; do
         pacman -Q "$p" >/dev/null 2>&1 || continue
         printf '  %-28s %s\n' "$p" "$(pkgver "$p")"
@@ -176,7 +176,7 @@ table() { [ -f "$1" ] && column -t -s $'\t' "$1" | sed 's/^/  /'; }
     echo "explicit:        $(pacman -Qe | wc -l)"
     echo
     echo "== Omarchy's packages as imported, and the packages rebuilt for this image =="
-    for m in /t715/repo-manifests/*.tsv; do
+    for m in /t810/repo-manifests/*.tsv; do
         [ -f "$m" ] || continue
         echo "-- $(basename "$m") --"
         table "$m"

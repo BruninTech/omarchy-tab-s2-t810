@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: elkir0 <elkir0@users.noreply.github.com>
+Date: Sat, 31 Oct 2026 12:00:00 +0000
+Subject: [PATCH 2/2] ARM: configs: gts210wifi: GPIO sysfs for the GPS's power
+ line
+
+Samsung's gpsd writes 0 or 1 to a file. The option's prompt sits behind EXPERT, which on
+this config also brings DEBUG_KERNEL, SCHED_DEBUG and RCU_TRACE into a daily kernel, so the
+prompt loses its condition instead.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/configs/gts210wifi_daily.config | 9 +++++++++
+ drivers/gpio/Kconfig                     | 2 +-
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+ create mode 100644 arch/arm/configs/gts210wifi_daily.config
+
+diff --git a/arch/arm/configs/gts210wifi_daily.config b/arch/arm/configs/gts210wifi_daily.config
+new file mode 100644
+index 000000000..da82f6abf
+--- /dev/null
++++ b/arch/arm/configs/gts210wifi_daily.config
+@@ -0,0 +1,8 @@
++# SPDX-License-Identifier: GPL-2.0
++#
++# Daily kernel config fragment for the Wi-Fi-only gts210wifi board.
++#
++# GPS_PWR_EN (gpg2-0): Samsung's gpsd writes 0 or 1 to a file (GpioNStdbyPath), which is
++# /sys/class/sec/gps/GPS_PWR_EN/value on Android.  The value file of an exported line is
++# the same thing.
++CONFIG_GPIO_SYSFS=y
+diff --git a/drivers/gpio/Kconfig b/drivers/gpio/Kconfig
+index d93cd4f72..f53e6e0ff 100644
+--- a/drivers/gpio/Kconfig
++++ b/drivers/gpio/Kconfig
+@@ -59,7 +59,7 @@ config DEBUG_GPIO
+ 	  that are most common when setting up new platforms or boards.
+ 
+ config GPIO_SYSFS
+-	bool "/sys/class/gpio/... (sysfs interface)" if EXPERT
++	bool "/sys/class/gpio/... (sysfs interface)"
+ 	depends on SYSFS
+ 	select GPIO_CDEV # We need to encourage the new ABI
+ 	help
+-- 
+2.52.0
+

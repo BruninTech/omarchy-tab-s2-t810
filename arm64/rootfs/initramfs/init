@@ -1,15 +1,15 @@
 #!/bin/sh
-# init — the initramfs of the Galaxy Tab S2 8.0 LTE (SM-T715) for its arm64
+# init — the initramfs of the Galaxy Tab S2 9.7 Wi-Fi (SM-T810) for its arm64
 # system: busybox sh as PID 1. It boots an aarch64 root image kept as a file
 # on the tablet's USERDATA partition, or a directory of it.
 #
 # A skeleton of the armv7h port's initramfs (omarchy-tab-s2,
 # boot/initramfs/init: 1700 lines, with test kernels, modules, a debug link,
 # messages on screen and its own watchdog guard), for the arm64 port of
-# 2026-11-24, written for the loader's design (elkir0/bnuuyloader's t715/docs/PRODUCTION-LOADER.md):
+# 2026-11-24, written for the loader's design (BruninTech/bnuuyloader-t810's t810/docs/PRODUCTION-LOADER.md):
 #
 #   - Nothing here handles failure. The loader arms the watchdog and nobody
-#     feeds it before t715-watchdog-keeper.service runs in the image: a boot
+#     feeds it before t810-watchdog-keeper.service runs in the image: a boot
 #     that stops anywhere, here included, is reset by the hardware, and at
 #     the next boot the loader finds no "KBOOT: up" and hands back to S-Boot.
 #     So every failure is logged and then init waits for that reset.  It
@@ -26,16 +26,16 @@
 #   image mode (the default): the partition named USERDATA is set read-only
 #     at the block level and mounted ro,noload,nosuid,nodev,noexec (Android's
 #     file system: its journal is never replayed); the image is attached
-#     read-only and mounted at /run/t715/lower; the root is an overlayfs on it
-#     whose upper layer is a tmpfs (/run/t715/rw).  Every change lives in RAM
+#     read-only and mounted at /run/t810/lower; the root is an overlayfs on it
+#     whose upper layer is a tmpfs (/run/t810/rw).  Every change lives in RAM
 #     and is lost at reboot.  Nothing is ever written to USERDATA.
 #
-#   persistent mode (t715.persist=NAME): NAME, a directory at the top of
-#     USERDATA, is the root, read-write (/run/t715/userdata is USERDATA).  On
+#   persistent mode (t810.persist=NAME): NAME, a directory at the top of
+#     USERDATA, is the root, read-write (/run/t810/userdata is USERDATA).  On
 #     its first boot it is seeded from the image by the image's own cp -a,
 #     chrooted into the image, as the armv7h port does it; a failure there
 #     falls back to image mode.  A NAME that exists already is used as it is:
-#     one seeded here (its .t715-persist marker), or one seeded by hand from
+#     one seeded here (its .t810-persist marker), or one seeded by hand from
 #     the image (no marker: the owner's copy, its kernel modules added), which
 #     is taken as a root only when it is an aarch64 system: its
 #     /usr/lib/systemd/systemd is a 64-bit AArch64 ELF.  Anything else there
@@ -43,17 +43,17 @@
 #     mode.
 #
 # Knobs (kernel command line):
-#   t715.rootimg=PATH   image inside USERDATA (no leading slash, no ".."):
+#   t810.rootimg=PATH   image inside USERDATA (no leading slash, no ".."):
 #                       media/0/linux/rootfs-aarch64.img
-#   t715.persist=NAME   the persistent root USERDATA/NAME instead of image mode
-#   t715.rootwait=SECS  wait for the partition named USERDATA (20)
-#   t715.shell=1        stop in a shell on the console once /newroot is ready
+#   t810.persist=NAME   the persistent root USERDATA/NAME instead of image mode
+#   t810.rootwait=SECS  wait for the partition named USERDATA (20)
+#   t810.shell=1        stop in a shell on the console once /newroot is ready
 #                       (`exec switch_root /newroot /sbin/init` to go on), and
 #                       on any failure.  The watchdog is not fed meanwhile.
-#   t715.wdtfeed=1      the initramfs feeds the watchdog, every 5 s, from the
+#   t810.wdtfeed=1      the initramfs feeds the watchdog, every 5 s, from the
 #                       moment /init runs until the hand-over.  Off by default
 #                       (nothing feeds it before the image's
-#                       t715-watchdog-keeper.service does).  On, the watchdog's
+#                       t810-watchdog-keeper.service does).  On, the watchdog's
 #                       timeout has to cover only from the hand-over to that
 #                       service, not the kernel's whole start: for a kernel
 #                       still slow to start (one core).  The timeout itself is
@@ -63,20 +63,20 @@
 #                       daily boot shows the Plymouth splash, not text.
 #                       Warnings and errors still print.
 #
-# Every step goes to the kernel log as "t715-initramfs: ..." (console=sec_log
+# Every step goes to the kernel log as "t810-initramfs: ..." (console=sec_log
 # mirrors it into S-Boot's RAM ring, where the loader's own log goes).
 # UNTESTED on the tablet (2026-11-24): syntax and unit tests only, in Docker.
 
 PATH=/bin:/sbin
 umask 022
 
-RUNDIR=/run/t715
+RUNDIR=/run/t810
 NEWROOT=/newroot
 UD_MNT=/userdata
 LOWER=$RUNDIR/lower
 RW=$RUNDIR/rw
 SEED_MARGIN_KIB=524288     # a seed needs the image's use plus 512 MiB free
-PERSIST_MARK=.t715-persist
+PERSIST_MARK=.t810-persist
 
 # Where the init looks; the tests (tests/test-initramfs.sh) point them at
 # files of their own, and TEST=1 lets USERDATA be a plain file there.
@@ -96,11 +96,11 @@ LOOP_DEV=
 UD_DEV=
 
 kmsg=/dev/kmsg
-say() { printf 't715-initramfs: %s\n' "$*"; }
+say() { printf 't810-initramfs: %s\n' "$*"; }
 QUIET=0
-log() { [ "$QUIET" = 1 ] || say "$*"; printf '<6>t715-initramfs: %s\n' "$*" >"$kmsg" 2>/dev/null; }
-warn() { say "WARNING: $*"; printf '<4>t715-initramfs: WARNING: %s\n' "$*" >"$kmsg" 2>/dev/null; }
-err() { say "ERROR: $*"; printf '<3>t715-initramfs: ERROR: %s\n' "$*" >"$kmsg" 2>/dev/null; }
+log() { [ "$QUIET" = 1 ] || say "$*"; printf '<6>t810-initramfs: %s\n' "$*" >"$kmsg" 2>/dev/null; }
+warn() { say "WARNING: $*"; printf '<4>t810-initramfs: WARNING: %s\n' "$*" >"$kmsg" 2>/dev/null; }
+err() { say "ERROR: $*"; printf '<3>t810-initramfs: ERROR: %s\n' "$*" >"$kmsg" 2>/dev/null; }
 
 is_mounted() { grep -q " $1 " "$MOUNTS" 2>/dev/null; }
 
@@ -125,11 +125,11 @@ mount_early() {
 read_knobs() {
     for kv in $(cat "$CMDLINE" 2>/dev/null); do
         case "$kv" in
-            t715.rootimg=*) ROOTIMG="${kv#*=}" ;;
-            t715.persist=*) PERSIST="${kv#*=}" ;;
-            t715.rootwait=*) ROOTWAIT="${kv#*=}" ;;
-            t715.shell=1) SHELL=1 ;;
-            t715.wdtfeed=1) WDTFEED=1 ;;
+            t810.rootimg=*) ROOTIMG="${kv#*=}" ;;
+            t810.persist=*) PERSIST="${kv#*=}" ;;
+            t810.rootwait=*) ROOTWAIT="${kv#*=}" ;;
+            t810.shell=1) SHELL=1 ;;
+            t810.wdtfeed=1) WDTFEED=1 ;;
         esac
     done
     case "$ROOTWAIT" in '' | *[!0-9]*) ROOTWAIT=20 ;; esac
@@ -137,7 +137,7 @@ read_knobs() {
     # but letters, digits and . _ / + , -
     case "$ROOTIMG" in
         '' | /* | *..* | *[!A-Za-z0-9._/+,-]*)
-            warn "t715.rootimg: not a path inside USERDATA, using the default"
+            warn "t810.rootimg: not a path inside USERDATA, using the default"
             ROOTIMG=media/0/linux/rootfs-aarch64.img ;;
     esac
     # A persistent root is a plain name at the top of USERDATA, not hidden.
@@ -147,16 +147,16 @@ read_knobs() {
     log "knobs: rootimg=$ROOTIMG${PERSIST:+, persist=$PERSIST}, rootwait=${ROOTWAIT}s${SHELL:+, shell}${WDTFEED:+, wdtfeed}"
 }
 
-# wdt_feed_start, wdt_feed_stop: t715.wdtfeed. busybox's watchdog applet,
+# wdt_feed_start, wdt_feed_stop: t810.wdtfeed. busybox's watchdog applet,
 # in the foreground so that its pid is known. -T 5: a keepalive every 5 s
 # (the applet's default is 60 s, more than the hardware allows). No -t: the
 # timeout stays the kernel's. Stopped with SIGTERM, it closes the device
 # without the magic character: the watchdog keeps running, and nothing feeds
-# it until the image's t715-watchdog-keeper.service opens it.
+# it until the image's t810-watchdog-keeper.service opens it.
 wdt_feed_start() {
     [ "$WDTFEED" = 1 ] || return 0
     if [ ! -c "$DEVWATCHDOG" ]; then
-        warn "t715.wdtfeed=1: no $DEVWATCHDOG here, nothing feeds the watchdog before the image does"
+        warn "t810.wdtfeed=1: no $DEVWATCHDOG here, nothing feeds the watchdog before the image does"
         return 0
     fi
     watchdog -F -T 5 "$DEVWATCHDOG" &
@@ -169,7 +169,7 @@ wdt_feed_stop() {
     kill "$FEEDER" 2>/dev/null || true
     wait "$FEEDER" 2>/dev/null || true
     FEEDER=
-    log "the watchdog is not fed any more: the image's t715-watchdog-keeper.service has the timeout for it"
+    log "the watchdog is not fed any more: the image's t810-watchdog-keeper.service has the timeout for it"
 }
 
 # find_userdata: the partition named USERDATA on the eMMC. The eMMC is always
@@ -248,16 +248,16 @@ boot_image() {
     mkdir -p "$RW/upper" "$RW/work"
     mount -t overlay -o "lowerdir=$LOWER,upperdir=$RW/upper,workdir=$RW/work" overlayfs "$NEWROOT" \
         || { err "cannot mount the overlay on the image (CONFIG_OVERLAY_FS?)"; return 1; }
-    log "image mode: /run/t715/lower is the image, /run/t715/rw the RAM layer: changes are lost at reboot"
+    log "image mode: /run/t810/lower is the image, /run/t810/rw the RAM layer: changes are lost at reboot"
 }
 
 # seed_persist: first boot of a persistent root. Each top-level entry of the
 # image (lost+found aside) is copied by the image's own /usr/bin/cp, chrooted
-# into the image, onto /mnt, where USERDATA/.NAME.t715-seed is bind-mounted.
+# into the image, onto /mnt, where USERDATA/.NAME.t810-seed is bind-mounted.
 # The marker goes in last, then the directory is renamed NAME. An interrupted
 # seed leaves only the hidden directory, which the next attempt removes.
 seed_persist() {
-    _sp_tmp="$UD_MNT/.$PERSIST.t715-seed"
+    _sp_tmp="$UD_MNT/.$PERSIST.t810-seed"
     log "seeding USERDATA/$PERSIST from $ROOTIMG (its first boot): this takes minutes"
     attach_image || return 1
     mkdir -p "$LOWER"
@@ -305,12 +305,12 @@ seed_persist() {
     umount "$LOWER"
     detach_image
     if [ "$_sp_rc" != 0 ]; then
-        err "copying the image into USERDATA/.$PERSIST.t715-seed failed: image mode"
+        err "copying the image into USERDATA/.$PERSIST.t810-seed failed: image mode"
         return 1
     fi
     {
         printf 'persistent root %s, seeded from %s\n' "$PERSIST" "$ROOTIMG"
-        printf 'initramfs %s\n' "$(cat /etc/t715-initramfs.id 2>/dev/null)"
+        printf 'initramfs %s\n' "$(cat /etc/t810-initramfs.id 2>/dev/null)"
         printf 'date %s\n' "$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
     } >"$_sp_tmp/$PERSIST_MARK"
     sync
@@ -361,18 +361,18 @@ persist_root() {
     fi
     mount --bind "$_pr_root" "$NEWROOT" || { err "cannot mount USERDATA/$PERSIST as the root"; return 1; }
     mkdir -p "$NEWROOT/run"
-    # USERDATA as a whole is the image's run-t715-userdata.mount (/run/t715/userdata): a bind made
+    # USERDATA as a whole is the image's run-t810-userdata.mount (/run/t810/userdata): a bind made
     # here into the new root's /run would be covered by this /run at the handoff.
     log "persistent root USERDATA/$PERSIST, read-write"
 }
 
-# handoff_ready: /run travels into the new root (/run/t715/* says what was
+# handoff_ready: /run travels into the new root (/run/t810/* says what was
 # booted), and the optional shell. handoff then replaces this init.
 handoff_ready() {
     wdt_feed_stop
     mount -n -o move /run "$NEWROOT/run" || return 1
     if [ "$SHELL" = 1 ]; then
-        say "t715.shell=1: /newroot is ready; this shell is the initramfs's. The watchdog is not fed."
+        say "t810.shell=1: /newroot is ready; this shell is the initramfs's. The watchdog is not fed."
         say "  'exec switch_root /newroot /sbin/init' boots the image; exit stays here."
         (exec setsid cttyhack sh) 2>/dev/null || sh
     fi
@@ -386,7 +386,7 @@ handoff() {
 
 shell_now() {
     [ "$SHELL" = 1 ] || return 0
-    say "a shell on the console (t715.shell=1); exit to wait for the reset"
+    say "a shell on the console (t810.shell=1); exit to wait for the reset"
     (exec setsid cttyhack sh) 2>/dev/null || sh
 }
 
@@ -399,7 +399,7 @@ wait_for_reset() {
 
 main() {
     mount_early
-    log "starting (kernel $(uname -r), initramfs $(cat /etc/t715-initramfs.id 2>/dev/null))"
+    log "starting (kernel $(uname -r), initramfs $(cat /etc/t810-initramfs.id 2>/dev/null))"
     read_knobs
     wdt_feed_start
     find_userdata || { shell_now; wait_for_reset; exit 1; }

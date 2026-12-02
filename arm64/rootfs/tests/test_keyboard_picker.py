@@ -61,8 +61,8 @@ def pinned_package():
     if env_pkg:
         candidates.append(Path(env_pkg))
     caches = [ROOTFS / "cache/omarchy-aarch64"]
-    if os.environ.get("T715_OMARCHY_CACHE"):
-        caches.append(Path(os.environ["T715_OMARCHY_CACHE"]))
+    if os.environ.get("T810_OMARCHY_CACHE"):
+        caches.append(Path(os.environ["T810_OMARCHY_CACHE"]))
     caches += [Path.home() / "dev/omarchy-tab-s2/image/cache/omarchy-upstream/stable/aarch64",
                Path.home() / "dev/Lenovomarchy/cache/omarchy-upstream/stable/aarch64"]
     candidates += [directory / filename for directory in caches]

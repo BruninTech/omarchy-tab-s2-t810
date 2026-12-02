@@ -1,0 +1,23 @@
+# SM-T810: the panel's backlight follows the ambient light sensor — the
+# Dyna-Image CS5032, whose IIO driver exposes a device named
+# "cs5032" (arm64/rootfs/overlay/usr/local/bin/t810-autobrightness,
+# arm64/docs/AUTOBRIGHTNESS.md).  The daemon exits 0 with one log line on a
+# kernel without the driver, so it never fails there.
+#
+# Installed DISABLED on purpose: the CS5032 driver is not validated on the
+# physical tablet yet, and the image does not enable this unit.  Turn it on
+# by hand once it is:  systemctl enable --now t810-autobrightness.service
+# (or: t810-autobrightness on).
+[Unit]
+Description=Follow the ambient light with the panel backlight (SM-T810)
+Documentation=file:///usr/local/bin/t810-autobrightness
+After=systemd-udevd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/t810-autobrightness run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,8 +1,8 @@
-SM-T715 tablet: omamobile-set-pin says tablet, and sudo starts asking.
+SM-T810 tablet: omamobile-set-pin says tablet, and sudo starts asking.
 
 Once the owner has set a PIN, the password protects something: sudo stops
-being free for the wheel group (t715-sudo-asks-password, in the image). The
-SM-T715's 0.2.94 series' 0008-tablet-set-pin, rebased onto 0.2.147's
+being free for the wheel group (t810-sudo-asks-password, in the image). The
+SM-T810's 0.2.94 series' 0008-tablet-set-pin, rebased onto 0.2.147's
 --change/PTY PIN helper (which stays unchanged for Settings and tests),
 with the arm64 image's placeholder password named (changeme, as
 rootfs/build.sh documents it; the armv7h image's was alarm). Against
@@ -38,8 +38,8 @@ diff --git a/bin/omamobile-set-pin b/bin/omamobile-set-pin
  #
 -# Once one exists, the phone locks right after it starts (lock-on-start).
 +# Once one exists, the tablet locks right after it starts and whenever its
-+# screen goes off (lock-on-start, read by t715-keys), and sudo asks for it
-+# instead of asking for nothing (t715-sudo-asks-password).
++# screen goes off (lock-on-start, read by t810-keys), and sudo asks for it
++# instead of asking for nothing (t810-sudo-asks-password).
  #
  # A PIN is digits only, at least 4 long. It is read here twice without echo,
  # then fed to passwd in a pseudo-terminal (echo off), the way Settings'
@@ -65,7 +65,7 @@ diff --git a/bin/omamobile-set-pin b/bin/omamobile-set-pin
      record_type "$type"
      mkdir -p "$toggles"
      touch "$toggles/lock-on-start"
-+    sudo /usr/local/sbin/t715-sudo-asks-password
++    sudo /usr/local/sbin/t810-sudo-asks-password
      echo
      [[ $type == pin ]] && echo "PIN set." || echo "Password set."
 -    echo "Your phone now locks after it starts."

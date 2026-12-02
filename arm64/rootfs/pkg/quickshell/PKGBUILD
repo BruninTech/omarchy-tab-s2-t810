@@ -1,4 +1,4 @@
-# SM-T715 (aarch64, the 64-bit image's pkg/quickshell): a rebuild of Arch
+# SM-T810 (aarch64, the 64-bit image's pkg/quickshell): a rebuild of Arch
 # Linux's own quickshell 0.3.2-1 — the package ALARM ships as 0.3.2-1 —
 # against the image's current Qt.
 #
@@ -19,7 +19,7 @@
 #   unchanged (its --version says "distributed by Arch Linux").
 #
 # Changes from Arch's PKGBUILD: pkgrel 1.1, so that ours sorts above
-# ALARM's 0.3.2-1 and [t715-omarchy] (before [core]) wins; DISTRIBUTOR names
+# ALARM's 0.3.2-1 and [t810-omarchy] (before [core]) wins; DISTRIBUTOR names
 # this project (quickshell prints it in --version and in its crash notice,
 # so that reports reach whoever built the binary) and
 # DISTRIBUTOR_DEBUGINFO_AVAILABLE is No (no debug package, no debuginfod).
@@ -41,7 +41,7 @@
 #
 # Build: arm64/rootfs/tools/build-pkg quickshell (native arm64 in Docker on
 # the Mac). Installed in the image through packages.mobile, from
-# [t715-omarchy] only (install-mobile.sh), over ALARM's 0.3.2-1; the smoke
+# [t810-omarchy] only (install-mobile.sh), over ALARM's 0.3.2-1; the smoke
 # check fails unless the installed one is 0.3.2-1.1 and was built against
 # the installed qt6-base (quickshell -v --version reports it).
 
@@ -49,7 +49,7 @@
 
 pkgname=quickshell
 pkgver=0.3.2
-pkgrel=1.1   # SM-T715: above ALARM's 0.3.2-1 (Arch's is pkgrel=1)
+pkgrel=1.1   # SM-T810: above ALARM's 0.3.2-1 (Arch's is pkgrel=1)
 pkgdesc='Flexible toolkit for making desktop shells with QtQuick'
 arch=(x86_64 aarch64)
 url="https://git.outfoxxed.me/$pkgname/$pkgname"
@@ -87,13 +87,13 @@ build() {
 	cd "$pkgname"
 	local cmake_options=(
 		-D CMAKE_BUILD_TYPE=RelWithDebInfo
-		-D CMAKE_CXX_FLAGS_RELWITHDEBINFO='-O2 -g0 -DNDEBUG'   # SM-T715: -g OOMs the 5.8 GB build VM; makepkg strips anyway
-		-D DISTRIBUTOR='omarchy-tab-s2 (Arch Linux recipe)'   # SM-T715: our build, not Arch's
-		-D DISTRIBUTOR_DEBUGINFO_AVAILABLE=No   # SM-T715: built -g0 and stripped, no debuginfod
+		-D CMAKE_CXX_FLAGS_RELWITHDEBINFO='-O2 -g0 -DNDEBUG'   # SM-T810: -g OOMs the 5.8 GB build VM; makepkg strips anyway
+		-D DISTRIBUTOR='omarchy-tab-s2 (Arch Linux recipe)'   # SM-T810: our build, not Arch's
+		-D DISTRIBUTOR_DEBUGINFO_AVAILABLE=No   # SM-T810: built -g0 and stripped, no debuginfod
 		-D CRASH_REPORTER=Off
 		-D CMAKE_INSTALL_PREFIX=/usr
 		-D INSTALL_QML_PREFIX=lib/qt6/qml
-		-D NO_PCH=On   # SM-T715: the PCH sets OOM the build VM even at -j1 (see the header)
+		-D NO_PCH=On   # SM-T810: the PCH sets OOM the build VM even at -j1 (see the header)
 	)
 	cmake -G Ninja -B build -W no-dev "${cmake_options[@]}"
 	cmake --build build

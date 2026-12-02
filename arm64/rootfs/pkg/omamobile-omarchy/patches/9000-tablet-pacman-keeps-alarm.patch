@@ -1,9 +1,9 @@
-# SM-T715 (Galaxy Tab S2 8.0 LTE, arm64), tablet-only: omarchy-channel-set and
+# SM-T810 (Galaxy Tab S2 9.7 Wi-Fi, arm64), tablet-only: omarchy-channel-set and
 # omarchy-refresh-pacman refuse when /etc/pacman.conf carries Arch Linux
 # ARM's [alarm] repository. In 4.5 both render the platform's pacman
 # templates (omarchy-apply-pacman) and copy them over /etc/pacman.conf and
 # /etc/pacman.d/mirrorlist; the tablet's hand-built pacman.conf (with
-# [t715-omarchy] and Arch Linux ARM repositories) would be replaced by
+# [t810-omarchy] and Arch Linux ARM repositories) would be replaced by
 # Omarchy's aarch64 template, which has neither. The tablet updates with
 # plain 'omarchy update'.
 #
@@ -15,7 +15,7 @@
  trap 'exit 130' INT
  trap 'exit 143' TERM
  
-+# SM-T715: keep Arch Linux ARM's repositories in /etc/pacman.conf.
++# SM-T810: keep Arch Linux ARM's repositories in /etc/pacman.conf.
 +if grep -q '^\[alarm\]' /etc/pacman.conf; then
 +  echo "omarchy-channel-set: not on this tablet. It would replace Arch Linux ARM's" >&2
 +  echo "pacman.conf with Omarchy's own. Update with 'omarchy update'." >&2
@@ -31,7 +31,7 @@
  
  set -e
  
-+# SM-T715: keep Arch Linux ARM's repositories in /etc/pacman.conf.
++# SM-T810: keep Arch Linux ARM's repositories in /etc/pacman.conf.
 +if grep -q '^\[alarm\]' /etc/pacman.conf; then
 +  echo "omarchy-refresh-pacman: not on this tablet. It would replace Arch Linux ARM's" >&2
 +  echo "pacman.conf with Omarchy's own. Update with 'omarchy update'." >&2

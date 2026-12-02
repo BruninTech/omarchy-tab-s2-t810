@@ -1,8 +1,8 @@
-# SM-T715 (Galaxy Tab S2 8.0 LTE, arm64 port) build of omamobile's
+# SM-T810 (Galaxy Tab S2 9.7 Wi-Fi, arm64 port) build of omamobile's
 # omamobile-shell 0.2.147 for Omarchy 4.5, after the owner's other tablet port
 # (Lenovomarchy, image/pkg/omamobile-shell 0.2.133-3, which runs on its tablet
-# over Omarchy 4.5.0-3) with the SM-T715's own tablet patches carried forward
-# from its 0.2.94/0.2.133 builds.
+# over Omarchy 4.5.0-3) with the SM-T810's own tablet patches carried forward
+# from its 0.2.94/0.2.133 builds (Wi-Fi-only: cellular modem/call patches omitted).
 #
 # Upstream: https://github.com/derekross/omamobile, packages/
 # omamobile-shell 0.2.147 at commit 899184543d60fd78f0a418f403463d628165a3ed,
@@ -17,16 +17,16 @@
 # the edge back swipe (omamobile.back) and the voice bar (omamobile.voice:
 # speech to text through Voxtype, in the session's language);
 # omamobile-setup-user links them into the user's config. Nothing here is
-# compiled and nothing patches Hyprland (the image's rootfs/t715-tablet.lua
+# compiled and nothing patches Hyprland (the image's rootfs/t810-tablet.lua
 # has the window rules; upstream's hypr/phone.lua is not installed).
 #
 # The series (this directory; each patch's header says more):
 #   0001 tablet-quick-settings-tiles  no torch, location, NFC or fingerprint
 #        tiles (Mobile data comes back in 0010); Hotspot under "Add tiles";
 #        Rotation in the default layout (Lenovomarchy's 0001, with the
-#        SM-T715's tiles)
+#        SM-T810's tiles)
 #   0002 tablet-wifi-wpa2-without-sae  WPA2-PSK for a WPA3/WPA2 SSID: the
-#        BCM4358 firmware has no SAE (Lenovomarchy's 0002; the SM-T715's 0002)
+#        BCM4358 firmware has no SAE (Lenovomarchy's 0002; the SM-T810's 0002)
 #   0003 tablet-quiet-pollers  no do-not-disturb poll; the modem and call
 #        watchers only when the profile asks (true in tablet-shell.json;
 #        rebased on 0.2.147's bar.statusIcons.cell/showCell; Lenovomarchy's 0003)
@@ -35,21 +35,21 @@
 #        tile-refresh guard fixed for the Rotation tile this build keeps;
 #        omamobile.call is shipped again (the modem runs on arm64 now), and
 #        omamobile.voice too, with Setup > Voice and the Voxtype setup
-#   0005 tablet-rotate-tile  Rotate: a quarter turn by hand (t715-rotate)
+#   0005 tablet-rotate-tile  Rotate: a quarter turn by hand (t810-rotate)
 #   0006 tablet-airplane-and-hotspot  Airplane mode through nmcli radio for
 #        Wi-Fi and the modem; Hotspot shows its password (stray .orig hunk dropped)
 #   0007 tablet-set-pin  "tablet" wording; sudo asks once a PIN is set (rebased
 #        onto 0.2.147's --change/PTY PIN helper)
-#   0008 tablet-back-gesture  the swipe is the Back key's (t715-keys), with
+#   0008 tablet-back-gesture  the swipe is the Back key's (t810-keys), with
 #        upstream's Escape as the fallback
-#   0009 tablet-sdcard-tile  the SD card tile over t715-sdcard
+#   0009 tablet-sdcard-tile  the SD card tile over t810-sdcard
 #   0010 tablet-modem  the Mobile data tile back, through NetworkManager's
-#        gsm connection (t715-mobile); signal bars and technology from
-#        shannonctl status (the SM-T715's 0.2.94 series' 0004)
+#        gsm connection (t810-mobile); signal bars and technology from
+#        shannonctl status (the SM-T810's 0.2.94 series' 0004)
 #   0011 tablet-mobile-settings  the Mobile data tile's long press, or a tap
-#        while no connection exists, opens t715-mobile-settings (the 0.2.94
+#        while no connection exists, opens t810-mobile-settings (the 0.2.94
 #        series' 0006)
-#   0012 tablet-modem-tile  the Modem tile over t715-modem-power; the Mobile
+#   0012 tablet-modem-tile  the Modem tile over t810-modem-power; the Mobile
 #        data tile says "Modem off" while it is off (the 0.2.94 series' 0011)
 #   0013 tablet-call-card  no Speaker toggle on the call card (no earpiece;
 #        the 0.2.94 series' 0007's call-card hunk)
@@ -65,30 +65,30 @@
 #        tablet: the image's placeholder password (0007 names it) counts as
 #        no PIN, so the login nudge asks for setup and --inner makes the user
 #        choose a PIN or password; the modem line over shannond (shannonctl
-#        status, t715-modem-power for the modem's own switch; the APN is set
+#        status, t810-modem-power for the modem's own switch; the APN is set
 #        in Réseau mobile, the Modem tile switches the modem on); Golden's
 #        AI step in --inner (the AI desktop apps in one multi-choice, the
 #        voice-input language, the default coding agent). The image starts
 #        the nudge itself (omamobile-onboarding --nudge at login; hypr/
 #        phone.lua, which does it on the phone, is not installed from here)
-#   0016 tablet-android-tile  the Android tile over t715-android (the
+#   0016 tablet-android-tile  the Android tile over t810-android (the
 #        0.2.94 series' 0013, ported): on while the Waydroid session runs,
 #        "Asleep" while the container is frozen; a tap starts or stops the
 #        session, a long press opens Android Settings; dimmed when Waydroid
 #        is not installed
 #   0017 tablet-autobrightness-tile  the Auto brightness tile over
-#        t715-autobrightness.service: on while the unit is active; a tap
+#        t810-autobrightness.service: on while the unit is active; a tap
 #        enables+starts or stops+disables it through polkit
-#        (t715-autobrightness@on|off.service); shown only with the CM36652
+#        (t810-autobrightness@on|off.service); shown only with the CM36652
 #        light sensor, so a kernel without the driver has no tile
-# Not carried forward from the SM-T715's 0.2.94 series, for the arm64 image
+# Not carried forward from the SM-T810's 0.2.94 series, for the arm64 image
 # (the commands they drive are not in it): 0010 tablet-location-tile (no
-# t715-gps). Upstream did what the 0.2.94 series' 0009 worked around (Escape
+# t810-gps). Upstream did what the 0.2.94 series' 0009 worked around (Escape
 # by name): 0008 keeps upstream's fix as its fallback.
 #
 # The profiles: profile/shell.json is tablet-shell.json (only the plugins
 # shipped here, the call card and the voice bar among them, the drawer at 6
-# columns, Omarchy's idle timers at 0 (off; t715-idle turns the screen off),
+# columns, Omarchy's idle timers at 0 (off; t810-idle turns the screen off),
 # the modem and call watchers on (the modem runs on arm64 now), the 18
 # bar-widget-only Omarchy plugins and omarchy.remote-session in
 # disabledPlugins; omarchy.idle stays, as on the 0.2.94 build) and
@@ -135,7 +135,7 @@
 pkgname=omamobile-shell
 pkgver=0.2.147
 pkgrel=3.3
-pkgdesc="Omamobile's touch shell for Omarchy: status bar, quick settings, launcher, recents, home, back swipe, voice bar (SM-T715 tablet build)"
+pkgdesc="Omamobile's touch shell for Omarchy: status bar, quick settings, launcher, recents, home, back swipe, voice bar (SM-T810 Wi-Fi tablet build)"
 arch=(any)
 url="https://github.com/derekross/omamobile"
 license=(MIT)
@@ -184,10 +184,6 @@ _patches=(
   0007-tablet-set-pin.patch
   0008-tablet-back-gesture.patch
   0009-tablet-sdcard-tile.patch
-  0010-tablet-modem.patch
-  0011-tablet-mobile-settings.patch
-  0012-tablet-modem-tile.patch
-  0013-tablet-call-card.patch
   0014-tablet-voice-language.patch
   0015-tablet-onboarding.patch
   0016-tablet-android-tile.patch
@@ -219,19 +215,14 @@ sha256sums=(
   'SKIP'
   'SKIP'
   'SKIP'
-  'SKIP'
-  'SKIP'
-  'd9391624a524e1af2b57ac3306954ce6e8e57563fa156d5a80b3d364fc5fce3e'
-  'e79c3f94f13319ea91a74692df105c9a42d62c9c29adf3b7ab8598579240c629'
 )
 
-# What this build keeps of upstream's install script's output.
-_plugins=(omamobile.bar omamobile.quicksettings omamobile.call omamobile.launcher
+# What this build keeps of upstream's install script's output (Wi-Fi-only SM-T810: no call plugin or modem watchers).
+_plugins=(omamobile.bar omamobile.quicksettings omamobile.launcher
           omamobile.switcher omamobile.home omamobile.keyboard omamobile.back
           omamobile.voice)
 _bins=(omamobile-setup-user omamobile-browser-setup omamobile-launch omamobile-home omamobile-osk-watch
        omamobile-bt-agent omamobile-screenrecord omamobile-widget
-       omamobile-call-watch omamobile-cell-watch
        omamobile-keyboard-languages omamobile-set-pin
        omamobile-screenshot-open omamobile-screenshot-edit
        omamobile-voice omamobile-voice-preview
@@ -270,7 +261,7 @@ check() {
       "plugins/$p/manifest.json" "$p"
   done
   # The tablet profile: only shipped plugins named, the drawer at 6 columns,
-  # both modem watchers on, idle timers off, and disabledPlugins only
+  # both modem watchers off, idle timers off, and disabledPlugins only
   # Omarchy's bar-widget-only plugins and omarchy.remote-session: never
   # omarchy.menu, omarchy.media or a service the tablet uses (omarchy.idle).
   python3 - profile/shell.json "${_plugins[@]}" <<'PY'
@@ -280,7 +271,7 @@ shipped = set(sys.argv[2:])
 named = {config["bar"]["id"], config["bar"]["quickSettings"]} | {p["id"] for p in config["plugins"]}
 assert named <= shipped, sorted(named - shipped)
 assert [p.get("columns") for p in config["plugins"] if p["id"] == "omamobile.launcher"] == [6]
-assert config["bar"].get("cellWatch", False) and config["bar"].get("callWatch", False)
+assert not config["bar"].get("cellWatch", False) and not config["bar"].get("callWatch", False)
 assert config["idle"] == {"screensaver": 0, "lock": 0}, config["idle"]
 disabled = config["disabledPlugins"]
 assert isinstance(disabled, list) and len(set(disabled)) == len(disabled), disabled
@@ -304,50 +295,31 @@ if (layout.grid.columns !== 6 || layout.grid.rows !== 8) throw new Error("grid c
 const items = (p) => p.items.map((i) => i.id).join(",")
 if (layout.pages.map(items).join("|") !== raw.pages.map(items).join("|")) throw new Error("items moved")
 JS
-  # The SM-T715's own patches are in (0005-0013).
+  # The SM-T810's own patches are in (Wi-Fi-only tablet: no modem/call patches).
   grep -q '{ id: "rotate", label: "Rotate" }' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q '"t715-rotate", "turn"' plugins/omamobile.quicksettings/QuickSettings.qml
+  grep -q '"t810-rotate", "turn"' plugins/omamobile.quicksettings/QuickSettings.qml
   grep -q 'tileRefresh(rotationLock, "rotation-lock")' plugins/omamobile.quicksettings/QuickSettings.qml
   grep -q '{ id: "sdcard", label: "SD card" }' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q 'exec t715-sdcard mount; else exec t715-sdcard eject' plugins/omamobile.quicksettings/tile-action.sh
+  grep -q 'exec t810-sdcard mount; else exec t810-sdcard eject' plugins/omamobile.quicksettings/tile-action.sh
   grep -q '"sdcard": sdcard' plugins/omamobile.quicksettings/QuickSettings.qml
-  grep -q 'have t715-sdcard' plugins/omamobile.quicksettings/tile-state.sh
-  grep -q 'nmcli radio wwan off' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q 'signal=SIGHUP t715-keys.service' plugins/omamobile.back/BackModel.js
+  grep -q 'have t810-sdcard' plugins/omamobile.quicksettings/tile-state.sh
+  grep -q 'signal=SIGHUP t810-keys.service' plugins/omamobile.back/BackModel.js
   grep -q 'Quickshell.execDetached(BackModel.BACK_ARGV)' plugins/omamobile.back/Back.qml
-  grep -q 't715-sudo-asks-password' bin/omamobile-set-pin
+  grep -q 't810-sudo-asks-password' bin/omamobile-set-pin
   grep -q 'touch ~/.local/state/omarchy/toggles/suspend-off' bin/omamobile-setup-user
-  # The Mobile data tile over NetworkManager and shannond (0010), its long
-  # press opening Réseau mobile (0011), and the Modem tile over
-  # t715-modem-power (0012).
-  grep -q '{ id: "mobile-data", label: "Mobile data" }' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q '{ id: "modem", label: "Modem" }' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q 'modemStatus: modemStatus' plugins/omamobile.quicksettings/TilesModel.js
-  grep -q 'LC_ALL=C nmcli -t -f NAME,TYPE connection show' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q 'connection up "$con"' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q 'exec t715-modem-power "$want"' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q 'LC_ALL=C t nmcli -t -f TYPE device' plugins/omamobile.quicksettings/tile-state.sh
-  grep -q 't shannonctl status' plugins/omamobile.quicksettings/tile-state.sh
-  grep -q 'have t715-modem-power' plugins/omamobile.quicksettings/tile-state.sh
-  grep -q '"modem": modem' plugins/omamobile.quicksettings/QuickSettings.qml
-  grep -q 'id: modem' plugins/omamobile.quicksettings/QuickSettings.qml
-  grep -q 'Modem off' plugins/omamobile.quicksettings/QuickSettings.qml
-  grep -q 'Quickshell.execDetached(\["t715-mobile-settings"\])' plugins/omamobile.quicksettings/QuickSettings.qml
-  # The Auto brightness tile over t715-autobrightness.service (0017): shown
-  # only with the cm36652 light sensor (shownLayout), on/off from the unit's
-  # state, toggled through t715-autobrightness on|off.
+  # The Auto brightness tile over t810-autobrightness.service (0017): shown
+  # only with the cs5032 light sensor (shownLayout), on/off from the unit's
+  # state, toggled through t810-autobrightness on|off.
   grep -q '{ id: "autobrightness", label: "Auto brightness" }' plugins/omamobile.quicksettings/TilesModel.js
   grep -q '"autobrightness": autobrightness' plugins/omamobile.quicksettings/QuickSettings.qml
   grep -q 'TilesModel.remove(layout, "autobrightness")' plugins/omamobile.quicksettings/QuickSettings.qml
-  grep -q 'exec t715-autobrightness "$want"' plugins/omamobile.quicksettings/tile-action.sh
-  grep -q 'cm36652' plugins/omamobile.quicksettings/tile-state.sh
-  grep -q 'is-active t715-autobrightness.service' plugins/omamobile.quicksettings/tile-state.sh
+  grep -q 'exec t810-autobrightness "$want"' plugins/omamobile.quicksettings/tile-action.sh
+  grep -q 'cs5032' plugins/omamobile.quicksettings/tile-state.sh
+  grep -q 'is-active t810-autobrightness.service' plugins/omamobile.quicksettings/tile-state.sh
   # The bar's rebased watcher gates (0003) and 0.2.147's BatteryIndicator.
   grep -q 'readonly property bool cellWatchEnabled: setting("cellWatch", false) === true' plugins/omamobile.bar/Bar.qml
   grep -q 'readonly property bool callWatchEnabled: setting("callWatch", false) === true' plugins/omamobile.bar/Bar.qml
   grep -q 'BatteryIndicator {' plugins/omamobile.bar/Bar.qml
-  # The call card's Speaker toggle is hidden (0013): no earpiece.
-  sed -n '/objectName: "speakerToggle"/,+2p' plugins/omamobile.call/CallCard.qml | grep -q 'visible: false'
   # The voice bar in other languages than English (0014): the settings'
   # Language rows and the models that follow them, the preview's language,
   # and Voxtype set up with either base model in the session's language.
@@ -389,17 +361,11 @@ JS
     echo "another tablet's wording left" >&2
     return 1
   fi
-  # The onboarding ships, adapted to the tablet (0015): the image's
+  # The onboarding ships, adapted to the Wi-Fi-only tablet (0015): the image's
   # placeholder password counts as no PIN (tested through unix_chkpwd like
-  # the empty password, NUL-terminated), the modem line over shannond and
-  # t715-modem-power, and Golden's AI step in --inner.
+  # the empty password, NUL-terminated), and Golden's AI step in --inner.
   grep -q 'unix_chkpwd "$USER" nullok' bin/omamobile-onboarding
   grep -q 'placeholder_pw' bin/omamobile-onboarding
-  grep -q 'LC_ALL=C timeout 10 t715-modem-power status --json' bin/omamobile-onboarding
-  grep -q 'LC_ALL=C timeout 10 shannonctl status' bin/omamobile-onboarding
-  grep -q 'No SIM card' bin/omamobile-onboarding
-  grep -q 'Réseau mobile' bin/omamobile-onboarding
-  grep -q 'Modem tile' bin/omamobile-onboarding
   grep -q 'gum choose --no-limit' bin/omamobile-onboarding
   grep -q 'omarchy-pkg-present claude-desktop' bin/omamobile-onboarding
   grep -q 'omarchy-pkg-present openai-codex-desktop' bin/omamobile-onboarding
@@ -411,9 +377,8 @@ JS
     echo "the onboarding still calls the phone's omamobile-mobile-network" >&2
     return 1
   fi
-  # The modem pieces are on: the call plugin and both watchers (0004, 0013,
-  # tablet-shell.json).
-  python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); assert c["bar"]["cellWatch"] and c["bar"]["callWatch"]; assert {"id": "omamobile.call"} in c["plugins"]' profile/shell.json
+  # Wi-Fi-only SM-T810: cellWatch/callWatch off and call plugin unshipped.
+  python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); assert not c["bar"]["cellWatch"] and not c["bar"]["callWatch"]; assert {"id": "omamobile.call"} not in c["plugins"]' profile/shell.json
   # The voice bar is on (0004, 0014, tablet-shell.json).
   python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); assert {"id": "omamobile.voice"} in c["plugins"]' profile/shell.json
   # Upstream's own suite, the parts this build ships (as Lenovomarchy runs it).

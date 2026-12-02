@@ -195,10 +195,10 @@ DT_HEADER_PHYS_SIZE = 12          # samsung_dtbh.h: DTBH_MAGIC+VERSION+count
 DT_ENTRY_PHYS_SIZE = 32           # samsung_dtbh.h: 8 * sizeof(uint32_t)
 DT_ENTRY_SPACE = 0x20             # dtbimg.c:243 "space delimiter"
 
-DTBH_PLATFORM = "gts28"           # device samsung_dtbh.h: DTBH_PLATFORM
-DTBH_SUBTYPE = "gts28_eur_open"   # device samsung_dtbh.h: DTBH_SUBTYPE
-DTBH_PLATFORM_CODE = 0x3138       # device samsung_dtbh.h: DTBH_PLATFORM_CODE
-DTBH_SUBTYPE_CODE = 0x36480ee3    # device samsung_dtbh.h: DTBH_SUBTYPE_CODE
+DTBH_PLATFORM = "gts210"          # device samsung_dtbh.h: DTBH_PLATFORM
+DTBH_SUBTYPE = "gts210_eur_open"  # device samsung_dtbh.h: DTBH_SUBTYPE
+DTBH_PLATFORM_CODE = 0x347e       # device samsung_dtbh.h: DTBH_PLATFORM_CODE
+DTBH_SUBTYPE_CODE = 0x88668650    # device samsung_dtbh.h: DTBH_SUBTYPE_CODE
 
 FDT_MAGIC = 0xD00DFEED            # big-endian on disk; dtbimg.c:160 fdt_check_header
 

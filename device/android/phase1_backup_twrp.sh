@@ -9,7 +9,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-PRIVATE_DIR="${PRIVATE_DIR:-$HOME/t715-private}"
+PRIVATE_DIR="${PRIVATE_DIR:-$HOME/t810-private}"
 OUT="$PRIVATE_DIR/backups/$(date +%Y%m%d-%H%M%S)"
 BYNAME=/dev/block/platform/15540000.dwmmc0/by-name
 
@@ -22,10 +22,11 @@ uid="$(adb shell id -u 2>/dev/null | tr -d '\r')"
 if [ "$state" != "recovery" ] || [ "$uid" != "0" ]; then
   echo "ABANDON : il faut TWRP (état=$state, uid=$uid)" >&2; exit 1
 fi
-case "$dev" in gts28lte|gts28ltexx) ;; *) echo "ABANDON : appareil '$dev' inattendu" >&2; exit 1 ;; esac
+case "$dev" in gts210wifi) ;; *) echo "ABANDON : appareil '$dev' inattendu" >&2; exit 1 ;; esac
 
 # Partitions sauvegardées. SYSTEM (3 Go) permet de revenir à Android plus tard.
-PARTS="EFS m9kefs1 m9kefs2 m9kefs3 PERSISTENT PERSDATA PARAM CARRIER BOTA0 BOTA1 BOOT RADIO CDMA-RADIO DNT SYSTEM"
+# SM-T810 est Wi-Fi seul (aucune partition modem/RADIO/m9kefs).
+PARTS="EFS PERSISTENT PERSDATA PARAM CARRIER BOTA0 BOTA1 BOOT DNT SYSTEM"
 [ "${SKIP_SYSTEM:-0}" = 1 ] && PARTS="${PARTS% SYSTEM}"
 
 mkdir -p "$OUT"
@@ -35,8 +36,12 @@ for p in $PARTS; do
   printf "  %-11s " "$p"
   adb exec-out "dd if=$BYNAME/$p bs=1048576 2>/dev/null" > "$OUT/$p.img"
   remote="$(adb shell "sha256sum $BYNAME/$p" | tr -d '\r' | awk '{print $1}')"
-  local_sum="$(shasum -a 256 "$OUT/$p.img" | awk '{print $1}')"
-  size="$(stat -f %z "$OUT/$p.img")"
+  if command -v sha256sum >/dev/null 2>&1; then
+    local_sum="$(sha256sum "$OUT/$p.img" | awk '{print $1}')"
+  else
+    local_sum="$(shasum -a 256 "$OUT/$p.img" | awk '{print $1}')"
+  fi
+  size="$(stat -c %s "$OUT/$p.img" 2>/dev/null || stat -f %z "$OUT/$p.img")"
   if [ "$remote" != "$local_sum" ]; then
     echo "ÉCHEC sha256 (tablette=$remote mac=$local_sum)"; exit 1
   fi
@@ -50,10 +55,9 @@ adb shell 'cat /proc/cmdline' 2>/dev/null | tr -d '\r' > "$OUT/twrp_cmdline.txt"
 adb exec-out 'cat /proc/config.gz' > "$OUT/twrp_config.gz" 2>/dev/null || true
 chmod -R go-rwx "$PRIVATE_DIR"
 
-# Blobs non personnels utiles au portage (firmware modem, noyau + ramdisk d'origine)
-mkdir -p "${T715_DUMPS_DIR:-$ROOT/dumps}/stock"
-cp "$OUT/RADIO.img" "${T715_DUMPS_DIR:-$ROOT/dumps}/radio.img"
-cp "$OUT/BOOT.img" "${T715_DUMPS_DIR:-$ROOT/dumps}/stock/boot.img"
-grep -E " (RADIO|BOOT)\.img$" "$OUT/SHA256SUMS" > "${T715_DUMPS_DIR:-$ROOT/dumps}/stock/SHA256SUMS"
+# Blobs non personnels utiles au portage (noyau + ramdisk + PARAM d'origine)
+mkdir -p "${T810_DUMPS_DIR:-$ROOT/dumps}/stock"
+cp "$OUT/BOOT.img" "${T810_DUMPS_DIR:-$ROOT/dumps}/stock/boot.img"
+grep -E " BOOT\.img$" "$OUT/SHA256SUMS" > "${T810_DUMPS_DIR:-$ROOT/dumps}/stock/SHA256SUMS"
 
 echo "Sauvegardes : $OUT"
