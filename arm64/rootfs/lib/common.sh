@@ -156,6 +156,6 @@ ensure_pkcache_dir() { mkdir -p "$PKCACHE_DIR"; }
 run_dev() {
     ensure_dev_image
     ensure_pkcache_dir
-    docker run --rm -i --platform "$PLATFORM" \
+    docker run --rm -i --security-opt label=disable --platform "$PLATFORM" \
         -v "$PKCACHE_DIR:/var/cache/pacman/pkg" "$@" "$DEV_IMAGE"
 }

@@ -125,7 +125,7 @@ else log "downloaded $downloaded package(s)"; fi
 # ------------------------------------------- signatures (in the dev container)
 # stdout: one "VERIFIED<TAB>name<TAB>filename<TAB>arch" per package.
 verify_container() {
-    docker run --rm -i --platform "$PLATFORM" -v "$UP_CACHE:/upstream:ro" \
+    docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$UP_CACHE:/upstream:ro" \
         -e KEYRING_FN="$keyring_fn" -e PINNED_FPRS="$PINNED_FPRS" \
         "$DEV_IMAGE" bash -s <<'EOS'
 set -euo pipefail
@@ -235,7 +235,7 @@ repo_ok() {
 }
 if [ "$FORCE" = 1 ] || ! repo_ok; then
     log "indexing $REPO_DIR (repo-add)"
-    docker run --rm -i --platform "$PLATFORM" -v "$REPO_DIR:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
+    docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$REPO_DIR:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
 set -euo pipefail
 shopt -s nullglob
 cd /repo

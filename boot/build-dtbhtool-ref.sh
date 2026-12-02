@@ -28,7 +28,7 @@ docker build \
     -t "$IMAGE_NAME" \
     "$REPO_ROOT/boot/docker"
 
-docker run --rm \
+docker run --rm --security-opt label=disable \
     -v "$SRC_DIR:/src:ro" \
     -v "$OUT_DIR:/out" \
     "$IMAGE_NAME"

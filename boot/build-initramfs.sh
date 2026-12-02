@@ -257,7 +257,7 @@ fetch_deb() {
     rm -f "$deb"
     for url in "$@"; do
       echo ">>> downloading $url"
-      if docker run --rm -v "$CACHE:/cache" "$TOOLS_IMAGE" \
+      if docker run --rm --security-opt label=disable -v "$CACHE:/cache" "$TOOLS_IMAGE" \
           sh -ec '/usr/lib/apt/apt-helper download-file "$1" /tmp/x.deb "SHA256:$2" >/dev/null
                   cp /tmp/x.deb "/cache/$3.part"' sh "$url" "$sum" "$file"; then
         mv "$deb.part" "$deb"
@@ -301,7 +301,7 @@ fi
 BUILD_ID="init sha256:${INIT_SHA:0:12}, busybox-static $BB_VERSION armhf, e2fsck-static $FSCK_VERSION armhf${KNOBS:+, knobs: $KNOBS}${MODULES_TAR:+, modules: gpu-sched panfrost + lib/modules/$MODREL (sha256:${MODSHA:0:12})}${PRSHA:+, paramrescue: the first ${PARAMRESCUE_EXTENT} bytes of PARAM, sha256:${PRSHA:0:12}}$ALSO_NOTE$GOLDEN_NOTE"
 
 # shellcheck disable=SC2016  # expanded by the container's bash
-docker run --rm \
+docker run --rm --security-opt label=disable \
   -v "$DEB:/in/busybox.deb:ro" -v "$FSCK:/in/e2fsck.deb:ro" -v "$INIT_SRC:/in/init:ro" -v "$CPIO_PY:/in/cpio_newc.py:ro" \
   -v "$MODDIR:/in/modules:ro" -v "$MODTREE:/in/modtree:ro" -v "$PRDIR:/in/paramrescue:ro" -v "$GDIR:/in/golden:ro" -v "$OUT:/out" -e KNOBS="$KNOBS" -e BUILD_ID="$BUILD_ID" "$TOOLS_IMAGE" bash -euo pipefail -c '
 cd /tmp

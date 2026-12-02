@@ -53,7 +53,7 @@ for d in "$OWNER_PKG"/*/; do
     printf '%s\t%s\t%s\n' "$n" "${pkgname:-$n}" "${arch:-?}" >> "$WORK/lists/pkg-dirs"
 done
 
-docker run --rm -i --platform "$PLATFORM" \
+docker run --rm -i --security-opt label=disable --platform "$PLATFORM" \
     -v "$REPO_DIR:/repo:ro" -v "$WORK:/work:ro" -v "$OUT_DIR:/out" \
     -v "$PKCACHE_DIR:/var/cache/pacman/pkg" -v "$SYNC_DIR:/var/lib/pacman/sync" \
     "$DEV_IMAGE" bash -s <<'EOS' || die "audit failed"

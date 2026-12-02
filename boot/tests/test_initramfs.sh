@@ -3453,7 +3453,7 @@ if diff <(python3 -I "$ROOT/boot/golden/check-param.py" --members "$GFXT/param-s
 else echo "  FAIL  check-param.py --members differs from stock.members"; HFAIL=$((HFAIL + 1)); fi
 
 echo "=== 2. shellcheck"
-if docker run --rm --platform linux/arm64 \
+if docker run --rm --security-opt label=disable --platform linux/arm64 \
     -v "$ROOT/boot/initramfs/init:/c/init:ro" \
     -v "$ROOT/boot/build-initramfs.sh:/c/build-initramfs.sh:ro" \
     -v "$ROOT/boot/pack-test-recovery.sh:/c/pack-test-recovery.sh:ro" \
@@ -3474,7 +3474,7 @@ RUN apt-get update \\
  && rm -rf /var/lib/apt/lists/*
 EOF
 fi
-if docker run --rm --privileged --platform linux/arm/v7 --network none \
+if docker run --rm --privileged --security-opt label=disable --platform linux/arm/v7 --network none \
     -v "$ROOT/boot/tests/test_initramfs.sh:/t/test_initramfs.sh:ro" \
     -v "$TMP/a/initramfs.cpio.gz:/t/initramfs.cpio.gz:ro" \
     -v "$TMP/r/initramfs.cpio.gz:/t/initramfs-rescue.cpio.gz:ro" \

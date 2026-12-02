@@ -120,7 +120,7 @@ IMG_SHA=$(cut -d' ' -f1 "$REL/omarchy-arm64.img.sha256")
 if [[ $NO_XZ = 0 && ! -f "$REL/omarchy-arm64.img.xz" ]]; then
   say "the xz of that image"
   if ! docker image inspect "$HELPER" >/dev/null 2>&1; then die "no helper image $HELPER: run once without --image-from"; fi
-  docker run --rm --platform linux/arm64 -v "$REL:/r" "$HELPER" sh -ec "xz -T0 -$XZ_LEVEL -k -c /r/omarchy-arm64.img >/r/omarchy-arm64.img.xz"
+  docker run --rm --security-opt label=disable --platform linux/arm64 -v "$REL:/r" "$HELPER" sh -ec "xz -T0 -$XZ_LEVEL -k -c /r/omarchy-arm64.img >/r/omarchy-arm64.img.xz"
 fi
 sed -n '/^== The root image/,/^== The installer/p' "$IMAGE_FROM/MANIFEST.txt" | sed '$d' >"$WORK/image-part.txt"
 sed -n '/^== The image.s build/,$p' "$IMAGE_FROM/MANIFEST.txt" >"$WORK/build-part.txt"
@@ -171,10 +171,10 @@ fi
 say "copying the image into the work volume"
 docker volume rm -f "$VOL" >/dev/null 2>&1 || true
 docker volume create "$VOL" >/dev/null
-docker run --rm --platform linux/arm64 -v "$VOL:/v" -v "$IMAGE:/in/image.img:ro" "$HELPER" \
+docker run --rm --security-opt label=disable --platform linux/arm64 -v "$VOL:/v" -v "$IMAGE:/in/image.img:ro" "$HELPER" \
   sh -ec 'cp /in/image.img /v/omarchy-arm64.img'
 say "adding the modules and the slot, checking"
-docker run --rm --privileged --platform linux/arm64 -v "$VOL:/v" -v "$KDIR/modules.tar.xz:/in/modules.tar.xz:ro" \
+docker run --rm --privileged --security-opt label=disable --platform linux/arm64 -v "$VOL:/v" -v "$KDIR/modules.tar.xz:/in/modules.tar.xz:ro" \
   -v "$WORK:/in/work:ro" "$HELPER" bash -euo pipefail -c '
 img=/v/omarchy-arm64.img
 e2fsck -fy "$img" >/v/e2fsck-before.log 2>&1 || [ $? -le 1 ] || { cat /v/e2fsck-before.log; exit 1; }
@@ -317,7 +317,7 @@ say "the raw image's checksum, and the xz"
 docker run --rm --platform linux/arm64 -v "$VOL:/v" "$HELPER" sh -ec "
 cd /v && sha256sum omarchy-arm64.img >omarchy-arm64.img.sha256
 if [ $NO_XZ = 0 ]; then xz -T0 -$XZ_LEVEL -k -c omarchy-arm64.img >omarchy-arm64.img.xz; fi"
-docker run --rm --platform linux/arm64 -v "$VOL:/v" -v "$REL:/out" "$HELPER" sh -ec "
+docker run --rm --security-opt label=disable --platform linux/arm64 -v "$VOL:/v" -v "$REL:/out" "$HELPER" sh -ec "
 cp /v/omarchy-arm64.img.sha256 /out/
 if [ -f /v/omarchy-arm64.img.xz ]; then cp /v/omarchy-arm64.img.xz /out/; fi
 cp /v/omarchy-arm64.img /out/omarchy-arm64.img"

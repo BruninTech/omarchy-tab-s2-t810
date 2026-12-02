@@ -240,7 +240,7 @@ run_container() { # MODE [extra docker args...]: container script, stdout = prot
     local mode="$1"; shift
     # bash -c, not bash -s: stdin stays free, so nothing makepkg runs can
     # swallow the rest of the script.
-    docker run --rm --platform "$PLATFORM" \
+    docker run --rm --security-opt label=disable --platform "$PLATFORM" \
         -v "$PKG_DIR:/recipe:ro" -v "$SRC_VOLUME:/srcdest" \
         -v "$PKCACHE_DIR:/var/cache/pacman/pkg" \
         -e MODE="$mode" -e PACKAGER="$PACKAGER_ID" -e JOBS="$JOBS" \
@@ -343,7 +343,7 @@ done <<< "$OLD_FILES"
 # The index: rebuilt from every package file of the directory (ours and
 # Omarchy's), so that it lists exactly what is there.
 log "indexing $REPO_OUT (repo-add)"
-docker run --rm -i --platform "$PLATFORM" -v "$REPO_OUT:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
+docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$REPO_OUT:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
 set -euo pipefail
 shopt -s nullglob
 cd /repo

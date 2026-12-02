@@ -75,7 +75,7 @@ log "running the AI-apps audit in $DEV_IMAGE (output: $OUT)"
 # The container script is handed over stdin; /out is the report directory,
 # /audit-tool the scanner, the pacman cache is the host's (downloads are kept
 # between runs). Nothing is installed on the host.
-docker run --rm -i --platform "$PLATFORM" \
+docker run --rm -i --security-opt label=disable --platform "$PLATFORM" \
     -v "$JSON_OUT:/out/json" \
     -v "$OUT:/out/root" \
     -v "$AUDIT_TOOL:/audit-tool:ro" \

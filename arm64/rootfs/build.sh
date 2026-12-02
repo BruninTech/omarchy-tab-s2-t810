@@ -240,7 +240,7 @@ export_target() { # IMAGE-TAG STAGE IMG MAX_MIB SMOKE-FILE
     log "[$stage] exporting the tree into out/$img (size: $([ "$SIZE_MIB" -eq 0 ] && echo auto || echo "$SIZE_MIB MiB"))"
     docker create --name "$ctr" --platform "$PLATFORM" "$tag" /bin/true >/dev/null
     docker cp "$ctr:/usr/share/t810-arm64/MANIFEST.image" "$CACHE_DIR/MANIFEST.image-$stage" >/dev/null
-    if ! docker export "$ctr" | docker run --rm -i --name "$mk" --platform "$PLATFORM" \
+    if ! docker export "$ctr" | docker run --rm -i --security-opt label=disable --name "$mk" --platform "$PLATFORM" \
             -e IMG="/out/$img" -e SIZE_MIB="$SIZE_MIB" -e MAX_MIB="$max" -e LABEL="$LABEL" \
             -e HOST_NAME="$HOST_NAME" -e STAGE="$stage" \
             -v "$OUT_DIR:/out" -v "$ROOTFS_DIR/mkimage.sh:/mkimage.sh:ro" \

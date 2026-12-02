@@ -95,7 +95,7 @@ BUILD_ID="init sha256:${INIT_SHA:0:12}, busybox-static $BB_VERSION arm64, e2fsck
 
 rm -rf "$OUT/root" "$OUT"/*.tmp
 mkdir -p "$OUT"
-docker run --rm -i --platform "$PLATFORM" \
+docker run --rm -i --security-opt label=disable --platform "$PLATFORM" \
     -v "$CACHE/$BB_DEB:/in/busybox.deb:ro" -v "$CACHE/$FSCK_DEB:/in/e2fsck.deb:ro" \
     -v "$INIT_SRC:/in/init:ro" -v "$CPIO_PY:/in/cpio_newc.py:ro" \
     -v "$OUT:/out" -e BUILD_ID="$BUILD_ID" \

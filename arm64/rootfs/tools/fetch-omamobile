@@ -136,7 +136,7 @@ else
     done
     ensure_dev_image
     log "verifying the keyring, the index and the signatures in $DEV_IMAGE"
-    docker run --rm -i --platform "$PLATFORM" -v "$UP_CACHE:/upstream:ro" \
+    docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$UP_CACHE:/upstream:ro" \
         -e KEYRING_FN="$KEYRING_FN" -e KEYRING_SHA="${SHAS[0]}" -e PINNED_FPRS="$PINNED_FPRS" \
         "$DEV_IMAGE" bash -s > "$VERIFIED" <<'EOS' || { rm -f "$PLAN"; die "verification failed"; }
 set -euo pipefail
@@ -223,7 +223,7 @@ repo_ok() {
 if [ "$FORCE" = 1 ] || ! repo_ok; then
     ensure_dev_image
     log "indexing $REPO_DIR (repo-add)"
-    docker run --rm -i --platform "$PLATFORM" -v "$REPO_DIR:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
+    docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$REPO_DIR:/repo" "$DEV_IMAGE" bash -s >&2 <<'EOS' || die "repo-add failed"
 set -euo pipefail
 shopt -s nullglob
 cd /repo

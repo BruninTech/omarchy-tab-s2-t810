@@ -30,7 +30,7 @@ LOG_TAG=test-initramfs
 docker_preflight
 ensure_helper_image
 
-docker run --rm -i --platform "$PLATFORM" -v "$OUT_DIR/initramfs:/initramfs:ro" \
+docker run --rm -i --security-opt label=disable --platform "$PLATFORM" -v "$OUT_DIR/initramfs:/initramfs:ro" \
     "$HELPER_IMAGE" bash -s <<'EOS'
 set -u
 bb=/initramfs/root/bin/busybox

@@ -128,7 +128,7 @@ run_make() {
     for v in KBUILD_BUILD_TIMESTAMP KBUILD_BUILD_VERSION KBUILD_BUILD_USER KBUILD_BUILD_HOST; do
         [[ -n "${!v:-}" ]] && kv+=("$v=${!v}")
     done
-    docker run --rm \
+    docker run --rm --security-opt label=disable \
         ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
         -v "$SOURCE_DIR:/src" \
         -v "$VOLUME:/build" \
@@ -167,7 +167,7 @@ arm32_build() {
         bash -ec "tar -C /build/mod-install -cJf /build/modules.tar.xz ."
 
     echo ">>> [arm32] Copying artifacts to $OUT_DIR"
-    docker run --rm ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
+    docker run --rm --security-opt label=disable ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
         -v "$VOLUME:/build" -v "$OUT_DIR:/out" \
         "$IMAGE_TAG" \
         bash -ec "cp -f /build/arch/arm/boot/zImage \
@@ -201,7 +201,7 @@ arm64_check() {
     # full-path goal would come out as arch/arm64/boot/dts/arch/... and
     # fail with "No rule to make target".
     # shellcheck disable=SC2016
-    if ! docker run --rm ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
+    if ! docker run --rm --security-opt label=disable ${DOCKER_PLAT[@]+"${DOCKER_PLAT[@]}"} \
         -v "$SOURCE_DIR:/src" -v "$ARM64_VOLUME:/build-arm64" -w /src \
         "$IMAGE_TAG" \
         bash -ec '

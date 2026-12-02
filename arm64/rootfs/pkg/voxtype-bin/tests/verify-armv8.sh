@@ -9,7 +9,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # pkg/voxtype-bin
 if [ "${1:-}" != --inner ]; then
   mkdir -p "$HERE/out"
-  exec docker run --rm --platform linux/arm64 -v "$HERE:/w" t810-arm64-port-rootfs/dev bash /w/verify.sh --inner
+  exec docker run --rm --security-opt label=disable --platform linux/arm64 -v "$HERE:/w" t810-arm64-port-rootfs/dev bash /w/verify.sh --inner
 fi
 
 # --- inside the container, as root
