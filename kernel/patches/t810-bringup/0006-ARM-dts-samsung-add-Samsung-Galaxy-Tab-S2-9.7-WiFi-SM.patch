@@ -270,7 +270,7 @@ index 000000000..dbec75873
 +		reg = <0>;
 +		power-supply = <&panel_pwr_reg>;
 +		reset-gpios = <&gpb0 4 GPIO_ACTIVE_LOW>;
-+		tcon-rdy-gpios = <&gpf1 7 GPIO_ACTIVE_HIGH>;
++		tcon-rdy-gpios = <&gpf1 6 GPIO_ACTIVE_HIGH>;
 +	};
 +};
 +

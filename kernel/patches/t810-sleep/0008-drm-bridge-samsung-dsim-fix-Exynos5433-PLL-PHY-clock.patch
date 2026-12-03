@@ -1,0 +1,91 @@
+From bfb256df1b525c22e24f997a9c699417d12ee7a8 Mon Sep 17 00:00:00 2001
+From: BruninTech <BruninTech@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 09:24:40 -0300
+Subject: [PATCH] drm/bridge: samsung-dsim: fix Exynos5433 PLL/PHY clocks and
+ RX error-report UAF
+
+Exynos5433 DSIM silicon produces FVCO = 2 * m * fin / p. Lowering .min_freq to 250 (.max_freq to 750) lets 448 MHz select S-Boot's (p=3, m=56, s=0) for an 896 MHz VCO instead of overclocking to 1792 MHz (p=3, m=112, s=1). Scale byte_clk and D-PHY HS timing calculation by 2x on Exynos5433 so esc_clk is 16 MHz and PHYTIMING matches 896 Mbps. Also complete rx_len and return -EIO on MIPI_DSI_RX_ACKNOWLEDGE_AND_ERROR_REPORT to prevent IRQ retry loops and stack UAF.
+
+Committed by: Gemini 4 Neon
+---
+ drivers/gpu/drm/bridge/samsung-dsim.c | 25 ++++++++++++++++++-------
+ 1 file changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/gpu/drm/bridge/samsung-dsim.c b/drivers/gpu/drm/bridge/samsung-dsim.c
+index 715496d8a..f57a5f5e6 100644
+--- a/drivers/gpu/drm/bridge/samsung-dsim.c
++++ b/drivers/gpu/drm/bridge/samsung-dsim.c
+@@ -459,7 +459,11 @@ static const struct samsung_dsim_driver_data exynos5433_dsi_driver_data = {
+ 	.plltmr_reg = 0xa0,
+ 	.has_clklane_stop = 1,
+ 	.num_clks = 5,
+-	.max_freq = 1500,
++	/*
++	 * Exynos5433 DSIM silicon outputs FVCO = 2 * m * fin / p; hardware
++	 * 500..1500 MHz VCO corresponds to 250..750 MHz in find_pms().
++	 */
++	.max_freq = 750,
+ 	.wait_for_reset = 0,
+ 	.num_bits_resol = 12,
+ 	.pll_p_offset = 13,
+@@ -468,7 +472,7 @@ static const struct samsung_dsim_driver_data exynos5433_dsi_driver_data = {
+ 	.pll_fin_max = 12,
+ 	.m_min = 41,
+ 	.m_max = 125,
+-	.min_freq = 500,
++	.min_freq = 250,
+ };
+ 
+ static const struct samsung_dsim_driver_data exynos5422_dsi_driver_data = {
+@@ -650,7 +654,7 @@ static unsigned long samsung_dsim_set_pll(struct samsung_dsim *dsi,
+ 			"failed to find PLL PMS for requested frequency\n");
+ 		return 0;
+ 	}
+-	dev_dbg(dsi->dev, "PLL freq %lu, (p %d, m %d, s %d)\n", fout, p, m, s);
++	dev_info(dsi->dev, "PLL freq %lu, (p %d, m %d, s %d)\n", fout, p, m, s);
+ 
+ 	writel(driver_data->reg_values[PLL_TIMER],
+ 	       dsi->reg_base + driver_data->plltmr_reg);
+@@ -719,7 +723,10 @@ static int samsung_dsim_enable_clock(struct samsung_dsim *dsi)
+ 		return -EFAULT;
+ 	}
+ 
+-	byte_clk = hs_clk / 8;
++	if (dsi->plat_data->hw_type == DSIM_TYPE_EXYNOS5433)
++		byte_clk = (hs_clk * 2) / 8;
++	else
++		byte_clk = hs_clk / 8;
+ 	esc_div = DIV_ROUND_UP(byte_clk, dsi->esc_clk_rate);
+ 	esc_clk = byte_clk / esc_div;
+ 
+@@ -754,12 +761,15 @@ static void samsung_dsim_set_phy_ctrl(struct samsung_dsim *dsi)
+ 	struct phy_configure_opts_mipi_dphy cfg;
+ 	int clk_prepare, lpx, clk_zero, clk_post, clk_trail;
+ 	int hs_exit, hs_prepare, hs_zero, hs_trail;
+-	unsigned long long byte_clock = dsi->hs_clock / 8;
++	unsigned long phy_hs_clk =
++		(dsi->plat_data->hw_type == DSIM_TYPE_EXYNOS5433) ?
++		dsi->hs_clock * 2 : dsi->hs_clock;
++	unsigned long long byte_clock = phy_hs_clk / 8;
+ 
+ 	if (driver_data->has_freqband)
+ 		return;
+ 
+-	phy_mipi_dphy_get_default_config_for_hsclk(dsi->hs_clock,
++	phy_mipi_dphy_get_default_config_for_hsclk(phy_hs_clk,
+ 						   dsi->lanes, &cfg);
+ 
+ 	/*
+@@ -1176,7 +1186,8 @@ static void samsung_dsim_read_from_fifo(struct samsung_dsim *dsi,
+ 			goto clear_fifo;
+ 		case MIPI_DSI_RX_ACKNOWLEDGE_AND_ERROR_REPORT:
+ 			dev_err(dev, "DSI Error Report: 0x%04x\n", (reg >> 8) & 0xffff);
+-			xfer->result = 0;
++			xfer->rx_len = xfer->rx_done;
++			xfer->result = -EIO;
+ 			goto clear_fifo;
+ 		}
+ 
+-- 
+2.56.1
+
