@@ -93,13 +93,13 @@ fetch_deb "$FSCK_DEB" "$FSCK_SHA256" "$FSCK_PATH"
 INIT_SHA="$(sha256_of "$INIT_SRC")"
 BUILD_ID="init sha256:${INIT_SHA:0:12}, busybox-static $BB_VERSION arm64, e2fsck-static $FSCK_VERSION arm64"
 
-rm -rf "$OUT/root" "$OUT"/*.tmp
 mkdir -p "$OUT"
 docker run --rm -i --security-opt label=disable --platform "$PLATFORM" \
     -v "$CACHE/$BB_DEB:/in/busybox.deb:ro" -v "$CACHE/$FSCK_DEB:/in/e2fsck.deb:ro" \
     -v "$INIT_SRC:/in/init:ro" -v "$CPIO_PY:/in/cpio_newc.py:ro" \
     -v "$OUT:/out" -e BUILD_ID="$BUILD_ID" \
     "$HELPER_IMAGE" bash -euo pipefail -s <<'EOS' || die "the initramfs assembly failed"
+rm -rf /out/root /out/*.tmp
 cd /tmp
 dpkg-deb -x /in/busybox.deb deb
 dpkg-deb -x /in/e2fsck.deb fsckdeb
