@@ -13,6 +13,20 @@ of its Exynos 5433, on mainline Linux 6.12, with **AI built in**.
 
 An unofficial port: not affiliated with Omarchy, Omarchy Mobile, elkir0, bnuuy, or Samsung.
 
+> **Disclaimer:** This `SM-T810` (`gts210wifi`) port was fully AI-made (with Gemini 4 Neon inside Google Antigravity). Flash and test at your own risk — BruninTech is not responsible if it bricks your device.
+>
+> ```c
+> /*
+>  * Your warranty is now void.
+>  *
+>  * I am not responsible for bricked devices, dead SD cards,
+>  * thermonuclear war, or you getting fired because the alarm app failed. Please
+>  * do some research if you have any concerns about features included in this ROM
+>  * before flashing it! YOU are choosing to make these modifications, and if
+>  * you point the finger at me for messing up your device, I will laugh at you.
+>  */
+> ```
+
 ![On the tablet, in 64 bits: home screen, app drawer, aarch64 and eight cores in fastfetch and btop, Ask Claude Code from the search bar, dictation and its languages, the first-run setup with the AI apps and the coding agent, Omarchy's AI menu, Ollama answering offline, quick settings](assets/arm64/demo.gif)
 
 ## Why it is worth a look
@@ -189,10 +203,12 @@ Built on [Omarchy](https://omarchy.org),
 [Omarchy Mobile](https://github.com/derekross/omarchy-mobile) by Derek Ross,
 [libcamera](https://libcamera.org/), Arch Linux ARM and the Linux kernel. The Camera app is
 [omacam](https://github.com/derekross/omacam), by Derek Ross too. The 64-bit boot is a port of
-[bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) by bnuuy (`UnsignedChad`'s CVE-2026-21155),
-adapted to the Galaxy Tab S2 by [elkir0](https://github.com/elkir0)
-([who made what](https://github.com/BruninTech/bnuuyloader-t810/blob/main/CREDITS.md)), and
-ported to `SM-T810` (`gts210wifi`) by BruninTech with AI coding agent assistance.
+[bnuuyloader](https://github.com/meowybnuuy/bnuuyloader) by bnuuy: the entry through the boot logo
+and the monitor call that makes 64 bits possible are theirs
+([who made what](https://github.com/BruninTech/bnuuyloader-t810/blob/main/CREDITS.md)). Originally
+adapted to the Galaxy Tab S2 (`SM-T715`) by [elkir0](https://github.com/elkir0) with Claude Code,
+and ported to `SM-T810` (`gts210wifi`) by [BruninTech](https://github.com/BruninTech) with Gemini 4
+Neon inside Google Antigravity.
 
 GPL-2.0-or-later, with some parts under other licenses: see [NOTICE.md](NOTICE.md). No Samsung
 firmware or blob is in this repository.
