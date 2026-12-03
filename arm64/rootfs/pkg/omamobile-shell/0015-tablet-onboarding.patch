@@ -81,7 +81,7 @@ index 355243a..3fc2b74 100644
  }
  
  # Omarchy's hook: one notification, only while no agent is chosen, never twice.
-@@ -124,38 +141,119 @@ offer_fingerprint() {
+@@ -124,38 +141,120 @@ offer_fingerprint() {
    fp_mark_offered
  }
  
@@ -228,10 +228,11 @@ index 355243a..3fc2b74 100644
 +    echo "$line"
 +  fi
 +  pick_default_agent
- }
++}
  
  case "${1:-}" in
-@@ -202,6 +300,7 @@ case "${1:-}" in
+   --nudge)
+@@ -202,6 +301,7 @@ case "${1:-}" in
        echo "$line"
      fi
      offer_fingerprint

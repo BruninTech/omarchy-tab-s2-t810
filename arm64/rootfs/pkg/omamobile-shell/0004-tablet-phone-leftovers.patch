@@ -142,7 +142,7 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
    extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
    mkdir -p "$(dirname "$extension")"
    [[ -s $extension ]] || printf '{\n}\n' >"$extension"
-@@ -436,17 +519,20 @@ fi
+@@ -436,18 +519,21 @@ fi
  # extension file. Update > Firmware (fwupd) and Update > Config > Plymouth
  # (an initramfs rebuild) are hidden: the phone boots from boot_b, which
  # bin/omamobile push writes, and its firmware is Google's.
@@ -161,11 +161,12 @@ diff --git a/bin/omamobile-setup-user b/bin/omamobile-setup-user
  fi
  # Calls (omamobile.call): incoming calls over the lock, a heads-up card when
  # unlocked and the in-call controls, from omatel's agent when it runs.
-+# SM-T810 tablet build: Wi-Fi-only, no cellular modem; the call plugin is not shipped.
 -if omarchy-done ensure omamobile-call-plugin; then
++# SM-T810 tablet build: Wi-Fi-only, no cellular modem; the call plugin is not shipped.
 +if ! is_unshipped omamobile.call && omarchy-done ensure omamobile-call-plugin; then
    add_plugin omamobile.call
  fi
+ # The back gesture (omamobile.back): swipe in from a side edge for Escape.
 @@ -457,16 +543,21 @@ fi
  # Voice input (omamobile.voice): hold the home pill to ask the agent, the
  # keyboard strip's mic key to dictate, through Voxtype (in the root image,

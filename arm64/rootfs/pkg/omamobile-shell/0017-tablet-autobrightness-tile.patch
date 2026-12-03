@@ -89,19 +89,15 @@ diff --git a/plugins/omamobile.quicksettings/TilesModel.js b/plugins/omamobile.q
 index e7bedba..f7cdfbb 100644
 --- a/plugins/omamobile.quicksettings/TilesModel.js
 +++ b/plugins/omamobile.quicksettings/TilesModel.js
-@@ -23,18 +23,20 @@ var VERSION = 1
- // repository), and Rotate a quarter turn by hand through t810-rotate. SD card
- // is the microSD slot's mount, t810-sdcard (udiskie mounts a card that goes
- // t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
+@@ -21,13 +21,17 @@ var VERSION = 1
  // Rotate a quarter turn by hand through t810-rotate. SD card is the microSD
  // slot's mount, t810-sdcard (udiskie mounts a card that goes in; the tile
--// shows and changes the state). Android is Waydroid's session, t810-android
+ // shows and changes the state). Android is Waydroid's session, t810-android
 -// (on while running, dimmed when not installed).
-+// shows and changes the state). Android is Waydroid's session, t810-android
 +// (on while running, dimmed when not installed). Auto brightness is the
 +// panel's backlight following the ambient light sensor,
- // t810-autobrightness.service (on while the unit runs; shown only with the
- // CS5032 sensor, so a kernel without the driver has no tile).
++// t810-autobrightness.service (on while the unit runs; shown only with the
++// CS5032 sensor, so a kernel without the driver has no tile).
  var CATALOG = [
    { id: "wifi", label: "Wi-Fi" },
    { id: "bluetooth", label: "Bluetooth" },
@@ -112,8 +108,7 @@ index e7bedba..f7cdfbb 100644
    { id: "hotspot", label: "Hotspot" },
    { id: "rotation-lock", label: "Rotation" },
    { id: "rotate", label: "Rotate" },
-@@ -53,8 +55,8 @@ var CATALOG = [
- var DEFAULT_LAYOUT = [
+@@ -54,7 +58,7 @@ var CATALOG = [
    "wifi", "bluetooth", "dnd", "airplane",
    "rotation-lock", "rotate", "battery-saver", "dark-theme",
    "night-light", "keyboard", "clipboard", "screenshot",

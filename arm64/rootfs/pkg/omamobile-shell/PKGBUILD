@@ -353,10 +353,9 @@ JS
     echo "TilesModel.js still lists a phone tile" >&2
     return 1
   fi
-  if grep -nE '(exec|have) omamobile-sit' plugins/omamobile.quicksettings/tile-action.sh plugins/omamobile.quicksettings/tile-state.sh; then
-    echo "the mobile data tile still calls omamobile-sit" >&2
-    return 1
-  fi
+  # Wi-Fi-only SM-T810 omits 0010-tablet-modem.patch: mobile-data is absent
+  # from TilesModel.CATALOG (0001), while upstream's untouched omamobile-sit
+  # branches in tile-action.sh/tile-state.sh stay for test/tile-scripts.sh.
   if grep -rniE 'yt-j706f|yoga tab|mt7663' bin plugins test; then
     echo "another tablet's wording left" >&2
     return 1

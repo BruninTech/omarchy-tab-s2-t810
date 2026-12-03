@@ -71,14 +71,11 @@ diff --git a/plugins/omamobile.quicksettings/TilesModel.js b/plugins/omamobile.q
 index a51df19..e7bedba 100644
 --- a/plugins/omamobile.quicksettings/TilesModel.js
 +++ b/plugins/omamobile.quicksettings/TilesModel.js
-@@ -22,12 +22,14 @@ var VERSION = 1
--// image's t810-rotate drives (docs/image/ROTATION.md of the owner's
--// repository), and Rotate a quarter turn by hand through t810-rotate. SD card
--// is the microSD slot's mount, t810-sdcard (udiskie mounts a card that goes
-+ // t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
-+ // Rotate a quarter turn by hand through t810-rotate. SD card is the microSD
-+ // slot's mount, t810-sdcard (udiskie mounts a card that goes in; the tile
--// in; the tile shows and changes the state).
+@@ -20,12 +20,14 @@ var VERSION = 1
+ // t810-rotate drives (docs/image/ROTATION.md of the owner's repository), and
+ // Rotate a quarter turn by hand through t810-rotate. SD card is the microSD
+ // slot's mount, t810-sdcard (udiskie mounts a card that goes in; the tile
+-// shows and changes the state).
 +// shows and changes the state). Android is Waydroid's session, t810-android
 +// (on while running, dimmed when not installed).
  var CATALOG = [
@@ -90,8 +87,7 @@ index a51df19..e7bedba 100644
    { id: "hotspot", label: "Hotspot" },
    { id: "rotation-lock", label: "Rotation" },
    { id: "rotate", label: "Rotate" },
-@@ -51,8 +53,8 @@ var CATALOG = [
- var DEFAULT_LAYOUT = [
+@@ -52,7 +54,7 @@ var CATALOG = [
    "wifi", "bluetooth", "dnd", "airplane",
    "rotation-lock", "rotate", "battery-saver", "dark-theme",
    "night-light", "keyboard", "clipboard", "screenshot",
