@@ -52,6 +52,7 @@ H="$(getent passwd "$U" | cut -d: -f6)"
 UID_U="$(id -u "$U")"
 OMARCHY_PATH=/usr/share/omarchy
 ADAPTED=/tmp/t810-omarchy-install
+BUILD_BIN=/tmp/t810-build-bin
 RUNDIR="/run/user/$UID_U"
 LOG=/var/log/t810-omarchy-provision-user.log
 # T810_LANG and T810_XKB, as tools/build-rootfs wrote them.
@@ -74,8 +75,9 @@ step() {
 as_user() {
     runuser -u "$U" -- env -i \
         HOME="$H" USER="$U" LOGNAME="$U" SHELL=/bin/bash \
-        PATH="$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin" \
+        PATH="$BUILD_BIN:$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin" \
         LANG="$T810_LANG" XDG_RUNTIME_DIR="$RUNDIR" \
+        SYSTEMD_OFFLINE=1 \
         OMARCHY_PATH="$OMARCHY_PATH" OMARCHY_INSTALL="$ADAPTED" \
         OMARCHY_INSTALL_LOG_FILE=/var/log/omarchy-install.log \
         OMARCHY_USER_NAME= OMARCHY_USER_EMAIL= \
@@ -104,6 +106,14 @@ declare -A SKIP=(
 chmod 0644 "$LOG"
 
 install -d -m 0700 -o "$U" -g "$U" "$RUNDIR"
+
+# Build-time stub for busctl: there is no live user session inside the build
+# container, and under qemu-aarch64 user-mode emulation `busctl --user` (e.g.
+# from omarchy-theme-set-fcitx5 --activate) spins at 100% CPU indefinitely.
+rm -rf "$BUILD_BIN"
+install -d -m 0755 "$BUILD_BIN"
+printf '#!/bin/sh\nexit 1\n' > "$BUILD_BIN/busctl"
+chmod 0755 "$BUILD_BIN/busctl"
 
 # --- 1. the adapted install/ copy ---------------------------------------------
 rm -rf "$ADAPTED"
@@ -461,6 +471,6 @@ record "drawer: entries hidden" "$nhidden" "need Docker: ${hidden:-none}"
 
 # --- cleanup ----------------------------------------------------------------------
 chown -R "$U:$U" "$H"
-rm -rf "$ADAPTED" "$RUNDIR"
+rm -rf "$ADAPTED" "$BUILD_BIN" "$RUNDIR"
 rmdir /run/user 2>/dev/null || true
 exit 0
