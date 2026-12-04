@@ -84,13 +84,13 @@ printf '%s\n' "$out" | grep -q "does not carry ext4's magic" && pass "another fi
 echo "== find_userdata =="
 rm -rf /tmp/sys; mkdir -p /tmp/sys/block/mmcblk0
 mkpart() { mkdir -p "/tmp/sys/block/mmcblk0/$1"; printf 'MAJOR=179\nMINOR=1\nDEVNAME=%s\nPARTNAME=%s\n' "$1" "$2" >"/tmp/sys/block/mmcblk0/$1/uevent"; }
-mkpart mmcblk0p8 PARAM; mkpart mmcblk0p18 USERDATA; mkpart mmcblk0p21 HIDDEN
+mkpart mmcblk0p8 PARAM; mkpart mmcblk0p22 USERDATA; mkpart mmcblk0p21 HIDDEN
 found() { "$bb" sh -c '. /tmp/functions.sh; kmsg=/dev/null; say() { :; }
     TEST=1; SYS_BLOCK=/tmp/sys/block; ROOTWAIT="$1"; find_userdata; echo "dev=$UD_DEV"' _ "$1" 2>/dev/null | tail -n1; }
-[ "$(found 3)" = 'dev=/dev/mmcblk0p18' ] && pass "the partition named USERDATA on the eMMC" || fail "find_userdata: $(found 3)"
-rm -rf /tmp/sys/block/mmcblk0/mmcblk0p18
+[ "$(found 3)" = 'dev=/dev/mmcblk0p22' ] && pass "the partition named USERDATA on the eMMC" || fail "find_userdata: $(found 3)"
+rm -rf /tmp/sys/block/mmcblk0/mmcblk0p22
 [ "$(found 1)" = 'dev=' ] && pass "no USERDATA: a failure after the wait (nothing else is taken)" || fail "find_userdata without USERDATA: $(found 1)"
-mkpart mmcblk0p18 USERDATA
+mkpart mmcblk0p22 USERDATA
 
 echo "== the flows, against stub commands =="
 # Debian's busybox is a standalone shell: its applets come before anything in
