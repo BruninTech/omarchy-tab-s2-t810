@@ -282,6 +282,12 @@ for top, dirs, files in os.walk(root):
         for a in attrs:
             if a == "security.capability":
                 continue
+            if a == "security.selinux":
+                try:
+                    os.removexattr(p, a, follow_symlinks=False)
+                except OSError:
+                    pass
+                continue
             if a.startswith("system.posix_acl_") and rel.startswith(tmpfiles):
                 continue
             print(rel, a)
