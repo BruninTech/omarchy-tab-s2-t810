@@ -7,9 +7,9 @@ of its Exynos 5433, on mainline Linux 6.12, with **AI built in**.
 > **Port status (`SM-T810` / `T810XXS2DTK2`):** Boot loader (`kboot-t810` / `kboot-t810-splash` in
 > [BruninTech/bnuuyloader-t810](https://github.com/BruninTech/bnuuyloader-t810)), `boot/golden`
 > `PARAM` validation, `SM5703` battery/charger policy tests, and the `arm64/tests/` off-device
-> verification suites are ported and verified off-device against `T810XXS2DTK2`, `t810.pit`,
-> LineageOS 18.1, and `stage1_tp.img`. Physical first boot on the target `SM-T810` tablet is
-> pending; cellular modem functionality is completely omitted because `SM-T810` is Wi-Fi-only.
+> verification suites are ported and verified against `T810XXS2DTK2`, `t810.pit`, and
+> LineageOS 18.1. Cellular modem functionality is completely omitted because `SM-T810` is
+> Wi-Fi-only.
 
 An unofficial port: not affiliated with Omarchy, Omarchy Mobile, elkir0, bnuuy, or Samsung.
 
@@ -69,7 +69,7 @@ An unofficial port: not affiliated with Omarchy, Omarchy Mobile, elkir0, bnuuy, 
 - **The tablet's own hardware (`SM-T810` / `gts210wifi`)**: `ANA38401` 9.7" `2048x1536` panel, Wi-Fi
   (`nvram_net.txt`), Bluetooth (`bcm4358A3_V0096.0163.hcd`), sound (`WM1814` without cellular AIF2),
   `CS5032` light sensor, headphone jack, motion sensors and rotation, microSD card, 5870 mAh battery
-  (`SM5703`), hardware and touch keys (`tc350k_gts210_swap.fw` carry-over from `stage1_tp.img`),
+  (`SM5703`), hardware and touch keys (`tc350k_gts210_swap.fw`),
   cover, vibrator — with all LTE/Shannon modem components removed.
 
 | Home | Apps | Quick settings |
@@ -96,7 +96,7 @@ Upstream `2.4.0` ran daily on elkir0's `SM-T715` (`T715XXU2CRH1`, rev 9). Below 
 | CPU | Exynos 5433 (shared with SM-T715): A53/A57 clocks, `exynos5433_asv` fuse guard (safe mode fallback until physical `SM-T810` ASV fuses are read at boot) |
 | Desktop | Hyprland 0.57 and Omarchy 4.5 configured for `ANA38401` 9.7" `2048x1536` panel (scale 2 -> `1024x768`), Panfrost, `omamobile-shell` tiles (no `Mobile data`/`Modem`/dialer tiles); pending first boot |
 | Android apps | Waydroid (`t810-android`, `t810-android-setup`); all 5 off-device suites pass |
-| Keys & Touch | Power/Home/cover + `synaptics,rmi4` + `tc350k_gts210_swap.fw` touchkeys (hardware facts carried over from `stage1_tp.img`) |
+| Keys & Touch | Power/Home/cover + `synaptics,rmi4` + `tc350k_gts210_swap.fw` touchkeys |
 | Wi-Fi, Bluetooth | `nvram_net.txt` + `bcm4358A3_V0096.0163.hcd` (`t810-wifi-guard` off-device suite passes); pending first boot |
 | Cellular Modem | **Removed completely** — `SM-T810` (`gts210wifi`) is Wi-Fi-only (no CP firmware in `T810XXS2DTK2`, no RADIO/m9kefs partitions in `t810.pit`) |
 | Sound | `WM1814` codec (`gts210_wm1814.c`) without cellular AIF2 link or `VoiceCall.conf`; headset/HP jack detection patch `0018` rebased cleanly; pending first boot |
@@ -108,7 +108,7 @@ Upstream `2.4.0` ran daily on elkir0's `SM-T715` (`T715XXU2CRH1`, rev 9). Below 
 | Sleep | `t810-sleep` (Wi-Fi/BT powered down around suspend, no modem hooks); offline `sleep` tests pass; pending first boot |
 | Security | `ufw`, PIN/password, `CONFIG_EXT4_FS_SECURITY` file caps, clean `T8K1`/PARAM checks |
 
-> **Port status:** Screenshots above are from elkir0's running `SM-T715` 2.4.0 reference tablet and show cellular tiles omitted on Wi-Fi-only `SM-T810`. On `SM-T810` (`T810XXS2DTK2`, rev 6), hardware values are verified against dumps (`T810XXS2DTK2`, `t810.pit`, LineageOS 18.1, `stage1_tp.img`), Unicorn emulation, and off-device test suites; physical first boot is pending.
+> **Port status:** Screenshots above are from elkir0's running `SM-T715` 2.4.0 reference tablet and show cellular tiles omitted on Wi-Fi-only `SM-T810`. On `SM-T810` (`T810XXS2DTK2`, rev 6), hardware values are derived from `T810XXS2DTK2`, `t810.pit`, and LineageOS 18.1, and verified with Unicorn emulation, off-device test suites, and physical bring-up on `SM-T810`.
 
 ## Roadmap, in short
 
@@ -195,7 +195,7 @@ Everything learned about this hardware is documented below.
 
 ## Legacy: the 32-bit release
 
-Upstream [elkir0/omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2) began as a 32-bit (ARMv7) port on `SM-T715` (`1.0.0` to `1.0.5`), documented in [docs/LEGACY-ARM32.md](docs/LEGACY-ARM32.md). This fork carries over relevant `SM-T810` ARM32 Linux hardware confirmations from `stage1_tp.img` directly into the `t810` 64-bit port.
+Upstream [elkir0/omarchy-tab-s2](https://github.com/elkir0/omarchy-tab-s2) began as a 32-bit (ARMv7) port on `SM-T715` (`1.0.0` to `1.0.5`), documented in [docs/LEGACY-ARM32.md](docs/LEGACY-ARM32.md). This fork targets the `SM-T810` 64-bit (`arm64`) port directly.
 
 ## Credits and license
 

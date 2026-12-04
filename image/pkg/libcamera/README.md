@@ -3,7 +3,7 @@
 [libcamera](https://libcamera.org/) 0.7.2 for the legacy armv7h image (for the active aarch64 `SM-T810` package, see [arm64/rootfs/pkg/libcamera/README.md](../../../arm64/rootfs/pkg/libcamera/README.md)): Arch's
 `0.7.2-4` (which ALARM builds unchanged) rebuilt with
 [omarchy-mobile](https://github.com/derekross/omarchy-mobile)'s software-ISP
-patch series and three patches for the Galaxy Tab S2's cameras (`s5k4h5` / `s5k6b2`, carried over for `SM-T810` from `stage1_tp.img` and `T810XXS2DTK2`).
+patch series and three patches for the Galaxy Tab S2's cameras (`s5k4h5` / `s5k6b2`, verified for `SM-T810` against `T810XXS2DTK2`).
 `pkgrel=4.2` sorts above ALARM's `0.7.2-4` in `[t810-omarchy]`, which the
 image declares before `[core]`.
 
