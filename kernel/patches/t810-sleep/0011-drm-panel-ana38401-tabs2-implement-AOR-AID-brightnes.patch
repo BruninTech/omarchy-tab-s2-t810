@@ -1,0 +1,126 @@
+From fb9a0f184e88e8489c23dcb36815cbbe2be782d3 Mon Sep 17 00:00:00 2001
+From: BruninTech <80176087+BruninTech@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 13:05:21 -0300
+Subject: [PATCH 11/11] drm/panel: ana38401-tabs2: implement AOR/AID brightness
+ control
+
+---
+ .../drm/panel/panel-samsung-ana38401-tabs2.c  | 60 ++++++++++++++++++-
+ 1 file changed, 58 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/panel-samsung-ana38401-tabs2.c b/drivers/gpu/drm/panel/panel-samsung-ana38401-tabs2.c
+index 50f9bfecb..2dcd960e4 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-ana38401-tabs2.c
++++ b/drivers/gpu/drm/panel/panel-samsung-ana38401-tabs2.c
+@@ -12,6 +12,7 @@
+ #include <linux/delay.h>
+ #include <linux/gpio/consumer.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
+ #include <linux/of.h>
+ #include <linux/regulator/consumer.h>
+ 
+@@ -27,6 +28,8 @@ struct ana38401_panel {
+ 	struct regulator *power;
+ 	struct gpio_desc *reset_gpio;
+ 	struct gpio_desc *tcon_rdy_gpio;
++	struct mutex lock;
++	bool prepared;
+ };
+ 
+ static inline struct ana38401_panel *to_ana38401(struct drm_panel *panel)
+@@ -93,6 +96,40 @@ static int ana38401_dcs_write(struct ana38401_panel *ctx, const u8 *data,
+ 		ana38401_dcs_write(ctx, d, ARRAY_SIZE(d));		\
+ 	})
+ 
++static int ana38401_apply_brightness(struct ana38401_panel *ctx, u32 brightness)
++{
++	u16 aor;
++	u8 aid[4];
++	int ret;
++
++	if (brightness > 255)
++		brightness = 255;
++
++	/*
++	 * Map 0..255 onto ANA38401 AOR 0x017F (dimmest) .. 0x000E (brightest)
++	 * with a quadratic curve matching perceptual brightness steps.
++	 */
++	if (brightness == 0)
++		aor = 0x017f;
++	else
++		aor = 383 - ((383 - 14) * brightness * brightness) / (255 * 255);
++
++	aid[0] = 0x90;
++	aid[1] = (aor >> 8) & 0xff;
++	aid[2] = 0x00;
++	aid[3] = aor & 0xff;
++
++	ret = ana38401_dcs_write(ctx, aid, sizeof(aid));
++	if (ret)
++		return ret;
++
++	ret = ana38401_dcs_write_seq(ctx, 0xb0, 0x35);
++	if (ret)
++		return ret;
++
++	return ana38401_dcs_write_seq(ctx, 0xb2, 0x01);
++}
++
+ static int ana38401_init_sequence(struct ana38401_panel *ctx)
+ {
+ 	int ret;
+@@ -217,6 +254,12 @@ static int ana38401_prepare(struct drm_panel *panel)
+ 		return ret;
+ 	}
+ 
++	mutex_lock(&ctx->lock);
++	ctx->prepared = true;
++	if (ctx->panel.backlight)
++		ana38401_apply_brightness(ctx, backlight_get_brightness(ctx->panel.backlight));
++	mutex_unlock(&ctx->lock);
++
+ 	dev_info(&ctx->dsi->dev, "ANA38401 prepared\n");
+ 	return 0;
+ }
+@@ -240,6 +283,10 @@ static int ana38401_unprepare(struct drm_panel *panel)
+ 	struct ana38401_panel *ctx = to_ana38401(panel);
+ 	int ret;
+ 
++	mutex_lock(&ctx->lock);
++	ctx->prepared = false;
++	mutex_unlock(&ctx->lock);
++
+ 	ret = ana38401_dcs_write_seq(ctx, MIPI_DCS_ENTER_SLEEP_MODE);
+ 	msleep(120);
+ 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
+@@ -284,8 +331,15 @@ static int ana38401_get_modes(struct drm_panel *panel,
+ 
+ static int ana38401_bl_update_status(struct backlight_device *bl)
+ {
+-	/* Full MTP gamma/AID curve programming awaits SM-T810 hardware verification */
+-	return 0;
++	struct ana38401_panel *ctx = bl_get_data(bl);
++	int ret = 0;
++
++	mutex_lock(&ctx->lock);
++	if (ctx->prepared)
++		ret = ana38401_apply_brightness(ctx, backlight_get_brightness(bl));
++	mutex_unlock(&ctx->lock);
++
++	return ret;
+ }
+ 
+ static const struct backlight_ops ana38401_bl_ops = {
+@@ -314,6 +368,8 @@ static int ana38401_probe(struct mipi_dsi_device *dsi)
+ 	if (!ctx)
+ 		return -ENOMEM;
+ 
++	mutex_init(&ctx->lock);
++
+ 	ctx->power = devm_regulator_get(dev, "power");
+ 	if (IS_ERR(ctx->power))
+ 		return dev_err_probe(dev, PTR_ERR(ctx->power), "failed to get power regulator\n");
+-- 
+2.56.1
+

@@ -34,7 +34,10 @@ NAME = 'net.hadess.SensorProxy'
 PATH = '/net/hadess/SensorProxy'
 OUTPUT = 'DSI-1'
 HOLD_MS = 700
-TRANSFORMS = {'normal': 0, 'left-up': 1, 'bottom-up': 2, 'right-up': 3}
+# SM-T810 native panel scanout (transform 0) is landscape (2048x1536, Samsung
+# logo left, Home button right = iio-sensor-proxy right-up).
+TRANSFORMS = {'right-up': 0, 'normal': 1, 'left-up': 2, 'bottom-up': 3}
+PORTRAIT_TRANSFORM = TRANSFORMS['normal']
 if os.environ.get('T810_ROTATE_UPSIDE_DOWN') == '0':
     del TRANSFORMS['bottom-up']
 # Classes the daemon holds in portrait (transform 0) while one of their
@@ -169,8 +172,8 @@ class Rotator:
             self.held_transform = self.current
             self.held_orientation = None  # a previous hold's would be stale
             self._cancel()
-            if self.current != 0:
-                self._apply(0)  # the camera turns its own preview
+            if self.current != PORTRAIT_TRANSFORM:
+                self._apply(PORTRAIT_TRANSFORM)  # the camera turns its own preview
             return
         self.held_class = False
         if self.claimed:

@@ -1,0 +1,34 @@
+From d5148884c46ab8a99ba558a11410c4ae64f4aa59 Mon Sep 17 00:00:00 2001
+From: BruninTech <80176087+BruninTech@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 13:04:28 -0300
+Subject: [PATCH 10/11] ARM: dts: samsung: gts210wifi: align Synaptics RMI4
+ touch axes to landscape panel
+
+---
+ arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi b/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi
+index 152ff3f1b..4d22a0d16 100644
+--- a/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi
++++ b/arch/arm/boot/dts/samsung/exynos5433-gts210wifi-m4.dtsi
+@@ -146,12 +146,16 @@ rmi4-f11@11 {
+ 			reg = <0x11>;
+ 			touchscreen-size-x = <1536>;
+ 			touchscreen-size-y = <2048>;
++			touchscreen-inverted-x;
++			touchscreen-swapped-x-y;
+ 		};
+ 
+ 		rmi4-f12@12 {
+ 			reg = <0x12>;
+ 			touchscreen-size-x = <1536>;
+ 			touchscreen-size-y = <2048>;
++			touchscreen-inverted-x;
++			touchscreen-swapped-x-y;
+ 		};
+ 
+ 		/*
+-- 
+2.56.1
+
